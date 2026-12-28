@@ -992,11 +992,12 @@ public sealed class DocumentTools
         {
             return ToolResult.Fail(EngineErrors.ExportUnsupported, $"Unsupported export format: {format}");
         }
+        var maxDimension = IsRasterFormat(formatLower) ? RasterExportDimensions.MaxDimension : MaxRasterDimension;
         if (!double.IsFinite(scale) || scale is < 0.1 or > 4.0 ||
-            width is < 1 or > MaxRasterDimension || height is < 1 or > MaxRasterDimension)
+            width is < 1 || width > maxDimension || height is < 1 || height > maxDimension)
         {
             return ToolResult.Fail(EngineErrors.InvalidProperty,
-                $"Scale must be 0.1-4 and dimensions must be 1-{MaxRasterDimension}");
+                $"Scale must be 0.1-4 and dimensions must be 1-{maxDimension}");
         }
 
         if (symbolId is not null)
@@ -1089,15 +1090,11 @@ public sealed class DocumentTools
 
         // A sub-node export sizes the surface to the subtree bounds, not the canvas, so the
         // canvas-based pre-check does not apply; the renderer's own dimension guard covers it.
-        if (IsRasterFormat(formatLower) && subtreeNodeId is null)
+        if (IsRasterFormat(formatLower) && subtreeNodeId is null &&
+            !RasterExportDimensions.TryMeasure(width ?? handle.Document.Canvas.Width,
+                height ?? handle.Document.Canvas.Height, scale, out _, out var dimensionError))
         {
-            var effectiveWidth = width ?? Math.Ceiling(handle.Document.Canvas.Width * scale);
-            var effectiveHeight = height ?? Math.Ceiling(handle.Document.Canvas.Height * scale);
-            if (effectiveWidth > MaxRasterDimension || effectiveHeight > MaxRasterDimension)
-            {
-                return ToolResult.Fail(EngineErrors.InvalidDimensions,
-                    $"Effective raster dimensions cannot exceed {MaxRasterDimension}");
-            }
+            return ToolResult.Fail(EngineErrors.InvalidDimensions, dimensionError);
         }
 
         var outputResult = _pathConfinement.Confine(outputPath);

@@ -19,6 +19,14 @@ Format reference: [docs/format.md](../../../docs/format.md).
 
 ## Behaviors
 
+The optional [authoring helpers](../../../docs/production-authoring.md) expand
+components, digest-pinned images and nine-slice panels into format 1 nodes.
+The [palette and diagnostic helpers](../../../docs/contrast-seams-and-color-variants.md)
+materialize colors and report advisory pixel evidence in process. There is no
+live link resolution at render time. These helpers are C# APIs only. Test:
+`ProductionAuthoringTests`, `ColorVariantTests`, `RenderedTextContrastTests`
+and `NineSliceSeamTests`.
+
 - **P1.B-15 Isolated sub-node export**: exporting one node draws its subtree alone, cropped to
   its own bounds, without ancestor transforms or clipping, and resolves token references in
   paint and typography exactly as the whole document does; a node with no visible bounds fails

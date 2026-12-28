@@ -196,12 +196,13 @@ public sealed class ExportCommand : AsyncCommand<ExportCommand.Settings>
             }
         }
 
+        var maxDimension = IsRasterFormat(exportType) ? RasterExportDimensions.MaxDimension : SurfaceIO.MaxRasterDimension;
         if (!SurfaceIO.IsFinite(settings.Scale) || settings.Scale is < 0.1 or > 4.0 ||
-            settings.Width is < 1 or > SurfaceIO.MaxRasterDimension ||
-            settings.Height is < 1 or > SurfaceIO.MaxRasterDimension)
+            settings.Width is < 1 || settings.Width > maxDimension ||
+            settings.Height is < 1 || settings.Height > maxDimension)
         {
             AgentOutput.WriteError(EngineErrors.InvalidProperty,
-                $"Scale must be 0.1-4 and dimensions must be 1-{SurfaceIO.MaxRasterDimension}", format);
+                $"Scale must be 0.1-4 and dimensions must be 1-{maxDimension}", format);
             return ExitCodes.InvalidArguments;
         }
 
@@ -251,16 +252,12 @@ public sealed class ExportCommand : AsyncCommand<ExportCommand.Settings>
 
         // A sub-node export sizes the surface to the subtree bounds, not the canvas, so the
         // canvas-based pre-check does not apply; the renderer's own dimension guard covers it.
-        if (IsRasterFormat(exportType) && nodeId is null)
+        if (IsRasterFormat(exportType) && nodeId is null &&
+            !RasterExportDimensions.TryMeasure(settings.Width ?? document.Canvas.Width,
+                settings.Height ?? document.Canvas.Height, settings.Scale, out _, out var dimensionError))
         {
-            var effectiveWidth = settings.Width ?? Math.Ceiling(document.Canvas.Width * settings.Scale);
-            var effectiveHeight = settings.Height ?? Math.Ceiling(document.Canvas.Height * settings.Scale);
-            if (effectiveWidth > SurfaceIO.MaxRasterDimension || effectiveHeight > SurfaceIO.MaxRasterDimension)
-            {
-                AgentOutput.WriteError(EngineErrors.InvalidDimensions,
-                    $"Effective raster dimensions cannot exceed {SurfaceIO.MaxRasterDimension}", format);
-                return ExitCodes.InvalidArguments;
-            }
+            AgentOutput.WriteError(EngineErrors.InvalidDimensions, dimensionError, format);
+            return ExitCodes.InvalidArguments;
         }
 
         try

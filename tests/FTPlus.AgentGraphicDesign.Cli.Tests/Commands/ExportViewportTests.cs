@@ -6,6 +6,26 @@ namespace FTPlus.AgentGraphicDesign.Cli.Tests.Commands;
 
 public class ExportViewportTests : CommandTestBase
 {
+    [Fact]
+    public void RasterFileExport_AppliesScaleToOverridesBeforeCheckingLimits()
+    {
+        var input = CreateTestDocument(width: 8, height: 3);
+        var output = Path.Combine(TestDir, "wide.png");
+        var result = RunCommand("export", input, "-t", "png", "-o", output,
+            "--width", "4096", "--scale", "2", "-f", "json");
+        Assert.True(result.ExitCode == 0, result.Output + result.Error);
+        using var bitmap = SKBitmap.Decode(output);
+        Assert.Equal(8192, bitmap.Width);
+        Assert.Equal(6, bitmap.Height);
+
+        var rejected = Path.Combine(TestDir, "rejected.png");
+        result = RunCommand("export", input, "-t", "png", "-o", rejected,
+            "--width", "4097", "--scale", "2", "-f", "json");
+        Assert.Equal(4, result.ExitCode);
+        Assert.Contains("INVALID_DIMENSIONS", result.Output);
+        Assert.False(File.Exists(rejected));
+    }
+
     [Theory]
     [InlineData(128)]
     [InlineData(64)]

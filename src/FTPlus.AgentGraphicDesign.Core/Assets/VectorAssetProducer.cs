@@ -29,12 +29,12 @@ public sealed class VectorAssetProducer : IAssetProducer<VectorAssetRequest>
             request.CurrentColor is not null && !DocumentLimits.IsValidColor(request.CurrentColor))
             throw AssetManifest.Invalid("Invalid profile or currentColor option");
         if (!double.IsFinite(request.Scale) || request.Scale is < 0.1 or > 4 ||
-            request.Width is < 1 or > 8192 || request.Height is < 1 or > 8192)
-            throw AssetManifest.Invalid("Scale must be 0.1-4 and dimensions must be 1-8192");
+            request.Width is < 1 or > RasterExportDimensions.MaxDimension || request.Height is < 1 or > RasterExportDimensions.MaxDimension)
+            throw AssetManifest.Invalid($"Scale must be 0.1-4 and dimensions must be 1-{RasterExportDimensions.MaxDimension}");
         if (request.FontDirectories.IsDefault)
             throw AssetManifest.Invalid("Font directories must be an initialized immutable sequence");
         if (request.FontDirectories.Length > 16)
-            throw AssetManifest.Limit();
+            throw AssetManifest.Limit("font directories", 16);
         if (request.FontDirectories.Any(string.IsNullOrWhiteSpace))
             throw AssetManifest.Invalid("Font directories must be nonempty strings");
         // These are effective options, not manifest presence flags; SVG ignores font booleans.
@@ -67,12 +67,10 @@ public sealed class VectorAssetProducer : IAssetProducer<VectorAssetRequest>
                 return new AssetProducerResult(exported.Data, []);
             }
 
-            var width = (request.Width ?? document.Canvas.Width) * request.Scale;
-            var height = (request.Height ?? document.Canvas.Height) * request.Scale;
-            if (!double.IsFinite(width) || !double.IsFinite(height) || width is < 0.5 or > 8192 || height is < 0.5 or > 8192)
-                throw new DocumentEngineException(EngineErrors.InvalidDimensions, "Effective raster dimensions must be 1-8192 pixels");
-            budget.ChargeRasterPixels((long)Math.Round(width, MidpointRounding.AwayFromZero) *
-                (long)Math.Round(height, MidpointRounding.AwayFromZero));
+            if (!RasterExportDimensions.TryMeasure(request.Width ?? document.Canvas.Width,
+                request.Height ?? document.Canvas.Height, request.Scale, out var size, out var dimensionError))
+                throw new DocumentEngineException(EngineErrors.InvalidDimensions, dimensionError);
+            budget.ChargeRasterPixels(size.Pixels);
             var rendered = _engine.Render(document, new RenderOptions
             {
                 Format = request.Format switch

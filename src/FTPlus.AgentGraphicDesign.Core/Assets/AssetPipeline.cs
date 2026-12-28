@@ -105,8 +105,10 @@ public sealed class AssetPipeline
                     paths.Check(source, ct);
                     var size = new FileInfo(source).Length;
                     inputBytes += size;
-                    if (size > FileDocumentStore.DefaultMaxDocumentBytes || inputBytes > MaxInputBytes)
-                        throw AssetManifest.Limit();
+                    if (size > FileDocumentStore.DefaultMaxDocumentBytes)
+                        throw AssetManifest.Limit("bytes per document", FileDocumentStore.DefaultMaxDocumentBytes);
+                    if (inputBytes > MaxInputBytes)
+                        throw AssetManifest.Limit("total input bytes including repeated sources", MaxInputBytes);
                 }
                 var seenFonts = new HashSet<string>(fontPathComparer);
                 var fonts = (entry.Options.FontDirs ?? []).Select(font => AssetPaths.Resolve(directory, font))
@@ -119,7 +121,7 @@ public sealed class AssetPipeline
                     if (!fontDirectories.Add(font))
                         continue;
                     if (fontDirectories.Count > 16)
-                        throw AssetManifest.Limit();
+                        throw AssetManifest.Limit("font directories", 16);
                     foreach (var file in FontDirectoryInspection.Inspect(font, ct))
                     {
                         var isDirectory = (File.GetAttributes(file) & FileAttributes.Directory) != 0;
@@ -127,14 +129,17 @@ public sealed class AssetPipeline
                             continue;
                         var size = new FileInfo(file).Length;
                         inputBytes += size;
-                        if (size > 8 * 1024 * 1024 || inputBytes > MaxInputBytes)
-                            throw AssetManifest.Limit();
+                        if (size > 8 * 1024 * 1024)
+                            throw AssetManifest.Limit("bytes per font", 8 * 1024 * 1024);
+                        if (inputBytes > MaxInputBytes)
+                            throw AssetManifest.Limit("total input bytes including fonts", MaxInputBytes);
                     }
                 }
                 plans.Add(new PlannedAsset(sources, output, format, entry.Sprite, entry.Options, fonts));
             }
 
-            var inventory = AssetPaths.Inventory(outputRoot, PlatformCapability.AssetPipeline, ct).ToHashSet(StringComparer.Ordinal);
+            var inventory = AssetPaths.Inventory(outputRoot, PlatformCapability.AssetPipeline, ct,
+                check ? [] : outputComponents.Values);
             var generated = new List<byte[]>();
             var diagnostics = new List<AssetPipelineDiagnostic>();
             long outputBytes = 0;
@@ -190,7 +195,7 @@ public sealed class AssetPipeline
                                 break;
                             }
                             if (diagnostic.Code.Length > 128)
-                                throw AssetManifest.Limit();
+                                throw AssetManifest.Limit("characters per diagnostic code", 128);
                             const string truncated = "... [truncated]";
                             var message = diagnostic.Message.Length <= MaxDiagnosticMessageCharacters ? diagnostic.Message
                                 : diagnostic.Message[..(MaxDiagnosticMessageCharacters - truncated.Length)] + truncated;
@@ -206,16 +211,14 @@ public sealed class AssetPipeline
                     ct.ThrowIfCancellationRequested();
                     var data = produced.Data;
                     outputBytes += data.Length;
-                    if (data.Length > MaxAssetBytes || outputBytes > MaxOutputBytes)
-                        throw AssetManifest.Limit();
+                    CheckOutputBudget(data.Length, outputBytes);
                     // Freeze exactly this slice before another call can reuse producer storage.
                     fragments.Add(data.ToArray());
                 }
                 var bytes = plan.Sprite ? SvgSpriteComposer.Compose(fragments, ct) : fragments[0];
                 if (plan.Sprite)
                     outputBytes += bytes.Length - fragments.Sum(fragment => (long)fragment.Length);
-                if (bytes.Length > MaxAssetBytes || outputBytes > MaxOutputBytes)
-                    throw AssetManifest.Limit();
+                CheckOutputBudget(bytes.Length, outputBytes);
                 generated.Add(bytes);
             }
 
@@ -265,6 +268,14 @@ public sealed class AssetPipeline
         }
     }
 
+    private static void CheckOutputBudget(int size, long total)
+    {
+        if (size > MaxAssetBytes)
+            throw AssetManifest.Limit("bytes per asset", MaxAssetBytes);
+        if (total > MaxOutputBytes)
+            throw AssetManifest.Limit("total output bytes", MaxOutputBytes);
+    }
+
     private async Task<byte[]> ReadBoundedAsync(string path, int maximum, CancellationToken ct)
     {
         await using var stream = _open(path, new FileStreamOptions
@@ -276,22 +287,19 @@ public sealed class AssetPipeline
             Options = FileOptions.Asynchronous | FileOptions.SequentialScan
         });
         if (stream.Length > maximum)
-            throw AssetManifest.Limit();
+            throw AssetManifest.Limit("bytes per file read", maximum);
         var data = new byte[(int)stream.Length];
         await stream.ReadExactlyAsync(data, ct);
         if (stream.ReadByte() != -1)
-            throw AssetManifest.Limit();
+            throw AssetManifest.Limit("bytes per file read", maximum);
         return data;
     }
 
     private async Task PublishAsync(string output, byte[] data, AssetPathPolicy paths, CancellationToken ct)
     {
         AssetPaths.Inspect(output, directory: false, required: false, PlatformCapability.AssetPipeline, ct);
-        paths.Check(output, ct);
+        paths.PreparePublication(output, ct);
         var directory = Path.GetDirectoryName(output)!;
-        Directory.CreateDirectory(directory);
-        paths.Invalidate();
-        paths.Check(output, ct);
         AssetPaths.Inspect(directory, directory: true, required: true, PlatformCapability.AssetPipeline, ct);
         var temporary = Path.Combine(directory, $".agd-assets-{Guid.NewGuid():N}.tmp");
         var created = false;
@@ -312,10 +320,9 @@ public sealed class AssetPipeline
             }
             ct.ThrowIfCancellationRequested();
             AssetPaths.Inspect(output, directory: false, required: false, PlatformCapability.AssetPipeline, ct);
-            paths.Invalidate();
             paths.Check(output, ct);
             File.Move(temporary, output, overwrite: true);
-            paths.Invalidate();
+            paths.Published(output);
         }
         finally
         {
@@ -332,14 +339,14 @@ public sealed class AssetPipeline
         public void ChargeNodes(int count)
         {
             if (count < 0 || count > _remainingNodes)
-                throw AssetManifest.Limit();
+                throw AssetManifest.Limit("total document nodes", MaxNodes);
             _remainingNodes -= count;
         }
 
         public void ChargeRasterPixels(long count)
         {
             if (count < 0 || count > _remainingPixels)
-                throw AssetManifest.Limit();
+                throw AssetManifest.Limit("total raster pixels", MaxRasterPixels);
             _remainingPixels -= count;
         }
     }

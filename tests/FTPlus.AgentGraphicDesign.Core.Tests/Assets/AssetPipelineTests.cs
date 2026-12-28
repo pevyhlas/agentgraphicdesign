@@ -729,6 +729,8 @@ public sealed class AssetPipelineTests : IDisposable
         var error = await Assert.ThrowsAsync<DocumentEngineException>(() => CreatePipeline(engine).RunAsync(manifest, false));
 
         Assert.Equal(EngineErrors.ResourceLimit, error.Code);
+        Assert.Contains("total raster pixels", error.Message);
+        Assert.Contains("64000000", error.Message);
         Assert.Equal(1, renders);
         Assert.False(Directory.Exists(Full("generated")));
     }

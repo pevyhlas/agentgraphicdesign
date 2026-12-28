@@ -78,8 +78,10 @@ public sealed class AssetPathPolicyTests
             total.Check("/new", default);
             total.Invalidate();
         }
-        Assert.Equal(EngineErrors.ResourceLimit,
-            Assert.Throws<DocumentEngineException>(() => total.Check("/new", default)).Code);
+        var error = Assert.Throws<DocumentEngineException>(() => total.Check("/new", default));
+        Assert.Equal(EngineErrors.ResourceLimit, error.Code);
+        Assert.Contains("scanned per operation", error.Message);
+        Assert.Contains("65536", error.Message);
     }
 
     [Fact]

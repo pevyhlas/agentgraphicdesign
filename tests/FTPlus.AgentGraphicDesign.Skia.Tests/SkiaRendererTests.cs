@@ -473,6 +473,29 @@ public class SkiaRendererTests
     }
 
     [Fact]
+    public void Render_DownscaledImage_RetainsDetailOutsideBilinearSample()
+    {
+        using var surface = SKSurface.Create(new SKImageInfo(16, 16));
+        surface.Canvas.Clear(SKColors.Black);
+        using var paint = new SKPaint { Color = SKColors.White };
+        for (var x = 0; x < 16; x += 4)
+            surface.Canvas.DrawRect(x, 0, 1, 16, paint);
+        using var image = surface.Snapshot();
+        using var png = image.Encode(SKEncodedImageFormat.Png, 100);
+        var document = CreateDocumentWith(new ImageNode
+        {
+            Src = $"data:image/png;base64,{Convert.ToBase64String(png.ToArray())}",
+            Width = 16,
+            Height = 16
+        });
+
+        var rendered = _renderer.Render(document, new RenderOptions { Scale = 0.25 });
+        using var bitmap = SKBitmap.Decode(rendered.Data);
+        // Every four-column footprint contains one white column outside the center pair.
+        Assert.InRange(bitmap.GetPixel(1, 1).Red, (byte)60, (byte)68);
+    }
+
+    [Fact]
     public void Render_BoundedEmbeddedPng_RendersSourcePixels()
     {
         using var sourceSurface = SKSurface.Create(new SKImageInfo(2, 2))

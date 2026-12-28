@@ -17,7 +17,7 @@ internal sealed class AssetPathPolicy
     private readonly Func<string, IEnumerable<string>> _enumerate;
     private readonly Func<string, bool> _exists;
     private readonly Action<string, CancellationToken> _inspectDirectory;
-    private readonly Dictionary<string, string[]> _parents = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>> _parents = new(StringComparer.Ordinal);
     private int _scanned;
 
     internal AssetPathPolicy() : this(OperatingSystem.IsMacOS(), Directory.EnumerateFileSystemEntries,
@@ -33,10 +33,11 @@ internal sealed class AssetPathPolicy
         _inspectDirectory = inspectDirectory;
     }
 
-    internal void Check(string path, CancellationToken ct, bool outputAliases = false)
+    // Return the inventory that would change if the first missing component were created.
+    internal string? Check(string path, CancellationToken ct, bool outputAliases = false)
     {
         ct.ThrowIfCancellationRequested();
-        if (!_mac) return;
+        if (!_mac) return null;
         var parent = Path.GetPathRoot(path)!;
         foreach (var part in path[parent.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
         {
@@ -44,15 +45,16 @@ internal sealed class AssetPathPolicy
             if (!_parents.TryGetValue(parent, out var names))
             {
                 _inspectDirectory(parent, ct);
-                var captured = new List<string>();
+                names = [];
                 foreach (var entry in _enumerate(parent))
                 {
                     ct.ThrowIfCancellationRequested();
-                    if (captured.Count == AssetPaths.MaxInventoryEntries || ++_scanned > MaxScannedEntries)
-                        throw AssetManifest.Limit();
-                    captured.Add(Path.GetFileName(entry));
+                    if (names.Count == AssetPaths.MaxInventoryEntries)
+                        throw AssetManifest.Limit("entries per directory", AssetPaths.MaxInventoryEntries);
+                    if (++_scanned > MaxScannedEntries)
+                        throw AssetManifest.Limit("directory entries scanned per operation", MaxScannedEntries);
+                    names.Add(Path.GetFileName(entry));
                 }
-                names = captured.ToArray();
                 _parents.Add(parent, names);
             }
             var current = Path.Combine(parent, part);
@@ -66,14 +68,52 @@ internal sealed class AssetPathPolicy
             if (!exact)
             {
                 if (_exists(current)) throw AssetPaths.Unsafe(current);
-                return;
+                return parent;
             }
             parent = current;
         }
+        return null;
     }
 
-    // AGD's mkdir/rename changes parent inventories, even in an otherwise quiescent workspace.
+    // Discard planning snapshots before comparison; retain the cumulative scan charge.
     internal void Invalidate() => _parents.Clear();
+
+    internal void PreparePublication(string output, CancellationToken ct)
+    {
+        var directory = Path.GetDirectoryName(output)!;
+        var missingParent = Check(output, ct);
+        if (!_mac)
+        {
+            Directory.CreateDirectory(directory);
+            return;
+        }
+
+        // Only the first mkdir can affect a cached parent. Read the stored spelling of
+        // every newly created component before opening the temporary file.
+        if (missingParent is not null && missingParent != directory)
+        {
+            if (_parents[missingParent].Count >= AssetPaths.MaxInventoryEntries)
+                throw AssetManifest.Limit("entries per directory including new directory", AssetPaths.MaxInventoryEntries);
+            Directory.CreateDirectory(directory);
+            _parents.Remove(missingParent);
+            if (Check(output, ct) is { } missing && missing != directory)
+                throw AssetPaths.Unsafe(directory);
+        }
+        // The temporary file occupies one entry even when overwriting an existing leaf.
+        if (_parents[directory].Count >= AssetPaths.MaxInventoryEntries)
+            throw AssetManifest.Limit("entries per directory including temporary output", AssetPaths.MaxInventoryEntries);
+    }
+
+    internal void Published(string output)
+    {
+        if (!_mac) return;
+        // Under the quiescent workspace contract the only net change after the atomic
+        // rename is this leaf. Later lookups still probe OS aliases for missing names.
+        var names = _parents[Path.GetDirectoryName(output)!];
+        var leaf = Path.GetFileName(output);
+        if (!names.Contains(leaf, StringComparer.Ordinal))
+            names.Add(leaf);
+    }
 
     internal void CheckOutputAliases(string directory, string path, CancellationToken ct)
     {
@@ -93,7 +133,8 @@ internal sealed class AssetPathPolicy
             foreach (var entry in _enumerate(current))
             {
                 ct.ThrowIfCancellationRequested();
-                if (++count > AssetPaths.MaxInventoryEntries) throw AssetManifest.Limit();
+                if (++count > AssetPaths.MaxInventoryEntries)
+                    throw AssetManifest.Limit("entries per directory", AssetPaths.MaxInventoryEntries);
                 var name = Path.GetFileName(entry);
                 if (!name.Equals(part, StringComparison.OrdinalIgnoreCase)) continue;
                 if (!name.Equals(part, StringComparison.Ordinal))

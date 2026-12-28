@@ -16,7 +16,11 @@ and the [asset pipeline guide](../../../docs/asset-pipeline.md).
 
 - **P1.B-21 Declared outputs only**: build writes only the outputs the manifest declares, each
   published atomically per file; check never writes; outputs no longer declared are reported,
-  never pruned. Test: `AssetPipelineTests`, `AssetsCommandTests`.
+  never pruned. Before publishing, build checks that the union of existing entries and
+  planned files and distinct directories below the output root fits the 4096-entry tree
+  limit. Replacements and shared parents count once. Check inventories the existing tree
+  and can report missing outputs even if building them would exceed the limit.
+  Tests: `AssetPipelineTests`, `AssetNormalizationTests`, `AssetsCommandTests`.
 - **P1.B-22 Budgets before work**: a producer run is charged for nodes and raster pixels before
   validation or raster work, the host meters output bytes, and an over-budget run is refused
   with a structured limit error. Test:
@@ -42,8 +46,15 @@ and the [asset pipeline guide](../../../docs/asset-pipeline.md).
   `AssetPipelineTests.PlatformGuard_FollowsTheRegistryGate`. No live availability probe is built.
 - Managed macOS asset paths keep exact stored spelling for existing components and compare
   planned collisions/overlap with FormD, ordinal-ignore-case keys. Keys never replace I/O paths.
-  Component inventories are bounded to4096 entries/parent and65536 scanned entries/operation;
-  unsafe aliases fail before publication. Tests: `AssetPathPolicyTests`, `AssetNormalizationTests`.
+  Component inventories are bounded to 4096 entries per parent and 65536 scanned entries per
+  operation. Refresh before comparing all outputs. During publication, recheck stored spelling
+  after directory creation, allow for the temporary entry and record a new leaf only after
+  successful rename. A full destination cannot accommodate a temporary file even for
+  replacement. Unchanged ancestors keep their inventories under the quiescent workspace
+  assumption. Creating many sibling directories can still exhaust the operation budget:
+  each creation requires a fresh scan of the changed parent to verify stored spelling.
+  Limit errors identify the budget and maximum. Tests: `AssetPathPolicyTests`,
+  `AssetNormalizationTests`.
 
 ## Interface guarantees
 
