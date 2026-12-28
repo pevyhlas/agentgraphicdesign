@@ -10,6 +10,11 @@ Start with `agd --version` and command help, or MCP initialization,
 `tools/list` and `get_capabilities`, so recipes match the executable you are using.
 [`format.md`](format.md) is the vector format reference.
 
+Development source also provides C# helpers for [components, linked PNGs and
+nine-slice backgrounds](production-authoring.md) and [color variants, rendered
+contrast and seams](contrast-seams-and-color-variants.md). For an independent
+renderer, see the [standalone still producer](../examples/producer-neutral/README.md).
+
 The MCP server serves this guide as `agd://agent-guide`, the format reference as `agd://format`, and the JSON Schema as `agd://schema`, so an MCP client can read them without a checkout.
 
 ## Current Tools and Target

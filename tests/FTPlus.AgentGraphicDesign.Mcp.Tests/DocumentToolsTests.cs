@@ -818,6 +818,28 @@ public class DocumentToolsTests : IDisposable
     }
 
     [Fact]
+    public async Task ExportDocument_RasterFileLimitsMatchBatchAndLeavePreviewBounded()
+    {
+        var doc = CreateTestDocument("wide", 8, 3);
+        _store.Save(doc);
+        var id = doc.Id.ToString();
+        var output = Path.Combine(_testDir, "wide.png");
+        var data = ParseData(await _tools.ExportDocument(id, output, format: "png", width: 4096, scale: 2));
+        Assert.Equal(8192, data.GetProperty("width").GetInt32());
+        Assert.Equal(6, data.GetProperty("height").GetInt32());
+        Assert.True(File.Exists(output));
+        Assert.Equal("INVALID_DIMENSIONS", ParseError(_tools.RenderPreview(id, width: 2048, scale: 2)).GetProperty("code").GetString());
+
+        var rejected = Path.Combine(_testDir, "rejected.png");
+        foreach (var (width, height, scale) in new[] { (4097, 1, 2.0), (1, 1, 0.1), (8192, 8192, 1.0) })
+        {
+            var result = await _tools.ExportDocument(id, rejected, format: "png", width: width, height: height, scale: scale);
+            Assert.Equal("INVALID_DIMENSIONS", ParseError(result).GetProperty("code").GetString());
+            Assert.False(File.Exists(rejected));
+        }
+    }
+
+    [Fact]
     public async Task ExportDocument_RasterRejectsScaleAboveMaximum()
     {
         var doc = CreateTestDocument("export-clamp-test", 100, 100);

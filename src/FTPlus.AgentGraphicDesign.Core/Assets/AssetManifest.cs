@@ -1,4 +1,5 @@
 using System.Text.Json;
+using FTPlus.AgentGraphicDesign.Core.Rendering;
 using FTPlus.AgentGraphicDesign.Core.Validation;
 
 namespace FTPlus.AgentGraphicDesign.Core.Assets;
@@ -32,7 +33,7 @@ internal sealed record AssetOptions
                 "scale" => options with { Scale = clear ? null : value.GetDouble() },
                 "width" => options with { Width = clear ? null : value.GetInt32() },
                 "height" => options with { Height = clear ? null : value.GetInt32() },
-                "fontDirs" => options with { FontDirs = clear ? null : AssetManifest.Strings(value, 16) },
+                "fontDirs" => options with { FontDirs = clear ? null : AssetManifest.Strings(value, 16, "font directories") },
                 "systemFonts" => options with { SystemFonts = clear ? null : value.GetBoolean() },
                 "strictFonts" => options with { StrictFonts = clear ? null : value.GetBoolean() },
                 _ => throw AssetManifest.Invalid("Unknown option")
@@ -43,8 +44,8 @@ internal sealed record AssetOptions
             options.CurrentColor is not null && !DocumentLimits.IsValidColor(options.CurrentColor))
             throw AssetManifest.Invalid("Invalid profile or currentColor option");
         if (options.Scale is double scale && (!double.IsFinite(scale) || scale is < 0.1 or > 4) ||
-            options.Width is < 1 or > 8192 || options.Height is < 1 or > 8192)
-            throw AssetManifest.Invalid("Scale must be 0.1-4 and dimensions must be 1-8192");
+            options.Width is < 1 or > RasterExportDimensions.MaxDimension || options.Height is < 1 or > RasterExportDimensions.MaxDimension)
+            throw AssetManifest.Invalid($"Scale must be 0.1-4 and dimensions must be 1-{RasterExportDimensions.MaxDimension}");
         return options;
     }
 
@@ -83,18 +84,18 @@ internal sealed record AssetManifest(string OutputRoot, IReadOnlyList<AssetEntry
                 if (!root.TryGetProperty(kind, out var array))
                     continue;
                 if (array.GetArrayLength() > MaxDocuments)
-                    throw Limit();
+                    throw Limit("document occurrences", MaxDocuments);
                 foreach (var entry in array.EnumerateArray())
                 {
                     var sprite = kind == "sprites";
                     CheckObject(entry, sprite ? "sources" : "source", "output", "options");
-                    var sources = sprite ? Strings(entry.GetProperty("sources"), MaxDocuments)
+                    var sources = sprite ? Strings(entry.GetProperty("sources"), MaxDocuments, "sprite sources")
                         : [String(entry.GetProperty("source"))];
                     if (sources.Length == 0)
                         throw Invalid("A sprite requires at least one source");
                     documentCount += sources.Length;
                     if (documentCount > MaxDocuments)
-                        throw Limit();
+                        throw Limit("document occurrences", MaxDocuments);
                     var options = entry.TryGetProperty("options", out value)
                         ? AssetOptions.Parse(value, defaults) : defaults;
                     entries.Add(new AssetEntry(sources, String(entry.GetProperty("output")), sprite, options));
@@ -124,10 +125,10 @@ internal sealed record AssetManifest(string OutputRoot, IReadOnlyList<AssetEntry
         }
     }
 
-    internal static string[] Strings(JsonElement element, int maximum)
+    internal static string[] Strings(JsonElement element, int maximum, string resource)
     {
         if (element.GetArrayLength() > maximum)
-            throw Limit();
+            throw Limit(resource, maximum);
         return element.EnumerateArray().Select(String).ToArray();
     }
 
@@ -140,5 +141,6 @@ internal sealed record AssetManifest(string OutputRoot, IReadOnlyList<AssetEntry
     }
 
     internal static DocumentEngineException Invalid(string message) => new(EngineErrors.InvalidArguments, message);
-    internal static DocumentEngineException Limit() => new(EngineErrors.ResourceLimit, "Asset pipeline resource limit exceeded");
+    internal static DocumentEngineException Limit(string resource, long maximum) =>
+        new(EngineErrors.ResourceLimit, $"Asset pipeline resource limit exceeded: {resource} (maximum {maximum})");
 }

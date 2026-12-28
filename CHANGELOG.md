@@ -11,6 +11,15 @@ full `agd --version` string when reporting a problem.
 
 ### Added
 
+- In-process C# helpers for component expansion, pinned PNGs, nine-slice
+  backgrounds, palette variants, gradient stops and advisory pixel checks.
+  A standalone .NET example produces a descriptor and still without AGD dependencies.
+- CLI and MCP file raster exports share the batch dimension limits (8192 per
+  side, 64 million pixels total). Inline previews retain their smaller bounds.
+  Downscaled images use mipmaps and can differ from previous exports.
+- Batch publication reuses checked directory inventories across known writes.
+  Resource-limit errors identify the budget that was exhausted.
+
 - Bounded review-input foundation: document references with single-capture hashes, shared font
   inspection, a 64 MiB aggregate budget and opaque CSS colour normalization. Review commands,
   render sessions and catalog integration follow in later increments.

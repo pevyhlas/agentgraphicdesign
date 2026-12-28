@@ -18,8 +18,8 @@ namespace FTPlus.AgentGraphicDesign.Skia;
 /// </summary>
 public sealed class SkiaRenderer : IRenderer
 {
-    public const int MaxDimension = 8192;
-    public const long MaxPixelCount = 64_000_000;
+    public const int MaxDimension = RgbaImage.MaxDimension;
+    public const long MaxPixelCount = RgbaImage.MaxPixelCount;
     public const double MaxScale = 1_000;
     public const int MaxEmbeddedImageBytes = SvgResourcePolicy.MaxDecodedImageBytes;
     public const int MaxNodeCount = 10_000;
@@ -103,24 +103,9 @@ public sealed class SkiaRenderer : IRenderer
     {
         if (!double.IsFinite(scale) || scale <= 0 || scale > MaxScale)
             throw new ArgumentException($"Render scale must be finite and in the range (0, {MaxScale.ToString(CultureInfo.InvariantCulture)}]");
-        if (!double.IsFinite(width) || !double.IsFinite(height) || width <= 0 || height <= 0)
-            throw new ArgumentException($"Render dimensions must be positive and finite; got {FormatForError(width)}x{FormatForError(height)}");
-
-        var scaledWidth = width * scale;
-        var scaledHeight = height * scale;
-        if (!double.IsFinite(scaledWidth) || !double.IsFinite(scaledHeight))
-            throw new ArgumentException("Scaled render dimensions must be finite");
-        if (scaledWidth > MaxDimension || scaledHeight > MaxDimension)
-            throw new ArgumentException($"Render dimensions exceed maximum ({MaxDimension}); got {FormatForError(scaledWidth)}x{FormatForError(scaledHeight)}");
-
-        var pixelWidth = checked((int)Math.Round(scaledWidth, MidpointRounding.AwayFromZero));
-        var pixelHeight = checked((int)Math.Round(scaledHeight, MidpointRounding.AwayFromZero));
-        if (pixelWidth <= 0 || pixelHeight <= 0)
-            throw new ArgumentException($"Scaled render dimensions must produce at least one pixel; got {pixelWidth}x{pixelHeight}");
-        var pixelCount = (long)pixelWidth * pixelHeight;
-        if (pixelCount > MaxPixelCount)
-            throw new ArgumentException($"Render pixel count exceeds maximum ({MaxPixelCount:N0}); got {pixelCount:N0} ({pixelWidth}x{pixelHeight})");
-        return (pixelWidth, pixelHeight);
+        if (!RasterExportDimensions.TryMeasure(width, height, scale, out var size, out var error))
+            throw new ArgumentException(error);
+        return (size.Width, size.Height);
     }
 
     /// <summary>
@@ -482,7 +467,9 @@ public sealed class SkiaRenderer : IRenderer
             if (image is not null)
             {
                 using var paint = new SKPaint { IsAntialias = true, Color = SKColors.White };
-                canvas.DrawImage(image, destination, new SKSamplingOptions(SKFilterMode.Linear), paint);
+                // Filter across mip levels when either the node or the export transform
+                // reduces an image. A single bilinear sample can miss small features.
+                canvas.DrawImage(image, destination, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), paint);
                 return;
             }
             RenderImagePlaceholder(canvas, destination);
@@ -797,9 +784,6 @@ public sealed class SkiaRenderer : IRenderer
         var clamped = Math.Clamp(double.IsFinite(opacity) ? opacity : 1, 0, 1);
         return color.WithAlpha((byte)Math.Round(color.Alpha * clamped));
     }
-
-    private static string FormatForError(double value) =>
-        value.ToString(CultureInfo.InvariantCulture);
 
     private sealed class RenderContext(
         Document document,

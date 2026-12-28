@@ -67,6 +67,11 @@ Speaks MCP over stdio, with one working directory as both confinement root and s
 
 ## Interface guarantees
 
+- Whole-document raster file exports (`export`, `export_document`, manifest assets) use
+  logical viewport overrides of 1–8192 units before scale (0.1–4). Effective sides must be
+  finite and in [0.5, 8192] before nearest-pixel rounding with ties away from zero. The
+  rounded area cannot exceed 64 million pixels; batch totals and inline preview caps still
+  apply independently. Tests: `ExportViewportTests`, `DocumentToolsTests`, `VectorAssetProducerTests`.
 - Sub-node vector and raster exports report Core bounds notes in their existing `diagnostics`
   arrays; CLI human output also prints them. Render previews retain combined bounds/render notes.
   No new command or tool; SVG font-option restrictions are unchanged.

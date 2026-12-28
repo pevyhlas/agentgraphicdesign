@@ -197,7 +197,7 @@ public sealed class VectorAssetProducerTests
             request with { FontDirectories = request.FontDirectories.Add("one-too-many") }, _budget));
 
         Assert.Equal(EngineErrors.ResourceLimit, error.Code);
-        Assert.Equal("Asset pipeline resource limit exceeded", error.Message);
+        Assert.Equal("Asset pipeline resource limit exceeded: font directories (maximum 16)", error.Message);
         Assert.Empty(_probe.Calls);
     }
 
@@ -274,6 +274,7 @@ public sealed class VectorAssetProducerTests
     [InlineData(2.5, 3.5, 1, 12)]
     [InlineData(5, 7, 0.1, 1)]
     [InlineData(8192, 1, 1, 8192)]
+    [InlineData(8000, 8000, 1, 64_000_000)]
     [InlineData(2, 3, 4, 96)]
     public async Task RasterCanvasDimensions_UseAwayFromZeroRoundingAndRequestFontDefaults(double width, double height, double scale, long pixels)
     {
@@ -304,6 +305,7 @@ public sealed class VectorAssetProducerTests
     [InlineData(1, double.PositiveInfinity, 1)]
     [InlineData(double.MaxValue, 1, 4)]
     [InlineData(4096, 1, 4)]
+    [InlineData(8192, 8192, 1)]
     public async Task InvalidEffectiveDimensions_FailAfterValidationBeforePixelCharge(double width, double height, double scale)
     {
         _request.Document.Canvas.Width = width;
@@ -313,7 +315,9 @@ public sealed class VectorAssetProducerTests
             _request with { Format = VectorAssetFormat.Png, Scale = scale }, _budget));
 
         Assert.Equal(EngineErrors.InvalidDimensions, error.Code);
-        Assert.Equal("Effective raster dimensions must be 1-8192 pixels", error.Message);
+        Assert.Contains("got ", error.Message);
+        if (width == 8192 && height == 8192)
+            Assert.Contains("64000000", error.Message);
         Assert.Equal(["CountNodes", "ChargeNodes", "Validate"], _probe.Calls);
     }
 

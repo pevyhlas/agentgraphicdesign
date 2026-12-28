@@ -88,21 +88,23 @@ internal static class AssetPaths
         return true;
     }
 
-    internal static List<string> Inventory(string root, PlatformCapability capability, CancellationToken ct)
+    internal static HashSet<string> Inventory(string root, PlatformCapability capability, CancellationToken ct,
+        IEnumerable<string> plannedComponents)
     {
-        var files = new List<string>();
-        if (!Inspect(root, directory: true, required: false, capability, ct))
-            return files;
+        var files = new HashSet<string>(StringComparer.Ordinal);
+        var entries = new HashSet<string>(StringComparer.Ordinal);
         var pending = new Stack<(string Path, int Depth)>();
-        pending.Push((root, 0));
-        var count = 0;
+        if (Inspect(root, directory: true, required: false, capability, ct))
+            pending.Push((root, 0));
         while (pending.TryPop(out var directory))
         {
             foreach (var entry in Directory.EnumerateFileSystemEntries(directory.Path))
             {
                 ct.ThrowIfCancellationRequested();
-                if (++count > MaxInventoryEntries || directory.Depth >= 64)
-                    throw AssetManifest.Limit();
+                if (!entries.Add(entry) || entries.Count > MaxInventoryEntries)
+                    throw AssetManifest.Limit("output inventory entries", MaxInventoryEntries);
+                if (directory.Depth >= 64)
+                    throw AssetManifest.Limit("output inventory depth", 64);
                 var isDirectory = (File.GetAttributes(entry) & FileAttributes.Directory) != 0;
                 Inspect(entry, isDirectory, required: true, capability, ct);
                 if (isDirectory)
@@ -111,7 +113,14 @@ internal static class AssetPaths
                     files.Add(entry);
             }
         }
-        files.Sort(StringComparer.Ordinal);
+        // The build must leave a tree that a subsequent check can inventory. Include
+        // unexpected entries and empty directories; charge each planned parent only once.
+        foreach (var component in plannedComponents)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (entries.Add(component) && entries.Count > MaxInventoryEntries)
+                throw AssetManifest.Limit("output inventory entries including planned files and directories", MaxInventoryEntries);
+        }
         return files;
     }
 
