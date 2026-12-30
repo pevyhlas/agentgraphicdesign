@@ -101,11 +101,12 @@ Subsequent delivery proofs:
 | A1 | R-04, Q-04 | Independent design review and owner decision: authoritative source and detached export | 1 | PASS |
 | A2 | R-02, R-03, Q-02 | Linux Skia tests: role, contrast, glyph, reflow, dependency invalidation and write refusal | 2 | PASS |
 | A3 | R-01, P4.B-04, P4.B-07 | SDK discovery, skill digests, CLI and MCP reopen tests | 2 | PASS |
+| A4 | R-14, Q-06 | Linux SDK 10.0.113 at 36f6e7e: 3,707 tests, 110 installed checks, matched receiver pixels and independent substitution | 1 | PASS |
 
 ## State
 
 **Step**: verification
-**Waiting on**: clean package qualification, final review, publication access and hosted CI
+**Waiting on**: repeat package verification, publication access and hosted CI
 **Next**: check installed tools and the integrated PV base before publication.
 
 Owner, conversation 2026-12-30, scope and target (1.0.0-experimental.1; no GA promotion):
@@ -115,5 +116,7 @@ Owner, conversation 2026-12-30, scope and target (1.0.0-experimental.1; no GA pr
 Local branch `036-semantic-authoring` on 035. Independent design review passed.
 Implementation feedback led to outline and weight measurement, explicit state
 and case evidence, targeted property replacement, CLI error handling and MCP
-gate corrections. Measurement reuse is operation-local. Keep full compilation
+gate corrections. Follow-up code, test and dependency reviews passed after
+isolating the requested matrix from invalid baseline geometry. The migration
+inventory accounts for discovery assertions only. Measurement reuse is operation-local. Keep full compilation
 as the reference while evaluating further reuse against project workloads.
