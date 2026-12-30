@@ -28,6 +28,11 @@ For 3D assets and renders, use [AgentBlender](https://github.com/pevyhlas/agentb
 
 Install **.NET SDK 10.0.113** ([SDK setup](REFERENCE.md#requirements)).
 
+The tool packages are `PV.AgentGraphicDesign.Cli` and `PV.AgentGraphicDesign.Mcp`.
+When upgrading a global install, check `dotnet tool list --global` first. If another
+package ID provides `agd` or `agd-mcp`, uninstall that ID with
+`dotnet tool uninstall --global <package-id>` before installing the new packages.
+
 ```sh
 git clone https://github.com/pevyhlas/agentgraphicdesign.git
 cd agentgraphicdesign

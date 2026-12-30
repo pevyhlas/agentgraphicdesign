@@ -6,11 +6,11 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd -P)"
 ARTIFACTS_DIR="$ROOT_DIR/artifacts"
 OUTPUT_DIR="$ARTIFACTS_DIR/release-bundle"
 STAGING_DIR="$ARTIFACTS_DIR/.release-bundle-staging"
-SOLUTION="$ROOT_DIR/FTPlus.AgentGraphicDesign.slnx"
-CLI_ID="FTPlus.AgentGraphicDesign.Cli"
-MCP_ID="FTPlus.AgentGraphicDesign.Mcp"
-CLI_PROJECT="$ROOT_DIR/src/FTPlus.AgentGraphicDesign.Cli/FTPlus.AgentGraphicDesign.Cli.csproj"
-MCP_PROJECT="$ROOT_DIR/src/FTPlus.AgentGraphicDesign.Mcp/FTPlus.AgentGraphicDesign.Mcp.csproj"
+SOLUTION="$ROOT_DIR/PV.AgentGraphicDesign.slnx"
+CLI_ID="PV.AgentGraphicDesign.Cli"
+MCP_ID="PV.AgentGraphicDesign.Mcp"
+CLI_PROJECT="$ROOT_DIR/src/PV.AgentGraphicDesign.Cli/PV.AgentGraphicDesign.Cli.csproj"
+MCP_PROJECT="$ROOT_DIR/src/PV.AgentGraphicDesign.Mcp/PV.AgentGraphicDesign.Mcp.csproj"
 
 usage() {
     printf '%s\n' "Usage: scripts/release-bundle.sh [--check]" >&2
@@ -89,9 +89,9 @@ BUILD_PROPERTIES+=(-p:UseSharedCompilation=false
     "-p:DirectoryPackagesPropsPath=$BUILD_ROOT/Directory.Packages.props"
     -p:ImportUserLocationsByWildcardBeforeMicrosoftCommonTargets=false
     -p:ImportUserLocationsByWildcardAfterMicrosoftCommonTargets=false)
-BUILD_SOLUTION="$BUILD_ROOT/FTPlus.AgentGraphicDesign.slnx"
-BUILD_CLI_PROJECT="$BUILD_ROOT/src/FTPlus.AgentGraphicDesign.Cli/FTPlus.AgentGraphicDesign.Cli.csproj"
-BUILD_MCP_PROJECT="$BUILD_ROOT/src/FTPlus.AgentGraphicDesign.Mcp/FTPlus.AgentGraphicDesign.Mcp.csproj"
+BUILD_SOLUTION="$BUILD_ROOT/PV.AgentGraphicDesign.slnx"
+BUILD_CLI_PROJECT="$BUILD_ROOT/src/PV.AgentGraphicDesign.Cli/PV.AgentGraphicDesign.Cli.csproj"
+BUILD_MCP_PROJECT="$BUILD_ROOT/src/PV.AgentGraphicDesign.Mcp/PV.AgentGraphicDesign.Mcp.csproj"
 
 agd_clean_run "$AGD_DOTNET_HOST" restore "$BUILD_SOLUTION" --locked-mode --force --no-cache --configfile "$NUGET_CONFIG" "${BUILD_PROPERTIES[@]}"
 agd_clean_run "$AGD_DOTNET_HOST" build "$BUILD_SOLUTION" --configuration Release --no-restore --no-incremental --disable-build-servers "${BUILD_PROPERTIES[@]}"

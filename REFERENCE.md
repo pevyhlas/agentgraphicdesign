@@ -19,8 +19,8 @@ that SDK first ([Requirements](#requirements) gives the command):
 ```sh
 git clone https://github.com/pevyhlas/agentgraphicdesign.git
 cd agentgraphicdesign
-dotnet restore FTPlus.AgentGraphicDesign.slnx --locked-mode
-dotnet build FTPlus.AgentGraphicDesign.slnx --configuration Release --no-restore
+dotnet restore PV.AgentGraphicDesign.slnx --locked-mode
+dotnet build PV.AgentGraphicDesign.slnx --configuration Release --no-restore
 ./scripts/install-local.sh          # installs agd and agd-mcp as global .NET tools
 ```
 
@@ -160,9 +160,9 @@ included, land through a pull request that reruns CI, the locked restore and
 `scripts/release-bundle.sh --check`.
 
 ```sh
-dotnet restore FTPlus.AgentGraphicDesign.slnx --locked-mode
-dotnet build FTPlus.AgentGraphicDesign.slnx --configuration Release --no-restore
-dotnet test FTPlus.AgentGraphicDesign.slnx --configuration Release --no-build
+dotnet restore PV.AgentGraphicDesign.slnx --locked-mode
+dotnet build PV.AgentGraphicDesign.slnx --configuration Release --no-restore
+dotnet test PV.AgentGraphicDesign.slnx --configuration Release --no-build
 ```
 
 Run all authoritative local gates, including dependency/audit checks, readiness generation, package smoke tests, coverage, and formatting:
@@ -297,7 +297,7 @@ Raster exports (`png`, `jpeg`, `webp`) accept three font options: `--font-dir <D
 Text in raster output resolves each `fontFamily`/`fontWeight` pair in a fixed order:
 
 1. Explicit font directories (`--font-dir` / `fontDirs`), matched by family name (case-insensitive) and nearest weight. A directory is read once, non-recursively, without following symbolic links; at most 16 directories, 256 font files per directory, and 8 MB per file.
-2. The bundled **Inter** family (Regular for weights below 600, Bold at 600 and above), embedded in `FTPlus.AgentGraphicDesign.Skia`.
+2. The bundled **Inter** family (Regular for weights below 600, Bold at 600 and above), embedded in `PV.AgentGraphicDesign.Skia`.
 3. Host-installed fonts through the platform font manager, only while system fonts are allowed (the default) and only under exactly the requested family name; generic aliases such as `sans-serif` are never taken from the host.
 
 A text node with no `fontFamily` always renders with bundled Inter. A named family that none of the tiers provides renders with bundled Inter and emits a `FONT_SUBSTITUTED` diagnostic naming the requested family and the substitute; with strict fonts the export fails with `FONT_NOT_FOUND` instead. With system fonts disabled, PNG output for the same document and options is byte-identical on every host.

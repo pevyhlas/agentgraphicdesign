@@ -5,11 +5,11 @@ using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
 
-namespace FTPlus.AgentGraphicDesign.RepoChecks;
+namespace PV.AgentGraphicDesign.RepoChecks;
 
 internal static partial class Program
 {
-    private const string ProgressFixture = "tests/FTPlus.AgentGraphicDesign.Core.Tests/Fixtures/platform/platform-dotnet10-osx-arm64-26.0.json";
+    private const string ProgressFixture = "tests/PV.AgentGraphicDesign.Core.Tests/Fixtures/platform/platform-dotnet10-osx-arm64-26.0.json";
     private sealed record ProgressBuild(string SourceCommit, string Root, string CheckerMvid, Dictionary<string, string> Assemblies);
 
     private static string ProgressStage(string text)
@@ -66,11 +66,11 @@ internal static partial class Program
         };
         foreach (var name in new[] { "Core", "Skia", "Cli", "Mcp" })
         {
-            var prefix = "FTPlus.AgentGraphicDesign." + name;
+            var prefix = "PV.AgentGraphicDesign." + name;
             paths["src-" + name] = $"src/{prefix}/bin/Release/net10.0/{(name == "Cli" ? "agd" : name == "Mcp" ? "agd-mcp" : prefix)}.dll";
             paths["test-" + name] = $"tests/{prefix}.Tests/bin/Release/net10.0/{prefix}.Tests.dll";
-            paths["test-core-" + name] = $"tests/{prefix}.Tests/bin/Release/net10.0/FTPlus.AgentGraphicDesign.Core.dll";
-            if (name != "Core") paths["src-core-" + name] = $"src/{prefix}/bin/Release/net10.0/FTPlus.AgentGraphicDesign.Core.dll";
+            paths["test-core-" + name] = $"tests/{prefix}.Tests/bin/Release/net10.0/PV.AgentGraphicDesign.Core.dll";
+            if (name != "Core") paths["src-core-" + name] = $"src/{prefix}/bin/Release/net10.0/PV.AgentGraphicDesign.Core.dll";
         }
         return paths;
     }

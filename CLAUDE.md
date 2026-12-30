@@ -13,7 +13,7 @@ may still change between minor versions; `specs/product/lifecycle.md`). Product 
 open maintainer questions in `specs/inbox.md`. History questions go to `.prdkit/history/archive.md`, read
 on demand only.
 
-**Namespace:** `FTPlus.AgentGraphicDesign`
+**Namespace:** `PV.AgentGraphicDesign`
 **CLI command:** `agd`
 
 ## Install CLI Locally
@@ -32,10 +32,10 @@ agd --help
 ## Build, Test, Run
 
 ```sh
-dotnet restore FTPlus.AgentGraphicDesign.slnx
-dotnet build   FTPlus.AgentGraphicDesign.slnx --configuration Release
-dotnet test    FTPlus.AgentGraphicDesign.slnx --configuration Release
-dotnet list    FTPlus.AgentGraphicDesign.slnx package --vulnerable --include-transitive
+dotnet restore PV.AgentGraphicDesign.slnx
+dotnet build   PV.AgentGraphicDesign.slnx --configuration Release
+dotnet test    PV.AgentGraphicDesign.slnx --configuration Release
+dotnet list    PV.AgentGraphicDesign.slnx package --vulnerable --include-transitive
 
 # CLI via installed tool
 agd create my-design
@@ -44,10 +44,10 @@ agd validate my-design.agd.json
 agd export my-design.agd.json -o output.svg
 
 # Or via dotnet run (without install)
-dotnet run --project src/FTPlus.AgentGraphicDesign.Cli -- create my-design
+dotnet run --project src/PV.AgentGraphicDesign.Cli -- create my-design
 
 # MCP server (stdio transport)
-dotnet run --project src/FTPlus.AgentGraphicDesign.Mcp -- --working-directory /path/to/docs
+dotnet run --project src/PV.AgentGraphicDesign.Mcp -- --working-directory /path/to/docs
 ```
 
 ## Architecture Principles
@@ -80,9 +80,9 @@ dotnet run --project src/FTPlus.AgentGraphicDesign.Mcp -- --working-directory /p
 ## Project Layout
 
 ```
-FTPlus.AgentGraphicDesign.slnx                Solution file (.NET 10 XML format)
+PV.AgentGraphicDesign.slnx                Solution file (.NET 10 XML format)
 Directory.Build.props                         Shared MSBuild properties
-src/FTPlus.AgentGraphicDesign.Core/           Headless core engine
+src/PV.AgentGraphicDesign.Core/           Headless core engine
   ├─ IDocumentEngine.cs / DocumentEngine.cs   Single shared engine API + implementation (all surfaces call this)
   ├─ IDocumentStore.cs                        Storage abstraction
   ├─ DocumentIndex.cs                         id→node index with parent links
@@ -97,9 +97,9 @@ src/FTPlus.AgentGraphicDesign.Core/           Headless core engine
   ├─ Serialization/                           DocumentSerializer (deterministic JSON)
   ├─ Tokens/                                  Design tokens (DTCG), palettes
   └─ Validation/                              DocumentValidator
-src/FTPlus.AgentGraphicDesign.Skia/           SkiaSharp rendering implementation
-src/FTPlus.AgentGraphicDesign.Cli/            CLI surface (agd command)
-src/FTPlus.AgentGraphicDesign.Mcp/            MCP server (stdio transport)
+src/PV.AgentGraphicDesign.Skia/           SkiaSharp rendering implementation
+src/PV.AgentGraphicDesign.Cli/            CLI surface (agd command)
+src/PV.AgentGraphicDesign.Mcp/            MCP server (stdio transport)
 tests/                                        xUnit tests
 examples/                                     Sample .agd.json documents
 specs/                                        Product (L0), architecture (L1), parts (L2), changes, inbox, records

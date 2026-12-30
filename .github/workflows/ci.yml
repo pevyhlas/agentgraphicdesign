@@ -42,13 +42,13 @@ jobs:
       matrix:
         include:
           - name: core
-            project: tests/FTPlus.AgentGraphicDesign.Core.Tests/FTPlus.AgentGraphicDesign.Core.Tests.csproj
+            project: tests/PV.AgentGraphicDesign.Core.Tests/PV.AgentGraphicDesign.Core.Tests.csproj
           - name: cli
-            project: tests/FTPlus.AgentGraphicDesign.Cli.Tests/FTPlus.AgentGraphicDesign.Cli.Tests.csproj
+            project: tests/PV.AgentGraphicDesign.Cli.Tests/PV.AgentGraphicDesign.Cli.Tests.csproj
           - name: mcp
-            project: tests/FTPlus.AgentGraphicDesign.Mcp.Tests/FTPlus.AgentGraphicDesign.Mcp.Tests.csproj
+            project: tests/PV.AgentGraphicDesign.Mcp.Tests/PV.AgentGraphicDesign.Mcp.Tests.csproj
           - name: skia
-            project: tests/FTPlus.AgentGraphicDesign.Skia.Tests/FTPlus.AgentGraphicDesign.Skia.Tests.csproj
+            project: tests/PV.AgentGraphicDesign.Skia.Tests/PV.AgentGraphicDesign.Skia.Tests.csproj
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,7 +63,7 @@ jobs:
       - name: Restore locked graph
         run: |
           for attempt in 1 2 3; do
-            if dotnet restore FTPlus.AgentGraphicDesign.slnx --locked-mode; then
+            if dotnet restore PV.AgentGraphicDesign.slnx --locked-mode; then
               echo "dotnet restore --locked-mode succeeded on attempt ${attempt}/3"
               exit 0
             fi
@@ -130,17 +130,17 @@ jobs:
           echo "TMPDIR=$(cd "$RUNNER_TEMP" && pwd -P)/" >> "$GITHUB_ENV"
 
       - name: Restore locked graph
-        run: dotnet restore FTPlus.AgentGraphicDesign.slnx --locked-mode
+        run: dotnet restore PV.AgentGraphicDesign.slnx --locked-mode
 
       - name: Build
-        run: dotnet build FTPlus.AgentGraphicDesign.slnx --configuration Release --no-restore
+        run: dotnet build PV.AgentGraphicDesign.slnx --configuration Release --no-restore
 
       - name: Run tests
         id: macos-tests
         timeout-minutes: 25
         run: |
           umask 022
-          dotnet test FTPlus.AgentGraphicDesign.slnx --configuration Release --no-build \
+          dotnet test PV.AgentGraphicDesign.slnx --configuration Release --no-build \
             --logger "console;verbosity=normal" --logger trx \
             --results-directory "$RUNNER_TEMP/macos-test-results" \
             --blame-hang-timeout 5m --blame-hang-dump-type none > macos-tests.log 2>&1
@@ -209,8 +209,8 @@ jobs:
 
       - name: Restore locked graph and build source
         run: |
-          dotnet restore FTPlus.AgentGraphicDesign.slnx --locked-mode > platform-p0-restore.log 2>&1
-          dotnet build FTPlus.AgentGraphicDesign.slnx --configuration Release --no-restore > platform-p0-build.log 2>&1
+          dotnet restore PV.AgentGraphicDesign.slnx --locked-mode > platform-p0-restore.log 2>&1
+          dotnet build PV.AgentGraphicDesign.slnx --configuration Release --no-restore > platform-p0-build.log 2>&1
           dotnet build scripts/RepoChecks/RepoChecks.csproj --configuration Release > platform-p0-checker-build.log 2>&1
 
       - name: Run complete original008 T002 inventory
@@ -273,8 +273,8 @@ jobs:
 
       - name: Restore locked graph and build exact source
         run: |
-          dotnet restore FTPlus.AgentGraphicDesign.slnx --locked-mode
-          dotnet build FTPlus.AgentGraphicDesign.slnx --configuration Release --no-restore
+          dotnet restore PV.AgentGraphicDesign.slnx --locked-mode
+          dotnet build PV.AgentGraphicDesign.slnx --configuration Release --no-restore
           dotnet build scripts/RepoChecks/RepoChecks.csproj --configuration Release
 
       - name: Discover and run all four suites
@@ -388,8 +388,8 @@ jobs:
 
       - name: Check explicit platform fixtures
         run: |
-          dotnet restore src/FTPlus.AgentGraphicDesign.Core/FTPlus.AgentGraphicDesign.Core.csproj --locked-mode
-          dotnet build src/FTPlus.AgentGraphicDesign.Core/FTPlus.AgentGraphicDesign.Core.csproj --configuration Release --no-restore
+          dotnet restore src/PV.AgentGraphicDesign.Core/PV.AgentGraphicDesign.Core.csproj --locked-mode
+          dotnet build src/PV.AgentGraphicDesign.Core/PV.AgentGraphicDesign.Core.csproj --configuration Release --no-restore
           dotnet run --project scripts/RepoChecks/RepoChecks.csproj --configuration Release -- platform-fixtures . --check
 
       - name: Test opt-in telemetry launcher (fake CLI, nothing exported)
@@ -398,7 +398,7 @@ jobs:
       - name: Restore before formatting
         run: |
           for attempt in 1 2 3; do
-            if dotnet restore FTPlus.AgentGraphicDesign.slnx --locked-mode; then
+            if dotnet restore PV.AgentGraphicDesign.slnx --locked-mode; then
               echo "dotnet restore --locked-mode succeeded on attempt ${attempt}/3"
               exit 0
             fi
@@ -411,7 +411,7 @@ jobs:
           exit 1
 
       - name: Verify formatting
-        run: dotnet format FTPlus.AgentGraphicDesign.slnx --verify-no-changes --no-restore
+        run: dotnet format PV.AgentGraphicDesign.slnx --verify-no-changes --no-restore
 
   package-smoke:
     name: Local Tool Package Smoke

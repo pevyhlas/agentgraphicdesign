@@ -10,11 +10,11 @@ There is no producer registry, sealing, payload preservation or file admission p
 
 ## Metadata Library API
 
-Namespace: `FTPlus.AgentGraphicDesign.Core.Artifacts`.
+Namespace: `PV.AgentGraphicDesign.Core.Artifacts`.
 
 ```csharp
 using System.Text;
-using FTPlus.AgentGraphicDesign.Core.Artifacts;
+using PV.AgentGraphicDesign.Core.Artifacts;
 
 var result = ArtifactDescriptorContract.Parse(Encoding.UTF8.GetBytes(json));
 if (!result.Success)
@@ -41,8 +41,8 @@ The separate [schema](../schemas/agd-provided-artifact-v1.schema.json) has the i
 `urn:agd:provided-artifact:1`; it is not fetched at runtime. The exact
 [contract](contracts/provided-artifact-v1.md)
 defines all fields, limits and canonical byte rules. Independent
-[still](../tests/FTPlus.AgentGraphicDesign.Core.Tests/Artifacts/Fixtures/valid-still.json)
-and [clip](../tests/FTPlus.AgentGraphicDesign.Core.Tests/Artifacts/Fixtures/valid-clip.json)
+[still](../tests/PV.AgentGraphicDesign.Core.Tests/Artifacts/Fixtures/valid-still.json)
+and [clip](../tests/PV.AgentGraphicDesign.Core.Tests/Artifacts/Fixtures/valid-clip.json)
 fixtures contain deliberately nonexistent payload claims.
 
 - `schema`: `agd.provided-artifact`; integer `version`: `1`.
@@ -132,12 +132,12 @@ the user's responsibility: AGD neither requires a Git worktree nor runs Git or
 edits `.gitignore`. See the [Git workflow](git-workflow.md).
 
 For a concrete small payload, the Core fixture
-[`preflight-rgba.png.base64`](../tests/FTPlus.AgentGraphicDesign.Core.Tests/Artifacts/Fixtures/preflight-rgba.png.base64)
+[`preflight-rgba.png.base64`](../tests/PV.AgentGraphicDesign.Core.Tests/Artifacts/Fixtures/preflight-rgba.png.base64)
 contains literal Base64 for a 73-byte, 1x1 RGBA8 PNG; the matching
-[`preflight-bundle.json`](../tests/FTPlus.AgentGraphicDesign.Core.Tests/Artifacts/Fixtures/preflight-bundle.json)
+[`preflight-bundle.json`](../tests/PV.AgentGraphicDesign.Core.Tests/Artifacts/Fixtures/preflight-bundle.json)
 has its actual length and SHA-256 claim. That fixture declares `image.png`; the
 layout above instead requires `files[0].path` to be `frames/idle-000.png`.
-The [.NET fixture setup](../tests/FTPlus.AgentGraphicDesign.Core.Tests/Artifacts/ArtifactPreflightTests.cs)
+The [.NET fixture setup](../tests/PV.AgentGraphicDesign.Core.Tests/Artifacts/ArtifactPreflightTests.cs)
 materializes the binary payload in a dedicated directory. Base64 is test-fixture
 storage, not a production handoff format or a requirement for external Base64 tools.
 Do not preflight the shared fixture directory itself: its unrelated files violate
@@ -272,7 +272,7 @@ confinement as `preflight_artifact`, without initializing a document store. Both
 verification surfaces call the separate Core API:
 
 ```csharp
-using FTPlus.AgentGraphicDesign.Core.Artifacts;
+using PV.AgentGraphicDesign.Core.Artifacts;
 
 var result = await ArtifactVerification.CheckAsync("artwork/hero/descriptor.json");
 foreach (var file in result.Files)

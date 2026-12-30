@@ -56,7 +56,7 @@ needs:
   [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt) (a package whose own notice file is
   redistributed verbatim, like the SkiaSharp native assets, is declared under `upstreamNotices`
   with its SHA-256);
-- a clean `dotnet list FTPlus.AgentGraphicDesign.slnx package --vulnerable --include-transitive`.
+- a clean `dotnet list PV.AgentGraphicDesign.slnx package --vulnerable --include-transitive`.
 
 Dependabot updates only the SHA-pinned GitHub Actions. NuGet updates stay manual because each
 one needs this license approval and a locked-restore refresh.
@@ -76,10 +76,10 @@ not found* error. Changing the pin is a pull request of its own that reruns CI, 
 restore and `scripts/release-bundle.sh --check`. The everyday loop:
 
 ```sh
-dotnet restore FTPlus.AgentGraphicDesign.slnx --locked-mode
-dotnet build   FTPlus.AgentGraphicDesign.slnx --configuration Release --no-restore
-dotnet test    FTPlus.AgentGraphicDesign.slnx --configuration Release --no-build
-dotnet format  FTPlus.AgentGraphicDesign.slnx --verify-no-changes --no-restore
+dotnet restore PV.AgentGraphicDesign.slnx --locked-mode
+dotnet build   PV.AgentGraphicDesign.slnx --configuration Release --no-restore
+dotnet test    PV.AgentGraphicDesign.slnx --configuration Release --no-build
+dotnet format  PV.AgentGraphicDesign.slnx --verify-no-changes --no-restore
 ```
 
 `bash scripts/validate-local.sh` runs every CI gate: the four test suites with coverage, the

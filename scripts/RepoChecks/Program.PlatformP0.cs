@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
 
-namespace FTPlus.AgentGraphicDesign.RepoChecks;
+namespace PV.AgentGraphicDesign.RepoChecks;
 
 internal static partial class Program
 {
@@ -22,7 +22,7 @@ internal static partial class Program
             var id = RequiredString(item, "id");
             var path = RequiredString(item, "project");
             var ns = RequiredString(item, "namespace");
-            var expectedNs = id switch { "core" => "FTPlus.AgentGraphicDesign.Core.Tests", "cli" => "FTPlus.AgentGraphicDesign.Cli.Tests", "mcp" => "FTPlus.AgentGraphicDesign.Mcp.Tests", _ => throw new InvalidDataException("Unknown P0 project") };
+            var expectedNs = id switch { "core" => "PV.AgentGraphicDesign.Core.Tests", "cli" => "PV.AgentGraphicDesign.Cli.Tests", "mcp" => "PV.AgentGraphicDesign.Mcp.Tests", _ => throw new InvalidDataException("Unknown P0 project") };
             if (ns != expectedNs || path != $"tests/{ns}/{ns}.csproj") throw new InvalidDataException("Unexpected P0 project path or namespace");
             var methods = item.GetProperty("methods").EnumerateObject().ToDictionary(p => ns + "." + p.Name, p => p.Value.GetInt32(), StringComparer.Ordinal);
             if (methods.Count == 0 || methods.Any(p => p.Value <= 0 || !System.Text.RegularExpressions.Regex.IsMatch(p.Key, @"^[A-Za-z0-9_.]+$"))) throw new InvalidDataException("P0 methods must have explicit positive case counts");
@@ -140,7 +140,7 @@ internal static partial class Program
         return Report(errors, "P0 selected tests and repository commands passed; this is not macOS platform qualification.");
     }
 
-    private static string[] DiscoveryIdentities(string output) => output.Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith("FTPlus.AgentGraphicDesign.", StringComparison.Ordinal)).ToArray();
+    private static string[] DiscoveryIdentities(string output) => output.Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith("PV.AgentGraphicDesign.", StringComparison.Ordinal)).ToArray();
     private static string MethodIdentity(string identity) => identity.Split('(', 2)[0];
     private static void ValidateP0Identities(P0Project project, string[] identities, string phase, ICollection<string> errors)
     {

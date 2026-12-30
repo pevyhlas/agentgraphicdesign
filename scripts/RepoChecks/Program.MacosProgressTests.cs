@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 
-namespace FTPlus.AgentGraphicDesign.RepoChecks;
+namespace PV.AgentGraphicDesign.RepoChecks;
 
 internal static partial class Program
 {
@@ -9,7 +9,7 @@ internal static partial class Program
     {
         const string sha = "0123456789abcdef0123456789abcdef01234567";
         var header = new ProgressHeader(1, sha, "S0", "private-tmp", "dotnet10-osx-arm64-macos26", "10.0.14", "10.0.113", "26.6.2", 0, 0, 0, "");
-        var cases = ProgressSuites.Select(s => new ProgressCase(s, $"FTPlus.AgentGraphicDesign.{s}.Tests.Example.Case", "Passed")).ToArray();
+        var cases = ProgressSuites.Select(s => new ProgressCase(s, $"PV.AgentGraphicDesign.{s}.Tests.Example.Case", "Passed")).ToArray();
         cases[0] = cases[0] with { Outcome = "Failed" };
         var baseline = ParseProgress(SerializeProgress(new(header, cases)), sha, "private-tmp");
         var count = 0;
@@ -69,6 +69,14 @@ internal static partial class Program
         Check("different SDK", false, () => CompareProgress(baseline, baseline with { Header = header with { Sdk = "10.0.114" } }, empty));
         var predecessor = new ProgressBaseline("private-tmp", sha, Sha256Hex(Encoding.UTF8.GetBytes(text)), "https://github.com/pevyhlas/agentgraphicdesign/pull/19#issuecomment-1");
         Check("accepted predecessor", true, () => ValidateProgressPredecessor(predecessor, text));
+        var oldCases = cases.Select(c => c with { Name = "Former" + c.Name[2..] }).ToArray();
+        var oldText = SerializeProgress(new(header, oldCases), "Former");
+        var oldPin = predecessor with { Sha256 = Sha256Hex(Encoding.UTF8.GetBytes(oldText)) };
+        Check("pinned publisher change", true, () => CompareProgress(ValidateProgressPredecessor(oldPin, oldText), baseline, empty));
+        Check("former publisher on current run", false, () => ParseProgress(oldText, sha, "private-tmp"));
+        Check("publisher change without original digest", false, () => ValidateProgressPredecessor(predecessor, oldText));
+        Check("renamed publisher cannot hide a missing test", false, () =>
+            CompareProgress(ValidateProgressPredecessor(oldPin, oldText), Current(renamed), empty));
         Check("stale predecessor", false, () => ValidateProgressPredecessor(predecessor with { Sha256 = new string('f', 64) }, text));
         Check("borrowed predecessor source", false, () => ValidateProgressPredecessor(predecessor with { SourceCommit = new string('f', 40) }, text));
         Check("current target base", true, () => ValidateProgressTarget(sha, sha + "\trefs/heads/main\n"));
@@ -86,16 +94,16 @@ internal static partial class Program
                 <TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
                   <Times start="2026-10-28T00:00:00Z" finish="2026-10-28T00:00:01Z"/>
                   <Results>
-                    <UnitTestResult testName="FTPlus.AgentGraphicDesign.Core.Tests.Example.A(x: 1)" outcome="Passed"/>
-                    <UnitTestResult testName="FTPlus.AgentGraphicDesign.Core.Tests.Example.A(x: 2)" outcome="Failed"/>
-                    <UnitTestResult testName="FTPlus.AgentGraphicDesign.Core.Tests.Example.B" outcome="NotExecuted"/>
+                    <UnitTestResult testName="PV.AgentGraphicDesign.Core.Tests.Example.A(x: 1)" outcome="Passed"/>
+                    <UnitTestResult testName="PV.AgentGraphicDesign.Core.Tests.Example.A(x: 2)" outcome="Failed"/>
+                    <UnitTestResult testName="PV.AgentGraphicDesign.Core.Tests.Example.B" outcome="NotExecuted"/>
                   </Results>
                   <ResultSummary outcome="Failed"><Counters total="3" executed="2" passed="1" failed="1" notExecuted="0" aborted="0"/></ResultSummary>
                 </TestRun>
                 """;
-            string[] discovery = ["FTPlus.AgentGraphicDesign.Core.Tests.Example.A(x: 1)", "FTPlus.AgentGraphicDesign.Core.Tests.Example.A(x: 2)", "FTPlus.AgentGraphicDesign.Core.Tests.Example.B"];
+            string[] discovery = ["PV.AgentGraphicDesign.Core.Tests.Example.A(x: 1)", "PV.AgentGraphicDesign.Core.Tests.Example.A(x: 2)", "PV.AgentGraphicDesign.Core.Tests.Example.B"];
             var path = Path.Combine(dir, "test.trx");
-            var adapterFailure = "<RunInfos><RunInfo outcome=\"Error\"><Text>[xUnit.net 00:00:01.23]     FTPlus.AgentGraphicDesign.Core.Tests.Example.A(x: 2) [FAIL]</Text></RunInfo></RunInfos>";
+            var adapterFailure = "<RunInfos><RunInfo outcome=\"Error\"><Text>[xUnit.net 00:00:01.23]     PV.AgentGraphicDesign.Core.Tests.Example.A(x: 2) [FAIL]</Text></RunInfo></RunInfos>";
             var completedWithDiagnostic = valid.Replace("</ResultSummary>", adapterFailure + "</ResultSummary>", StringComparison.Ordinal);
             foreach (var (name, xml, exit, passes) in new[]
             {
@@ -106,7 +114,7 @@ internal static partial class Program
                 ("diagnostic passed case", completedWithDiagnostic.Replace("x: 2) [FAIL]", "x: 1) [FAIL]", StringComparison.Ordinal), 1, false),
                 ("diagnostic skipped case", completedWithDiagnostic.Replace("Example.A(x: 2) [FAIL]", "Example.B [FAIL]", StringComparison.Ordinal), 1, false),
                 ("diagnostic partial match", completedWithDiagnostic.Replace("[FAIL]</Text>", "[FAIL] extra</Text>", StringComparison.Ordinal), 1, false),
-                ("diagnostic multiline", completedWithDiagnostic.Replace("]     FTPlus", "]\nFTPlus", StringComparison.Ordinal), 1, false),
+                ("diagnostic multiline", completedWithDiagnostic.Replace("]     PV", "]\nPV", StringComparison.Ordinal), 1, false),
                 ("explicit skipped count", valid.Replace("notExecuted=\"0\"", "notExecuted=\"1\"", StringComparison.Ordinal), 1, true),
                 ("all passed", valid.Replace("outcome=\"Failed\"", "outcome=\"Passed\"", StringComparison.Ordinal).Replace("ResultSummary outcome=\"Passed\"", "ResultSummary outcome=\"Completed\"", StringComparison.Ordinal).Replace("passed=\"1\" failed=\"1\"", "passed=\"2\" failed=\"0\"", StringComparison.Ordinal), 0, true),
                 ("wrong exit", valid, 0, false), ("timeout", valid, 124, false), ("crash", valid, 139, false),

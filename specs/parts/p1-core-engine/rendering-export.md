@@ -1,6 +1,6 @@
 # P1 Core engine — rendering and export
 
-**Serves**: J-01, J-02, J-03; R-02, Q-01, Q-02 · **Code**: `src/FTPlus.AgentGraphicDesign.Core/Export/`, `src/FTPlus.AgentGraphicDesign.Skia/` · Part: [P1 Core engine](../p1-core-engine.md)
+**Serves**: J-01, J-02, J-03; R-02, Q-01, Q-02 · **Code**: `src/PV.AgentGraphicDesign.Core/Export/`, `src/PV.AgentGraphicDesign.Skia/` · Part: [P1 Core engine](../p1-core-engine.md)
 
 ## What it does
 

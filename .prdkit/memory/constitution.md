@@ -1,7 +1,7 @@
 # Agent Graphic Design constitution
 
-- **Name**: Agent Graphic Design (AGD). Namespace root `FTPlus.AgentGraphicDesign`; repository `agentgraphicdesign`; CLI `agd`, MCP server `agd-mcp`.
-- **Intent owner**: the project maintainer (FT Plus) — product purpose and direction, licensing,
+- **Name**: Agent Graphic Design (AGD). Namespace root `PV.AgentGraphicDesign`; repository `agentgraphicdesign`; CLI `agd`, MCP server `agd-mcp`.
+- **Intent owner**: the project maintainer (PV) — product purpose and direction, licensing,
   public or commercial distribution, privacy and security posture, spending, and irreversible or
   outward-facing actions. Never assign the intent owner implementation tasks.
 - **Rigor**: full
@@ -45,10 +45,10 @@ A separate bounded platform-registry P0 job is non-advisory on the same events; 
 qualify macOS or replace the broad advisory suite (D-28, change 023).
 
 ```text
-dotnet restore FTPlus.AgentGraphicDesign.slnx --locked-mode
-dotnet build   FTPlus.AgentGraphicDesign.slnx --configuration Release --no-restore
-dotnet test    FTPlus.AgentGraphicDesign.slnx --configuration Release --no-build
-dotnet format  FTPlus.AgentGraphicDesign.slnx --verify-no-changes --no-restore
+dotnet restore PV.AgentGraphicDesign.slnx --locked-mode
+dotnet build   PV.AgentGraphicDesign.slnx --configuration Release --no-restore
+dotnet test    PV.AgentGraphicDesign.slnx --configuration Release --no-build
+dotnet format  PV.AgentGraphicDesign.slnx --verify-no-changes --no-restore
 dotnet run --project scripts/RepoChecks/RepoChecks.csproj --configuration Release -- coverage coverage-results 35
 dotnet run --project scripts/RepoChecks/RepoChecks.csproj --configuration Release -- self-test
 dotnet run --project scripts/RepoChecks/RepoChecks.csproj --configuration Release -- workflows .

@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
 
-namespace FTPlus.AgentGraphicDesign.RepoChecks;
+namespace PV.AgentGraphicDesign.RepoChecks;
 
 internal static partial class Program
 {
@@ -44,7 +44,7 @@ internal static partial class Program
     {
         var configPath = Path.Combine(root, "scripts", "RepoChecks", "NuGet.Config");
         ValidateAuditConfig(XElement.Load(configPath));
-        var projects = XDocument.Load(Path.Combine(root, "FTPlus.AgentGraphicDesign.slnx")).Descendants("Project")
+        var projects = XDocument.Load(Path.Combine(root, "PV.AgentGraphicDesign.slnx")).Descendants("Project")
             .Select(project => Path.GetFullPath(project.Attribute("Path")!.Value.Replace('\\', '/'), root)).ToArray();
         if (projects.Length == 0 || projects.Distinct(StringComparer.OrdinalIgnoreCase).Count() != projects.Length)
         {

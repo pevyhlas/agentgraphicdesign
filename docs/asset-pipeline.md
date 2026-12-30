@@ -14,9 +14,9 @@ API is provided. CLI/manifest inputs remain unchanged in this implementation sli
 Using the development CLI, from the repository root:
 
 ```sh
-dotnet build FTPlus.AgentGraphicDesign.slnx --configuration Release
-dotnet src/FTPlus.AgentGraphicDesign.Cli/bin/Release/net10.0/agd.dll assets build examples/assets.json
-dotnet src/FTPlus.AgentGraphicDesign.Cli/bin/Release/net10.0/agd.dll assets check examples/assets.json -f json
+dotnet build PV.AgentGraphicDesign.slnx --configuration Release
+dotnet src/PV.AgentGraphicDesign.Cli/bin/Release/net10.0/agd.dll assets build examples/assets.json
+dotnet src/PV.AgentGraphicDesign.Cli/bin/Release/net10.0/agd.dll assets check examples/assets.json -f json
 ```
 
 The checked-in example produces a `currentColor` icon, a text-bearing SVG/PNG

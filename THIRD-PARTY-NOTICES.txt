@@ -730,7 +730,7 @@ Inter (SIL Open Font License 1.1)
 --------------------------------------------------------------------------------
 https://github.com/rsms/inter
 
-FTPlus.AgentGraphicDesign.Skia embeds two unmodified static faces from the
+PV.AgentGraphicDesign.Skia embeds two unmodified static faces from the
 rsms/inter v4.1 release (https://github.com/rsms/inter/releases/tag/v4.1,
 archive Inter-4.1.zip, SHA-256
 9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e) as the

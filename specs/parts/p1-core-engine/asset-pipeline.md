@@ -1,6 +1,6 @@
 # P1 Core engine — asset pipeline
 
-**Serves**: J-03; R-05, R-13, Q-01, Q-05 · **Code**: `src/FTPlus.AgentGraphicDesign.Core/Assets/` · Part: [P1 Core engine](../p1-core-engine.md)
+**Serves**: J-03; R-05, R-13, Q-01, Q-05 · **Code**: `src/PV.AgentGraphicDesign.Core/Assets/` · Part: [P1 Core engine](../p1-core-engine.md)
 
 ## What it does
 
@@ -64,7 +64,7 @@ and the [asset pipeline guide](../../../docs/asset-pipeline.md).
 ## Interface guarantees
 
 - Asset manifest version 1: closed members, and another version is refused; a breaking change
-  is a declared cutover (C-09). Schema: `src/FTPlus.AgentGraphicDesign.Core/Assets/AssetManifest.cs`.
+  is a declared cutover (C-09). Schema: `src/PV.AgentGraphicDesign.Core/Assets/AssetManifest.cs`.
 - The pipeline is CLI-only batch work; preflight and verify also have MCP tools.
 
 ## Failure semantics

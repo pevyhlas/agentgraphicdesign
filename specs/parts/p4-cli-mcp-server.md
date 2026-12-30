@@ -2,7 +2,7 @@
 
 **What it is**: two .NET global tools that load P1 in process: the `agd` command line and the
 `agd-mcp` stdio MCP server · **Maturity**: validated · **Code**:
-`src/FTPlus.AgentGraphicDesign.Cli/`, `src/FTPlus.AgentGraphicDesign.Mcp/`
+`src/PV.AgentGraphicDesign.Cli/`, `src/PV.AgentGraphicDesign.Mcp/`
 
 ## Why it exists
 

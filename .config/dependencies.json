@@ -145,17 +145,17 @@
       "version": "4.1",
       "license": "OFL-1.1",
       "scopes": ["runtime"],
-      "purpose": "Default text family embedded in FTPlus.AgentGraphicDesign.Skia so raster text does not depend on host fonts",
+      "purpose": "Default text family embedded in PV.AgentGraphicDesign.Skia so raster text does not depend on host fonts",
       "source": "https://github.com/rsms/inter/releases/tag/v4.1",
       "archive": { "file": "Inter-4.1.zip", "sha256": "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e" },
       "files": [
         {
-          "path": "src/FTPlus.AgentGraphicDesign.Skia/Fonts/Inter-Regular.ttf",
+          "path": "src/PV.AgentGraphicDesign.Skia/Fonts/Inter-Regular.ttf",
           "upstreamPath": "extras/ttf/Inter-Regular.ttf",
           "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82"
         },
         {
-          "path": "src/FTPlus.AgentGraphicDesign.Skia/Fonts/Inter-Bold.ttf",
+          "path": "src/PV.AgentGraphicDesign.Skia/Fonts/Inter-Bold.ttf",
           "upstreamPath": "extras/ttf/Inter-Bold.ttf",
           "sha256": "288316099b1e0a47a4716d159098005eef7c0066921f34e3200393dbdb01947f"
         }

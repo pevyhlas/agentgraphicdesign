@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 
-namespace FTPlus.AgentGraphicDesign.RepoChecks;
+namespace PV.AgentGraphicDesign.RepoChecks;
 
 internal static partial class Program
 {
@@ -54,19 +54,19 @@ internal static partial class Program
         ?? throw new InvalidDataException("Null progress object");
     private static bool ProgressHash(string value) => value is { Length: 64 } && value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
     private static string CaseKey(ProgressCase c) => c.Suite + "\t" + c.Name;
-    private static void ValidateProgressCases(ProgressCase[] cases)
+    private static void ValidateProgressCases(ProgressCase[] cases, string publisher)
     {
         if (cases.Length is < 4 or > 30000 || !cases.Select(c => c.Suite).ToHashSet(StringComparer.Ordinal).SetEquals(ProgressSuites)
             || cases.Any(c => string.IsNullOrEmpty(c.Name) || c.Name.Length > 16000 || c.Name.Any(char.IsControl)
-                || !c.Name.StartsWith($"FTPlus.AgentGraphicDesign.{c.Suite}.Tests.", StringComparison.Ordinal)
+                || !c.Name.StartsWith($"{publisher}.AgentGraphicDesign.{c.Suite}.Tests.", StringComparison.Ordinal)
                 || c.Outcome is not ("Passed" or "Failed" or "NotExecuted"))
             || cases.Select(CaseKey).Distinct(StringComparer.Ordinal).Count() != cases.Length)
             throw new InvalidDataException("Progress requires four nonempty suites, unique bounded identities and known outcomes");
     }
 
-    private static string SerializeProgress(ProgressRecord record)
+    private static string SerializeProgress(ProgressRecord record, string publisher = "PV")
     {
-        ValidateProgressCases(record.Cases);
+        ValidateProgressCases(record.Cases, publisher);
         var body = string.Concat(record.Cases.OrderBy(CaseKey, StringComparer.Ordinal)
             .Select(c => c.Suite + "\t" + JsonSerializer.Serialize(c.Name) + "\t" + c.Outcome + "\n"));
         var header = record.Header with
@@ -79,7 +79,7 @@ internal static partial class Program
         return "#agd-macos-progress\t" + JsonSerializer.Serialize(header) + "\n" + body;
     }
 
-    private static ProgressRecord ParseProgress(string text, string expectedSha, string expectedMode)
+    private static ProgressRecord ParseProgress(string text, string expectedSha, string expectedMode, string publisher = "PV")
     {
         if (Encoding.UTF8.GetByteCount(text) > ProgressMaxBytes || !text.EndsWith('\n') || text.Contains('\r')) throw new InvalidDataException("Truncated, oversized or noncanonical progress record");
         var lines = text.Split('\n');
@@ -99,8 +99,7 @@ internal static partial class Program
             return new ProgressCase(parts[0], ProgressDeserialize<string>(parts[1]), parts[2]);
         }).ToArray();
         var record = new ProgressRecord(h, cases);
-        ValidateProgressCases(cases);
-        if (SerializeProgress(record) != text) throw new InvalidDataException("Progress order, counts, checksum or canonical encoding mismatch");
+        if (SerializeProgress(record, publisher) != text) throw new InvalidDataException("Progress order, counts, checksum or canonical encoding mismatch");
         return record;
     }
 
@@ -195,8 +194,8 @@ internal static partial class Program
             }
             var sdk = Required("sdk", "dotnet", "--version");
             var executingMvid = typeof(Program).Module.ModuleVersionId.ToString("D");
-            Required("restore", "dotnet", "restore", "FTPlus.AgentGraphicDesign.slnx", "--locked-mode");
-            Required("build", "dotnet", "build", "FTPlus.AgentGraphicDesign.slnx", "--configuration", "Release", "--no-restore", "--no-incremental");
+            Required("restore", "dotnet", "restore", "PV.AgentGraphicDesign.slnx", "--locked-mode");
+            Required("build", "dotnet", "build", "PV.AgentGraphicDesign.slnx", "--configuration", "Release", "--no-restore", "--no-incremental");
             Required("checker-build", "dotnet", "build", "scripts/RepoChecks/RepoChecks.csproj", "--configuration", "Release", "--no-incremental");
             var build = CaptureProgressBuild(root, sha, executingMvid);
             File.WriteAllText(Path.Combine(output, "build-before.json"), JsonSerializer.Serialize(build));
@@ -221,7 +220,7 @@ internal static partial class Program
             var cases = new List<ProgressCase>();
             foreach (var suite in ProgressSuites)
             {
-                var name = $"FTPlus.AgentGraphicDesign.{suite}.Tests";
+                var name = $"PV.AgentGraphicDesign.{suite}.Tests";
                 string[] common = ["test", $"tests/{name}/{name}.csproj", "--configuration", "Release", "--no-build", "--no-restore"];
                 var discovery = DiscoveryIdentities(Required(suite + "-discovery", "dotnet", [.. common, "--list-tests"]));
                 var execution = ProgressCommand(root, output, suite + "-tests", "dotnet", [.. common, "--results-directory", output,
@@ -270,8 +269,8 @@ internal static partial class Program
         if (buildText != ProgressText(Path.Combine(directory, "build-after.json"))) throw new InvalidDataException("Captured binary identities changed");
         var build = ProgressDeserialize<ProgressBuild>(buildText);
         ValidateProgressBuild(build, sha);
-        ValidateProgressCommand(directory, "restore", build.Root, "dotnet", ["restore", "FTPlus.AgentGraphicDesign.slnx", "--locked-mode"]);
-        ValidateProgressCommand(directory, "build", build.Root, "dotnet", ["build", "FTPlus.AgentGraphicDesign.slnx", "--configuration", "Release", "--no-restore", "--no-incremental"]);
+        ValidateProgressCommand(directory, "restore", build.Root, "dotnet", ["restore", "PV.AgentGraphicDesign.slnx", "--locked-mode"]);
+        ValidateProgressCommand(directory, "build", build.Root, "dotnet", ["build", "PV.AgentGraphicDesign.slnx", "--configuration", "Release", "--no-restore", "--no-incremental"]);
         ValidateProgressCommand(directory, "checker-build", build.Root, "dotnet", ["build", "scripts/RepoChecks/RepoChecks.csproj", "--configuration", "Release", "--no-incremental"]);
         ValidateProgressCommand(directory, "fixture-check", build.Root, "dotnet", [Path.Combine(build.Root, ProgressAssemblyPaths()["checker"]), "platform-fixtures", build.Root, "--check"]);
         ValidateProgressCommand(directory, "stage-fixture", build.Root, "git", ["--no-replace-objects", "show", sha + ":" + ProgressFixture]);
@@ -365,8 +364,7 @@ internal static partial class Program
         foreach (var entry in index.Records)
         {
             var previousText = ProgressText(Path.Combine(previousDirectory, entry.Mode + ".tsv"));
-            ValidateProgressPredecessor(entry, previousText);
-            var previous = ParseProgress(previousText, entry.SourceCommit, entry.Mode);
+            var previous = ValidateProgressPredecessor(entry, previousText);
             var current = ParseProgress(ProgressText(Path.Combine(currentDirectory, entry.Mode + ".tsv")), headSha, entry.Mode);
             ValidateProgressStages(previous.Header.Stage, current.Header.Stage, baseStage, headStage, stageTransition);
             CompareProgress(previous, current, exceptions, stageTransition);
@@ -383,10 +381,21 @@ internal static partial class Program
                 || !url.AbsolutePath.StartsWith("/pevyhlas/agentgraphicdesign/pull/", StringComparison.Ordinal) || string.IsNullOrEmpty(url.Fragment)))
             throw new InvalidDataException("Baseline must bind both modes to source/digest and durable PR evidence");
     }
-    private static void ValidateProgressPredecessor(ProgressBaseline entry, string text)
+    private static ProgressRecord ValidateProgressPredecessor(ProgressBaseline entry, string text)
     {
         if (Sha256Hex(Encoding.UTF8.GetBytes(text)) != entry.Sha256) throw new InvalidDataException("Wrong/stale predecessor digest");
-        _ = ParseProgress(text, entry.SourceCommit, entry.Mode);
+        // Only a digest-pinned predecessor may carry the former publisher. Validate
+        // the original canonical bytes and one uniform root before comparing names.
+        var firstRow = text.Split('\n', 3).ElementAtOrDefault(1)?.Split('\t');
+        if (firstRow is not { Length: 3 }) throw new InvalidDataException("Missing predecessor case");
+        var publisher = ProgressDeserialize<string>(firstRow[1]).Split('.', 2)[0];
+        if (publisher.Length is < 1 or > 64 || !publisher.All(char.IsAsciiLetter))
+            throw new InvalidDataException("Invalid predecessor namespace");
+        var original = ParseProgress(text, entry.SourceCommit, entry.Mode, publisher);
+        return original with
+        {
+            Cases = original.Cases.Select(c => c with { Name = "PV" + c.Name[publisher.Length..] }).ToArray()
+        };
     }
 
     private static void ValidateProgressTarget(string baseSha, string advertised)

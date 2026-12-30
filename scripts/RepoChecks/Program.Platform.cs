@@ -6,15 +6,15 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
-namespace FTPlus.AgentGraphicDesign.RepoChecks;
+namespace PV.AgentGraphicDesign.RepoChecks;
 
 internal static partial class Program
 {
     private const string EvidenceFile = ".config/qualification-evidence.json";
-    private const string PlatformFixtureDirectory = "tests/FTPlus.AgentGraphicDesign.Core.Tests/Fixtures/platform";
-    private const string GateAgreementTestFile = "tests/FTPlus.AgentGraphicDesign.Core.Tests/Platform/PlatformGateAgreementTests.cs";
+    private const string PlatformFixtureDirectory = "tests/PV.AgentGraphicDesign.Core.Tests/Fixtures/platform";
+    private const string GateAgreementTestFile = "tests/PV.AgentGraphicDesign.Core.Tests/Platform/PlatformGateAgreementTests.cs";
     private const string GateAgreementTestMethod = "HostGates_AgreeWithTheRegistry";
-    private const string NarrowingSeamOwner = "src/FTPlus.AgentGraphicDesign.Core/Platform/PlatformProfile.cs";
+    private const string NarrowingSeamOwner = "src/PV.AgentGraphicDesign.Core/Platform/PlatformProfile.cs";
     private static readonly TimeSpan PatternTimeout = TimeSpan.FromSeconds(2);
     private static readonly string[] KnownCapabilities = ["vector", "rasterExport", "assetPipeline", "artifactVerify", "stillImport", "nativePixels"];
     private static readonly (string Name, OSPlatform Os, Architecture Architecture, Version Runtime, Version OsVersion)[] PlatformFixtureTuples =
@@ -177,11 +177,11 @@ internal static partial class Program
 
     private static int GeneratePlatformFixtures(string root, bool checkOnly)
     {
-        var assemblyPath = Path.Combine(root, "src/FTPlus.AgentGraphicDesign.Core/bin/Release/net10.0/FTPlus.AgentGraphicDesign.Core.dll");
+        var assemblyPath = Path.Combine(root, "src/PV.AgentGraphicDesign.Core/bin/Release/net10.0/PV.AgentGraphicDesign.Core.dll");
         var context = new AssemblyLoadContext("agd-platform-fixtures", isCollectible: true);
         try
         {
-            var type = context.LoadFromAssemblyPath(assemblyPath).GetType("FTPlus.AgentGraphicDesign.Core.Platform.PlatformProfile", throwOnError: true)!;
+            var type = context.LoadFromAssemblyPath(assemblyPath).GetType("PV.AgentGraphicDesign.Core.Platform.PlatformProfile", throwOnError: true)!;
             var factory = type.GetMethod("For", [typeof(OSPlatform), typeof(Architecture), typeof(Version), typeof(Version)])!;
             var project = type.GetMethod("ToCapabilitiesJson")!;
             var directory = Path.Combine(root, PlatformFixtureDirectory);

@@ -9,8 +9,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-CLI_PROJECT="$ROOT_DIR/src/FTPlus.AgentGraphicDesign.Cli/FTPlus.AgentGraphicDesign.Cli.csproj"
-MCP_PROJECT="$ROOT_DIR/src/FTPlus.AgentGraphicDesign.Mcp/FTPlus.AgentGraphicDesign.Mcp.csproj"
+CLI_PROJECT="$ROOT_DIR/src/PV.AgentGraphicDesign.Cli/PV.AgentGraphicDesign.Cli.csproj"
+MCP_PROJECT="$ROOT_DIR/src/PV.AgentGraphicDesign.Mcp/PV.AgentGraphicDesign.Mcp.csproj"
 PACK_OUTPUT="$ROOT_DIR/artifacts/packages"
 VERSION="$(dotnet msbuild "$CLI_PROJECT" --nologo -getProperty:PackageVersion)"
 
@@ -36,13 +36,13 @@ dotnet pack "$MCP_PROJECT" \
     --nologo
 
 # Locate the exact centrally versioned packages.
-CLI_NUPKG="$PACK_OUTPUT/FTPlus.AgentGraphicDesign.Cli.$VERSION.nupkg"
+CLI_NUPKG="$PACK_OUTPUT/PV.AgentGraphicDesign.Cli.$VERSION.nupkg"
 if [[ ! -f "$CLI_NUPKG" ]]; then
     echo "Error: No CLI .nupkg file found in $PACK_OUTPUT"
     exit 1
 fi
 
-MCP_NUPKG="$PACK_OUTPUT/FTPlus.AgentGraphicDesign.Mcp.$VERSION.nupkg"
+MCP_NUPKG="$PACK_OUTPUT/PV.AgentGraphicDesign.Mcp.$VERSION.nupkg"
 if [[ ! -f "$MCP_NUPKG" ]]; then
     echo "Error: No MCP .nupkg file found in $PACK_OUTPUT"
     exit 1
@@ -55,8 +55,8 @@ echo ""
 
 # Uninstall existing versions (ignore errors if not installed)
 echo "Removing any existing installations..."
-dotnet tool uninstall --global FTPlus.AgentGraphicDesign.Cli 2>/dev/null || true
-dotnet tool uninstall --global FTPlus.AgentGraphicDesign.Mcp 2>/dev/null || true
+dotnet tool uninstall --global PV.AgentGraphicDesign.Cli 2>/dev/null || true
+dotnet tool uninstall --global PV.AgentGraphicDesign.Mcp 2>/dev/null || true
 
 # Install only from the local pack folder. `--add-source` would add it beside the
 # user's configured feeds and let a same-named package from any of them win, so the
@@ -77,14 +77,14 @@ dotnet tool install --global \
     --configfile "$INSTALL_TMP/NuGet.Config" \
     --no-cache \
     --version "$VERSION" \
-    FTPlus.AgentGraphicDesign.Cli
+    PV.AgentGraphicDesign.Cli
 
 echo "Installing agd-mcp server from local package..."
 dotnet tool install --global \
     --configfile "$INSTALL_TMP/NuGet.Config" \
     --no-cache \
     --version "$VERSION" \
-    FTPlus.AgentGraphicDesign.Mcp
+    PV.AgentGraphicDesign.Mcp
 
 echo ""
 echo "=== Installation complete ==="

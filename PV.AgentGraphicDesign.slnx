@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PV.AgentGraphicDesign.Core/PV.AgentGraphicDesign.Core.csproj" />
+    <Project Path="src/PV.AgentGraphicDesign.Cli/PV.AgentGraphicDesign.Cli.csproj" />
+    <Project Path="src/PV.AgentGraphicDesign.Mcp/PV.AgentGraphicDesign.Mcp.csproj" />
+    <Project Path="src/PV.AgentGraphicDesign.Skia/PV.AgentGraphicDesign.Skia.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PV.AgentGraphicDesign.Core.Tests/PV.AgentGraphicDesign.Core.Tests.csproj" />
+    <Project Path="tests/PV.AgentGraphicDesign.Cli.Tests/PV.AgentGraphicDesign.Cli.Tests.csproj" />
+    <Project Path="tests/PV.AgentGraphicDesign.Mcp.Tests/PV.AgentGraphicDesign.Mcp.Tests.csproj" />
+    <Project Path="tests/PV.AgentGraphicDesign.Skia.Tests/PV.AgentGraphicDesign.Skia.Tests.csproj" />
+  </Folder>
+</Solution>

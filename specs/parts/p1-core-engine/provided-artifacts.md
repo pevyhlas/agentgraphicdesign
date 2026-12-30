@@ -1,6 +1,6 @@
 # P1 Core engine — provided artifacts
 
-**Serves**: J-04; R-07, Q-02, Q-03, Q-05 · **Code**: `src/FTPlus.AgentGraphicDesign.Core/Artifacts/` · Part: [P1 Core engine](../p1-core-engine.md)
+**Serves**: J-04; R-07, Q-02, Q-03, Q-05 · **Code**: `src/PV.AgentGraphicDesign.Core/Artifacts/` · Part: [P1 Core engine](../p1-core-engine.md)
 
 ## What it does
 

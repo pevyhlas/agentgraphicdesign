@@ -1,8 +1,8 @@
 # P1 Core engine
 
 **What it is**: the .NET 10 library that both tools load in process; it holds every authoritative
-operation · **Maturity**: validated · **Code**: `src/FTPlus.AgentGraphicDesign.Core/`,
-`src/FTPlus.AgentGraphicDesign.Skia/`
+operation · **Maturity**: validated · **Code**: `src/PV.AgentGraphicDesign.Core/`,
+`src/PV.AgentGraphicDesign.Skia/`
 
 ## Why it exists
 
@@ -53,7 +53,7 @@ dotted edge is planned work.
 
 - `IDocumentEngine` and the Core services: an in-repository API with no standalone package; a
   breaking change updates every caller in the same change (direct cutover, C-09). Schema:
-  `src/FTPlus.AgentGraphicDesign.Core/IDocumentEngine.cs`.
+  `src/PV.AgentGraphicDesign.Core/IDocumentEngine.cs`.
 - Formats and contracts: [interfaces](../architecture/interfaces.md).
 - Core has no ASP.NET, HTTP, database, MCP or CLI framework dependency; Skia rendering lives in
   the separate Skia assembly.

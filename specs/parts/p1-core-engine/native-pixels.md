@@ -1,6 +1,6 @@
 # P1 Core engine — native pixels
 
-**Serves**: J-04; R-06, Q-01, Q-03, Q-04, Q-05 · **Code**: `src/FTPlus.AgentGraphicDesign.Core/Pixels/` (`NativePixelService`), CLI `pixels`, MCP pixel tools · Part: [P1 Core engine](../p1-core-engine.md)
+**Serves**: J-04; R-06, Q-01, Q-03, Q-04, Q-05 · **Code**: `src/PV.AgentGraphicDesign.Core/Pixels/` (`NativePixelService`), CLI `pixels`, MCP pixel tools · Part: [P1 Core engine](../p1-core-engine.md)
 
 This component is the authority. Exact byte layouts, arithmetic tables, error matrices and
 acceptance matrices it does not restate are referenced detail in the normative v1 contracts:

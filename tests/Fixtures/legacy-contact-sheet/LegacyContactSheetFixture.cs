@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
-namespace FTPlus.AgentGraphicDesign.Tests.Characterization;
+namespace PV.AgentGraphicDesign.Tests.Characterization;
 
 /// <summary>One legacy (no-condition) contact sheet characterized before the S05 compositor change.</summary>
 /// <param name="Name">Stable case key in the golden files.</param>
@@ -86,7 +86,7 @@ internal static class LegacyContactSheetFixture
 
     /// <summary>The repository copy of the bundled Inter Bold face (embedded into the Skia assembly at build).</summary>
     public static string BundledBoldFontPath =>
-        Path.Combine(FindRepositoryRoot(), "src", "FTPlus.AgentGraphicDesign.Skia", "Fonts", "Inter-Bold.ttf");
+        Path.Combine(FindRepositoryRoot(), "src", "PV.AgentGraphicDesign.Skia", "Fonts", "Inter-Bold.ttf");
 
     public static string Sha256(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
@@ -165,7 +165,7 @@ internal static class LegacyContactSheetFixture
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null)
         {
-            if (File.Exists(Path.Combine(directory.FullName, "FTPlus.AgentGraphicDesign.slnx")))
+            if (File.Exists(Path.Combine(directory.FullName, "PV.AgentGraphicDesign.slnx")))
                 return directory.FullName;
             directory = directory.Parent;
         }

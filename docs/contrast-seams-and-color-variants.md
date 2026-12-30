@@ -11,11 +11,11 @@ variant as an ordinary document and compare with
 `agd contact-sheet light.agd.json dark.agd.json --columns 2 --labels -o variants.png`.
 
 ```csharp
-using FTPlus.AgentGraphicDesign.Core.Authoring;
-using FTPlus.AgentGraphicDesign.Core.Lint;
-using FTPlus.AgentGraphicDesign.Core.Rendering;
-using FTPlus.AgentGraphicDesign.Core.Tokens;
-using FTPlus.AgentGraphicDesign.Skia;
+using PV.AgentGraphicDesign.Core.Authoring;
+using PV.AgentGraphicDesign.Core.Lint;
+using PV.AgentGraphicDesign.Core.Rendering;
+using PV.AgentGraphicDesign.Core.Tokens;
+using PV.AgentGraphicDesign.Skia;
 
 var result = RenderedTextContrast.Assess(document, textId, new SkiaRenderer(),
     ground: "#ffffff", requiredRatio: 4.5, scale: 1, minimumCoverage: 230);
