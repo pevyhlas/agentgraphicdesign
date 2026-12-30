@@ -20,7 +20,7 @@ public sealed class CapabilitiesTools(PathConfinement confinement)
         platform = PlatformProfile.Current.ToCapabilitiesJson(),
         tools = Program.GetToolNames().ToArray(),
         templates = DocumentTemplates.All.Select(template => template.Id).ToArray(),
-        formats = new { vector = 1, nativePixels = 1, providedArtifact = 1 },
+        formats = new { vector = 1, nativePixels = 1, providedArtifact = 1, semanticDesign = 1 },
         domains = new
         {
             vector = true,
@@ -50,6 +50,6 @@ public sealed class CapabilitiesTools(PathConfinement confinement)
             provenanceVerified = false
         },
         limits = new { patchOperations = 500, stdioMessageBytes = Core.Wire.AgdWireParser.MaxMessageBytes, nodePage = 1000, nodeScan = NodePageQuery.MaxScannedNodes, defaultPreviewLongestEdge = 512, explicitPreviewDimension = 2048 },
-        resources = new[] { "agd://schema", "agd://format", "agd://agent-guide" }
+        resources = Program.GetResourceUris().Select(r => r.Uri).ToArray()
     });
 }

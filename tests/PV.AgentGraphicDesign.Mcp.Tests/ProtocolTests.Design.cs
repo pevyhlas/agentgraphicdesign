@@ -1,0 +1,99 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using PV.AgentGraphicDesign.Core.Compiler;
+using Xunit;
+
+namespace PV.AgentGraphicDesign.Mcp.Tests;
+
+public partial class ProtocolTests
+{
+    [Fact]
+    public async Task DiscoverAndVerifyPackagedSkillsWithoutInitialize()
+    {
+        await StartServerAsync();
+        var metadata = new Dictionary<string, object>
+        {
+            ["io.modelcontextprotocol/protocolVersion"] = "2026-07-28",
+            ["io.modelcontextprotocol/clientInfo"] = new { name = "test", version = "1" },
+            ["io.modelcontextprotocol/clientCapabilities"] = new { }
+        };
+        var info = (await SendRequestAsync("server/discover", new { _meta = metadata })).RootElement.GetProperty("result");
+        Assert.True(info.GetProperty("capabilities").GetProperty("extensions").TryGetProperty("io.modelcontextprotocol/skills", out _));
+        var skills = (await SendRequestAsync("skills/list", new { _meta = metadata })).RootElement.GetProperty("result").GetProperty("skills");
+        Assert.Equal(DesignCatalog.Skills.Count, skills.GetArrayLength());
+        foreach (var skill in skills.EnumerateArray())
+        {
+            var uri = skill.GetProperty("uri").GetString();
+            var file = skill.GetProperty("resources")[0];
+            var result = await SendRequestAsync("resources/read", new { _meta = metadata, uri });
+            var content = result.RootElement.GetProperty("result").GetProperty("contents")[0];
+            var bytes = content.TryGetProperty("text", out var text) ? Encoding.UTF8.GetBytes(text.GetString()!) :
+                Convert.FromBase64String(content.GetProperty("blob").GetString()!);
+            Assert.Equal("sha256:" + Convert.ToHexStringLower(SHA256.HashData(bytes)), file.GetProperty("digest").GetString());
+            Assert.Contains(DesignCatalog.Skills[skill.GetProperty("frontmatter").GetProperty("name").GetString()!], Encoding.UTF8.GetString(bytes));
+        }
+    }
+
+    [Fact]
+    public async Task DesignWireRefusesDuplicatesAndExcessBeforeEffects()
+    {
+        await StartServerAsync();
+        await InitializeAsync();
+        foreach (var args in new[]
+        {
+            """{"request":{"action":"create","action":"guide"}}""",
+            """{"request":{"action":"guide"},"request":{"action":"guide"}}""",
+            "{\"request\":{\"action\":\"guide\"}" + new string(' ', 524288) + "}"
+        })
+            Assert.True((await SendRawToolCallAsync("design", args)).GetProperty("isError").GetBoolean());
+        Assert.Empty(Directory.GetFiles(_testDir, "*.design.json"));
+    }
+
+    [Fact]
+    public async Task DesignEditsKeepSourceAndRefuseStaleOrOutsideRequests()
+    {
+        await StartServerAsync();
+        await InitializeAsync();
+        const string source = "shop.design.json";
+        var input = JsonSerializer.Deserialize<JsonElement>(DesignCatalog.Example);
+        var result = ParseToolResult(await CallToolAsync("design", new { request = new { action = "create", source, input } }));
+        var expected = result.GetProperty("revision").GetString();
+        var request = new
+        {
+            action = "edit",
+            source,
+            expected,
+            preview = true,
+            edits = new[] { new { target = "shop.rescue.title", set = new { text = "New" } } }
+        };
+        var changed = await CallToolAsync("design", new { request });
+        Assert.True(ParseToolResult(changed).GetProperty("saved").GetBoolean());
+        Assert.Equal("image", changed.GetProperty("content")[1].GetProperty("type").GetString());
+        StopServer();
+        await StartServerAsync();
+        await InitializeAsync();
+        var reopened = ParseToolResult(await CallToolAsync("design", new { request = new { action = "inspect", source, target = "shop.rescue.title" } }));
+        Assert.Equal("New", reopened.GetProperty("map")[0].GetProperty("value").GetString());
+        Assert.Equal(ParseToolResult(changed).GetProperty("nativeSha256").GetString(), reopened.GetProperty("nativeSha256").GetString());
+        Assert.True((await CallToolAsync("design", new { request })).GetProperty("isError").GetBoolean());
+        var escape = new { action = "create", source = "../outside.design.json", input };
+        Assert.True((await CallToolAsync("design", new { request = escape })).GetProperty("isError").GetBoolean());
+        foreach (var state in new[] { "unknown", "default" })
+        {
+            var gate = await CallToolAsync("design", new
+            {
+                request = new
+                {
+                    action = "test",
+                    source,
+                    states = new[] { state },
+                    widths = new[] { state == "default" ? 1 : 960 }
+                }
+            });
+            Assert.True(gate.GetProperty("isError").GetBoolean());
+            Assert.Equal(state == "default" ? "fail" : "incomplete",
+                gate.GetProperty("structuredContent").GetProperty("data").GetProperty("verdict").GetString());
+        }
+    }
+}

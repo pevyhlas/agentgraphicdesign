@@ -121,6 +121,15 @@ run_cli assets check "$VERIFY_DIR/manifest/assets.json" --runtime-root installed
 # Reuse the integration assertions against these exact installed shims, not build outputs.
 agd_clean_run /usr/bin/env AGD_TEST_CLI_EXECUTABLE="$CLI_TOOLS_DIR/agd" "$AGD_DOTNET_HOST" test \
     "$ROOT_DIR/tests/PV.AgentGraphicDesign.Cli.Tests/PV.AgentGraphicDesign.Cli.Tests.csproj" \
+    --configuration Release --no-build --no-restore --filter "FullyQualifiedName~DesignCommandTests" \
+    -- RunConfiguration.TreatNoTestsAsError=true
+agd_clean_run /usr/bin/env AGD_TEST_MCP_EXECUTABLE="$MCP_TOOLS_DIR/agd-mcp" "$AGD_DOTNET_HOST" test \
+    "$ROOT_DIR/tests/PV.AgentGraphicDesign.Mcp.Tests/PV.AgentGraphicDesign.Mcp.Tests.csproj" \
+    --configuration Release --no-build --no-restore \
+    --filter "FullyQualifiedName~ProtocolTests.Design|FullyQualifiedName~ProtocolTests.DiscoverAndVerify" \
+    -- RunConfiguration.TreatNoTestsAsError=true
+agd_clean_run /usr/bin/env AGD_TEST_CLI_EXECUTABLE="$CLI_TOOLS_DIR/agd" "$AGD_DOTNET_HOST" test \
+    "$ROOT_DIR/tests/PV.AgentGraphicDesign.Cli.Tests/PV.AgentGraphicDesign.Cli.Tests.csproj" \
     --configuration Release --no-build --no-restore \
     --filter "FullyQualifiedName~AssetsPreflightCommandTests|FullyQualifiedName~AssetsVerifyCommandTests|FullyQualifiedName~PixelsCommandTests.Export_ThenCheck_MatchesWithExitZero|FullyQualifiedName~PixelsCommandTests.Edit_AppliesGuardedBatchAndAdvancesRevision|FullyQualifiedName~StillImport|FullyQualifiedName~LegacyContactSheetCharacterizationTests|FullyQualifiedName~RawRgbaRefusalCommandTests|FullyQualifiedName=PV.AgentGraphicDesign.Cli.Tests.Commands.PlatformGateCommandTests.AssetsPreflight_HostGateAndRefusalTextAgreeWithTheRegistry|FullyQualifiedName=PV.AgentGraphicDesign.Cli.Tests.Commands.PlatformGateCommandTests.AssetsCheck_HostGateAndRefusalTextAgreeWithTheRegistry" \
     -- RunConfiguration.TreatNoTestsAsError=true

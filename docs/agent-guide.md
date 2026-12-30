@@ -4,7 +4,7 @@ The latest release is **0.3.0** (2026-10-01, released before this repository bec
 qualified for .NET 10 Linux x64: vector authoring, native layered RGBA8 still-pixel editing,
 and read-only supplied-PNG verification. The development source adds preserved PNG-still
 import and authoring reliability fixes that the 0.3.0 packages do not contain; source builds
-report `0.4.0-preview.1+<commit>`. See *Unreleased* in the [CHANGELOG](../CHANGELOG.md) and
+report `1.0.0-experimental.1+<commit>`. See *Unreleased* in the [CHANGELOG](../CHANGELOG.md) and
 [still import](native-still-import.md).
 Start with `agd --version` and command help, or MCP initialization,
 `tools/list` and `get_capabilities`, so recipes match the executable you are using.
@@ -16,6 +16,83 @@ contrast and seams](contrast-seams-and-color-variants.md). For an independent
 renderer, see the [standalone still producer](../examples/producer-neutral/README.md).
 
 The MCP server serves this guide as `agd://agent-guide`, the format reference as `agd://format`, and the JSON Schema as `agd://schema`, so an MCP client can read them without a checkout.
+
+## Semantic authoring
+
+Use `design` for a layout that needs repeated edits. Keep `shop.design.json` in
+the project. The compiler measures the text and places the children, then uses
+the existing vector engine. `export` creates a detached `.agd.json` snapshot.
+Changes to that snapshot stay there. Native authoring remains available.
+Exports with the same root key share a document ID. Reopen coexisting snapshots
+by file path. For ID-based lookup, keep one snapshot per root key in each store.
+
+```sh
+agd design guide | jq -c .example > shop.design.json
+agd design schema > design.schema.json
+agd design inspect shop.design.json --target shop.rescue.title > before.json
+agd design edit shop.design.json --expected "$(jq -r .report.revision before.json)" \
+  --edits '[{"target":"shop.rescue.title","set":{"text":"Rescue party"}}]' --preview > after.json
+agd design uses shop.design.json --target type.heading
+agd design test shop.design.json --widths 720,960 --preview > comparison.json
+agd design check shop.design.json
+agd design export shop.design.json -o snapshot.agd.json
+```
+
+MCP `design` accepts one `request` object. Start with `{"action":"guide"}`.
+Send `{"action":"create","source":"shop.design.json","input":…}` with the
+example object in `input` (CLI: `--input` with JSON). Inspect, then submit:
+
+```json
+{"request":{"action":"edit","source":"shop.design.json","expected":"<revision>",
+ "edits":[{"target":"shop.rescue.title","set":{"text":"Rescue party"}}],"preview":true}}
+```
+
+`preview` as an action runs a trial without writing. `preview:true` attaches a
+PNG to another result. CLI returns `report` and base64 `thumbnail`; MCP returns
+the report in `data` and image content separately. Reinspect on a stale revision.
+Check `changed`, `reflowed`, `added` and `resolved` before accepting the result.
+Only `create`, `edit` and `export` write. Use a fresh output name.
+
+Version 1 uses strict UTF-8 JSON, 256 KiB, at most 128 expanded elements and
+32 edits. Use `canvas:[width,height]` in pixels (1–4096 per side). Use unique
+case-sensitive sibling keys: ASCII letter or underscore, then letters, digits,
+hyphens or underscores; 64 characters per segment, 256 per reference. Dots
+separate segments. Reordering or translating copy keeps the key intact.
+`row` and `column` split space equally between `children`. `card` has a required
+`title`, optional `body` and `icon`. Standalone `text` uses `value`; `image`
+uses `asset`. `set.text` changes copy, `set.asset` selects a pin, `set.type`
+and `set.color` override card text tokens, `set.inherit:true` restores defaults.
+
+The bundled `night` theme can be saved from `guide.theme` as `night.theme.json`.
+Other themes use `<name>.theme.json` beside the design. Define `colors` as
+`#RRGGBB` or `{alias}`, `type` with family, size, weight and optional lineHeight,
+and `spacing` in whole pixels. Bind them in `roles` (`row`, `column`, `card`,
+`card.title`, `card.body`, `text`). Unknown role paths are rejected.
+Use bundled Inter 400 or 700. A state-specific role such as `card.title.active`
+declares a state; other roles inherit their base settings. Omitted matrix states
+retain the source states. Unknown states report incomplete evidence.
+
+`check --compare other.design.json` compares distinct root keys under the same
+theme revision. `test` accepts `widths`, `themes` and `states` arrays (CLI: CSV)
+up to eight combinations. Review the smallest failing width for each state and
+theme in `cases`. Use `--preview` for a labelled sheet. Theme gates fail on
+violations and report incomplete when required evidence is missing, including
+exhausted contrast probes. Both return non-success with the report. Machine
+checks cover role bindings, layout, font resolution, framing and rendered text
+contrast against a white ground (4.5:1). Judge hierarchy and artistic fit yourself.
+For an intentional exception put an array of objects with `design` (root key),
+`target`, `rule`, `themeRevision` and `reason` in `shop.design.json.exceptions.json`.
+Unused or expired exceptions fail the check.
+
+Keep supplied artwork in `design.assets.json`, for example
+`{"icons.shield":{"file":"shield.png","sha256":"<64 hex digits>","width":256,"height":256,"border":1,"provenance":"review/selection.json"}}`.
+Use project-relative PNGs and a reviewed provenance reference. Replace the pin
+after reviewing a new still. Decoding and framing checks do not verify provenance.
+No producer executes in AGD.
+
+The MCP SDK negotiates versions by default. When the Skills extension is
+advertised, `skills/list` offers `agd-compose`, `agd-revise`, `agd-theme-review`
+and `agd-visual-review`. `agd design guide` provides the same guidance offline.
 
 ## Current Tools and Target
 
@@ -35,7 +112,7 @@ assume permission to launch an executable or generate a Python bridge.
 
 The current tools have these limits:
 
-- **No autonomous generation.** Nothing draws for you. You decide every shape and coordinate; the engine validates, composes, and renders deterministically.
+- **Art direction stays with you.** Supply the hierarchy and copy or author individual shapes; the engine validates, composes and renders deterministically.
 - **Native layered still-pixel authoring is implemented.** The separate `agd pixels`
   commands and ten native MCP tools in development source edit flat RGBA8 layers and coverage masks with
   guarded snapshots. See the complete recipe below. Brushes, transforms, animation

@@ -179,6 +179,9 @@ MIT-compatible permissive, approved by exact id and version, pinned, audited and
 **Decided by**: dependency review · **Date**: 0.1 line · **Cited by**: R-01, D-01
 - **Decision** (accepted): the ModelContextProtocol SDK (Apache-2.0) is referenced only by the
   MCP project, with its exact version pinned centrally and its notice retained.
+  Change 036 adopts SDK 2.5.0 and optional matching Skills with default negotiation,
+  retaining original MIT notices and the SDK licensing transition. Keep raw stdio
+  admission and confinement. No separate compatibility implementation.
 - **Alternatives**: a separate MCP abstraction layer (no second host exists).
 - **Revisit when**: a second MCP host or a breaking SDK line arrives.
 

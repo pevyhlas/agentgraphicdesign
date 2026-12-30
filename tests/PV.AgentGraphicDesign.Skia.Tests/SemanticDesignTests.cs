@@ -1,0 +1,350 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using PV.AgentGraphicDesign.Core;
+using PV.AgentGraphicDesign.Core.Compiler;
+using PV.AgentGraphicDesign.Core.Language;
+using PV.AgentGraphicDesign.Core.Persistence;
+using PV.AgentGraphicDesign.Core.Rendering;
+using PV.AgentGraphicDesign.Core.Serialization;
+using Xunit;
+
+namespace PV.AgentGraphicDesign.Skia.Tests;
+
+public sealed class SemanticDesignTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("agd-design-").FullName;
+    private readonly SkiaTextMeasurer _fonts = new(new FontPolicy { SystemFonts = false });
+    private string Source => Path.Combine(_root, "shop.design.json");
+    private string ThemeFile => Path.Combine(_root, "night.theme.json");
+    private DesignService Service => new(_fonts, new SkiaRenderer(), sheets: new SkiaContactSheetRenderer());
+    private DesignReport Check() => Service.Run(new("check", Source)).Report;
+
+    public SemanticDesignTests() => File.WriteAllText(Source, DesignCatalog.Example);
+    public void Dispose()
+    {
+        _fonts.Dispose();
+        Directory.Delete(_root, true);
+    }
+
+    [Fact]
+    public void DetachedSnapshotsShareIdentityAndReopenByPath()
+    {
+        var first = Path.Combine(_root, "before.agd.json");
+        var second = Path.Combine(_root, "after.agd.json");
+        Service.Run(new("export", Source, Output: first));
+        Service.Run(new("edit", Source, Expected: Check().Revision, Edits: [new("shop.rescue.title", new(Text: "changed"))]));
+        Service.Run(new("export", Source, Output: second));
+        var before = File.ReadAllText(first);
+        var after = File.ReadAllText(second);
+        Assert.Contains("Rescue", before);
+        Assert.Contains("changed", after);
+        var id = DocumentSerializer.Deserialize(before)!.Id;
+        Assert.Equal(id, DocumentSerializer.Deserialize(after)!.Id);
+        var store = new FileDocumentStore(_root);
+        Assert.Equal(EngineErrors.InvalidProperty, Assert.Throws<DocumentEngineException>(() => store.Load(id)).Code);
+    }
+
+    [Fact]
+    public void MisspelledSlotCannotDeclareAState()
+    {
+        File.WriteAllText(ThemeFile, DesignCatalog.Night.Replace("\"card.title\":",
+            "\"card.titel.active\":{\"type\":\"type.heading\",\"color\":\"ink.muted\"},\"card.title\":"));
+        var error = Assert.Throws<DocumentEngineException>(() => Service.Run(new("test", Source, States: ["active"])));
+        Assert.Contains("card.titel.active", error.Message);
+        File.Delete(ThemeFile);
+        var result = Service.Run(new("test", Source, States: ["title"])).Report;
+        Assert.Equal("incomplete", result.Verdict);
+        Assert.All(result.Findings, f => Assert.Equal("state", f.Rule));
+    }
+
+    [Fact]
+    public void RepeatedLargeImageLeavesTextUnmeasuredAndPreservesCases()
+    {
+        using var bitmap = new SkiaSharp.SKBitmap(1024, 1024);
+        bitmap.Erase(SkiaSharp.SKColors.Transparent);
+        bitmap.SetPixel(512, 512, SkiaSharp.SKColors.White);
+        using var encoded = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        // Keep only the critical chunks; Skia adds ancillary metadata outside the still profile.
+        var bytes = encoded.ToArray();
+        using var buffer = new MemoryStream();
+        buffer.Write(bytes, 0, 8);
+        for (var i = 8; i < bytes.Length;)
+        {
+            var length = 12 + System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(i));
+            if ((bytes[i + 4] & 32) == 0) buffer.Write(bytes, i, length);
+            i += length;
+        }
+        var png = buffer.ToArray();
+        File.WriteAllBytes(Path.Combine(_root, "art.png"), png);
+        var asset = new Artwork("art.png", Convert.ToHexStringLower(SHA256.HashData(png)), 1024, 1024, "test generator", 1);
+        File.WriteAllText(Path.Combine(_root, "design.assets.json"),
+            JsonSerializer.Serialize(new Dictionary<string, Artwork> { ["shield"] = asset }, JsonSerializerOptions.Web));
+        var source = JsonNode.Parse(DesignCatalog.Example)!;
+        source["children"] = new JsonArray(Enumerable.Range(0, 5)
+            .Select(i => new JsonObject { ["card"] = $"c{i}", ["title"] = "Title", ["icon"] = "shield" }).ToArray());
+        File.WriteAllText(Source, source.ToJsonString());
+        Assert.Equal("incomplete", Service.Run(new("inspect", Source)).Report.Verdict);
+        var matrix = Service.Run(new("test", Source, Widths: [900, 960])).Report;
+        Assert.Equal("incomplete", matrix.Verdict);
+        Assert.Equal(2, matrix.Cases.Length);
+        Assert.Equal(10, matrix.Total - matrix.Checked);
+        Assert.All(matrix.Findings, f => Assert.True(f.Incomplete && f.Rule == "contrast"));
+    }
+
+    [Fact]
+    public void ReopenPreviewSaveAndCompileUseTheSameTree()
+    {
+        var first = Service.Run(new("inspect", Source, "shop.rescue.title"));
+        Assert.Equal("pass", first.Report.Verdict);
+        var title = Assert.Single(first.Report.Map);
+        Assert.Contains("type.heading", title.Uses);
+        var edit = new DesignRequest("preview", Source, Expected: first.Report.Revision,
+            Edits: [new(title.Target, new(Text: "Záchrana \"party\""))], Preview: true);
+        var preview = Service.Run(edit);
+        Assert.False(preview.Report.Saved);
+        Assert.Equal(DesignCatalog.Example, File.ReadAllText(Source));
+        var committed = Service.Run(edit with { Action = "edit" });
+        Assert.True(committed.Report.Saved);
+        Assert.True(committed.Report.ReusedMeasurements > 0);
+        Assert.Equal(DesignCatalog.Example.Replace("\"Rescue\"", JsonSerializer.Serialize("Záchrana \"party\"")), File.ReadAllText(Source));
+        var after = Service.Run(new("inspect", Source, title.Target, Preview: true));
+        Assert.Equal(Assert.Single(after.Report.Map).Id, title.Id);
+        Assert.Equal(committed.Report.NativeSha256, after.Report.NativeSha256);
+        Assert.Equal(preview.Thumbnail, after.Thumbnail);
+        Assert.Equal(3, Service.Run(new("uses", Source, "type.heading")).Report.Map.Length);
+        Assert.Throws<DocumentEngineException>(() => Service.Run(edit with { Action = "edit" }));
+        var output = Path.Combine(_root, "snapshot.agd.json");
+        Service.Run(new("export", Source, Output: output));
+        Assert.Equal(after.Report.NativeSha256, Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(output))));
+        Assert.NotNull(DocumentSerializer.Deserialize(File.ReadAllText(output)));
+        Assert.Throws<DocumentEngineException>(() => Service.Run(new("export", Source, Output: output)));
+    }
+
+    [Fact]
+    public void AlternateParserCanLowerDirectlyWithoutEngineChanges()
+    {
+        var model = new JsonSyntax().Parse(Encoding.UTF8.GetBytes(DesignCatalog.Example));
+        var compiler = new DesignService(_fonts, new SkiaRenderer(), syntax: new FixedSyntax(model));
+        var expected = Check().NativeSha256;
+        File.WriteAllText(Source, "another syntax");
+        Assert.Equal(expected, compiler.Run(new("check", Source)).Report.NativeSha256);
+    }
+
+    private sealed class FixedSyntax(Design tree) : IDesignSyntax
+    {
+        public Design Parse(byte[] source) => tree;
+        public byte[] Edit(byte[] source, Design design, IReadOnlyList<DesignEdit> edits) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public void ReorderDoesNotChangeIdentityOrConfuseDuplicateLabels()
+    {
+        var prior = Service.Run(new("inspect", Source, "shop.rescue.title")).Report;
+        var doc = JsonNode.Parse(DesignCatalog.Example)!;
+        var cards = doc["children"]!.AsArray();
+        var moved = cards[1]!;
+        cards.RemoveAt(1);
+        moved["title"] = "Council";
+        cards.Add(moved);
+        File.WriteAllText(Source, doc.ToJsonString());
+        var changed = Assert.Single(Service.Run(new("inspect", Source, "shop.rescue.title")).Report.Map);
+        Assert.Equal(prior.Map[0].Id, changed.Id);
+        Assert.NotEqual(prior.Map[0].Bounds, changed.Bounds);
+        Assert.Equal("/children/2/title", changed.Source);
+    }
+
+    [Theory]
+    [InlineData("\"version\":1", "\"version\":1,\"version\":1")]
+    [InlineData("\"version\":1", "\"version\":2")]
+    [InlineData("\"rescue\"", "\"recruit\"")]
+    [InlineData("\"rescue\"", "\"rescue.bad\"")]
+    [InlineData("\"row\"", "\"fontSzie\":36,\"row\"")]
+    [InlineData("960", "4097")]
+    [InlineData("\"gap\":\"space.md\"", "\"gap\":12")]
+    public void MalformedSourceRefused(string from, string to)
+    {
+        var input = DesignCatalog.Example.Replace(from, to);
+        File.WriteAllText(Source, input);
+        Assert.Throws<JsonException>(() => Check());
+        Assert.Equal(input, File.ReadAllText(Source));
+    }
+
+    [Fact]
+    public void SourceEditsAreAtomicAcrossSlotsAndDependencies()
+    {
+        var revision = Check().Revision;
+        var edit = new DesignRequest("edit", Source, Expected: revision, Edits:
+            [new("shop.rescue.title", new(Text: "temporary")), new("shop.Rescue.title", new(Text: "never"))]);
+        Assert.Throws<JsonException>(() => Service.Run(edit));
+        File.WriteAllText(ThemeFile, DesignCatalog.Night.Replace("#F9FAFB", "#FFFFFF"));
+        Assert.Throws<DocumentEngineException>(() => Service.Run(edit with { Edits = [edit.Edits![0]] }));
+        Assert.Equal(DesignCatalog.Example, File.ReadAllText(Source));
+        File.WriteAllText(ThemeFile, DesignCatalog.Night.Replace("#F9FAFB", "{ink.primary}"));
+        Assert.Throws<DocumentEngineException>(() => Check());
+    }
+
+    [Fact]
+    public void EqualRgbDoesNotExcuseRoleDriftAndExceptionsExpire()
+    {
+        File.WriteAllText(ThemeFile, DesignCatalog.Night.Replace("#CBD5E1", "#F9FAFB"));
+        var first = Check();
+        const string target = "shop.rescue.title";
+        var change = Service.Run(new("edit", Source, Expected: first.Revision, Edits: [new(target, new(Color: "ink.muted"))]));
+        Assert.Equal("fail", change.Report.Verdict);
+        Assert.Equal("color.role", Assert.Single(change.Report.Added).Rule);
+        File.WriteAllText(Source + ".exceptions.json", JsonSerializer.Serialize(new[]
+            { new ThemeException("shop", target, "color.role", first.ThemeRevision, "Review control") }, JsonSerializerOptions.Web));
+        Assert.Equal("pass", Check().Verdict);
+        File.WriteAllText(ThemeFile, DesignCatalog.Night);
+        Assert.Contains(Check().Findings, f => f.Rule == "exception");
+        File.Delete(Source + ".exceptions.json");
+        var restored = Service.Run(new("edit", Source, Expected: Check().Revision, Edits: [new(target, new(Inherit: true))]));
+        Assert.Equal("pass", restored.Report.Verdict);
+        Assert.Single(restored.Report.Resolved);
+    }
+
+    [Fact]
+    public void LayoutContrastAndMissingFontsHaveDistinctFindings()
+    {
+        File.WriteAllText(ThemeFile, DesignCatalog.Night.Replace("Inter", "MissingFont"));
+        Assert.Equal("incomplete", Check().Verdict);
+        File.WriteAllText(Source, DesignCatalog.Example.Replace("space.md", "space.sm").Replace("Rescue", new string('M', 180)));
+        File.WriteAllText(ThemeFile, DesignCatalog.Night.Replace("#F9FAFB", "#222222"));
+        var report = Check();
+        Assert.Equal("fail", report.Verdict);
+        Assert.Contains(report.Findings, f => f.Rule == "gap.role");
+        Assert.Contains(report.Findings, f => f.Rule == "overflow");
+        Assert.Contains(report.Findings, f => f.Rule == "contrast");
+        File.WriteAllText(Path.Combine(_root, "day.theme.json"), DesignCatalog.Night.Replace("night", "day"));
+        var matrix = Service.Run(new("test", Source, Widths: [600, 960], Themes: ["day", "night"]));
+        Assert.Equal(4, matrix.Report.Cases.Length);
+        Assert.Equal("fail", matrix.Report.Verdict);
+    }
+
+    [Fact]
+    public void ExpandedSourceRetainsBytesAroundTokens()
+    {
+        const string slot = """{ "color" : "ink.primary",  "text": "Res\u0063ue" }""";
+        var source = DesignCatalog.Example.Replace("\"Rescue\"", slot);
+        File.WriteAllText(Source, source);
+        var first = Service.Run(new("edit", Source, Expected: Check().Revision,
+            Edits: [new("shop.rescue.title", new(Color: "ink.muted"))]));
+        Assert.Equal(source.Replace("ink.primary", "ink.muted"), File.ReadAllText(Source));
+        Assert.Equal("/children/1/title/color", Assert.Single(first.Report.Findings).Source);
+        const string plain = """{ "text" : "old" }""";
+        source = DesignCatalog.Example.Replace("\"Rescue\"", plain);
+        File.WriteAllText(Source, source);
+        Service.Run(new("edit", Source, Expected: Check().Revision, Edits: [new("shop.rescue.title", new(Text: "new"))]));
+        Assert.Equal(source.Replace("old", "new"), File.ReadAllText(Source));
+    }
+
+    [Fact]
+    public void DetectClippedDescendersAndUnknownAuthoredStates()
+    {
+        File.WriteAllText(ThemeFile, DesignCatalog.Night.Replace("\"weight\":700", "\"weight\":700,\"lineHeight\":1"));
+        File.WriteAllText(Source, """{"version":1,"theme":"night","canvas":[128,22],"text":"t","value":"gypq","type":"type.heading"}""");
+        Assert.Contains(Check().Findings, f => f.Rule == "ink" && !f.Incomplete);
+        File.WriteAllText(Source, DesignCatalog.Example.Replace("\"shop\"", "\"shop\",\"state\":\"unknown\""));
+        var result = Service.Run(new("test", Source, Widths: [960])).Report;
+        Assert.Equal("incomplete", result.Verdict);
+        Assert.Contains(result.Findings, f => f.Rule == "state" && f.Incomplete);
+        File.WriteAllText(Source, DesignCatalog.Example.Replace("960", "1"));
+        Assert.Equal("pass", Service.Run(new("test", Source, Widths: [960])).Report.Verdict);
+        var cases = Service.Run(new("test", Source, Widths: [1, 960], States: ["default"])).Report;
+        Assert.Equal(2, cases.Cases.Length);
+        Assert.Contains(cases.Findings, f => f.Rule == "layout" && f.Case == "night default 1");
+    }
+
+    [Fact]
+    public void ActualFaceAndIdenticalInkProduceFailures()
+    {
+        File.WriteAllText(ThemeFile, DesignCatalog.Night.Replace("\"weight\":700", "\"weight\":500").Replace("#F9FAFB", "#101828"));
+        var result = Check();
+        Assert.Contains(result.Findings, f => f.Rule == "font.weight" && f.Actual == "400" && !f.Incomplete);
+        Assert.Contains(result.Findings, f => f.Rule == "contrast" && f.Actual == "1.00" && !f.Incomplete);
+    }
+
+    [Fact]
+    public void OnlyRequestedCasesContributeToTheMatrixVerdict()
+    {
+        var theme = DesignCatalog.Night.Replace("#F9FAFB", "#101828").Replace("\"card.title\":",
+            "\"card.title.active\":{\"type\":\"type.heading\",\"color\":\"ink.muted\"},\"card.title\":");
+        File.WriteAllText(ThemeFile, theme);
+        Assert.Equal("fail", Check().Verdict);
+        var result = Service.Run(new("test", Source, States: ["active"], Widths: [960, 860]));
+        Assert.Equal("pass", result.Report.Verdict);
+        var cases = JsonSerializer.SerializeToElement(result.Report.Cases, JsonSerializerOptions.Web);
+        Assert.Equal(860, cases[0].GetProperty("width").GetInt32());
+        Assert.All(cases.EnumerateArray(), c =>
+        {
+            Assert.Equal("active", c.GetProperty("state").GetString());
+            Assert.Equal("pass", c.GetProperty("status").GetString());
+            Assert.Equal(10, c.GetProperty("checkedSlots").GetInt32());
+        });
+    }
+
+    [Fact]
+    public void OversizeAndFailedWritesLeaveSourceIntact()
+    {
+        var doc = JsonNode.Parse(DesignCatalog.Example)!;
+        doc["children"] = new JsonArray(Enumerable.Range(0, 43)
+            .Select(i => JsonNode.Parse($"{{\"card\":\"c{i}\",\"title\":\"a\",\"body\":\"b\"}}")).ToArray());
+        Assert.Throws<JsonException>(() => new JsonSyntax().Parse(Encoding.UTF8.GetBytes(doc.ToJsonString())));
+        var revision = Check().Revision;
+        Directory.CreateDirectory(Source + ".lock");
+        Assert.NotNull(Record.Exception(() => Service.Run(new("edit", Source, Expected: revision,
+            Edits: [new("shop.rescue.title", new(Text: "uncommitted"))]))));
+        Assert.Equal(DesignCatalog.Example, File.ReadAllText(Source));
+    }
+
+    [Fact]
+    public void CrossDesignReviewShowsDriftAndTheContactSheet()
+    {
+        var second = Path.Combine(_root, "other.design.json");
+        File.WriteAllText(second, DesignCatalog.Example.Replace("shop", "other").Replace("space.md", "space.sm"));
+        var result = Service.Run(new("check", Source, Preview: true, Compare: [second]));
+        Assert.Equal("fail", result.Report.Verdict);
+        Assert.Equal(2, result.Report.Cases.Length);
+        Assert.NotEmpty(result.Thumbnail!);
+        Assert.Throws<DocumentEngineException>(() => Service.Run(new("check", Source, Compare: [Source])));
+    }
+
+    [Fact]
+    public void WrappedTitlesReflowTheBodyAndPreviewKeepsTheOriginalRevision()
+    {
+        var prior = Check();
+        var result = Service.Run(new("preview", Source, Expected: prior.Revision,
+            Edits: [new("shop.rescue.title", new(Text: "The long way home with the rescued party"))]));
+        Assert.Contains("shop.rescue.body", result.Report.Reflowed);
+        Assert.Equal(prior.Revision, result.Report.Revision);
+    }
+
+    [Fact]
+    public void IndependentPngNeedsAReviewedPinAndNoProducerRuntime()
+    {
+        // Independently encoded 32x32 opaque white RGBA8, only IHDR/IDAT/IEND.
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAKUlEQVR4nO3OIQEAAAACIP+f1hkWWEB6FgEBAQEBAQEBAQEBAQEBgXdgl/rw4unIZ5cAAAAASUVORK5CYII=");
+        var path = Path.Combine(_root, "art.png");
+        File.WriteAllBytes(path, png);
+        File.WriteAllText(Source, DesignCatalog.Example.Replace("\"Rescue\"", "\"Rescue\",\"icon\":\"icons.shield\""));
+        var asset = new Artwork("art.png", Convert.ToHexStringLower(SHA256.HashData(png)), 32, 32, "test generator", 1);
+        File.WriteAllText(Path.Combine(_root, "design.assets.json"),
+            JsonSerializer.Serialize(new Dictionary<string, Artwork> { ["icons.shield"] = asset }, JsonSerializerOptions.Web));
+        Assert.Contains(Check().Findings, f => f.Rule == "framing" && f.Target == "shop.rescue.icon");
+        var initial = Service.Run(new("preview", Source));
+        var replacement = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAL0lEQVR4nO3OsREAAAgCMfZfWt0Ci/xBn+RDc2scAAAAAAAAAAAAAAAAAOAPoNkCLtUBYqOwLEUAAAAASUVORK5CYII=");
+        File.WriteAllBytes(path, replacement);
+        Assert.Throws<DocumentEngineException>(() => Check());
+        var updated = asset with { Sha256 = Convert.ToHexStringLower(SHA256.HashData(replacement)), Provenance = "second generator" };
+        File.WriteAllText(Path.Combine(_root, "design.assets.json"),
+            JsonSerializer.Serialize(new Dictionary<string, Artwork> { ["icons.shield"] = updated }, JsonSerializerOptions.Web));
+        var after = Service.Run(new("preview", Source));
+        Assert.Equal("pass", after.Report.Verdict);
+        Assert.NotEqual(initial.Report.Revision, after.Report.Revision);
+        Assert.NotEqual(initial.Thumbnail, after.Thumbnail);
+        Assert.Throws<DocumentEngineException>(() => Service.Run(new("edit", Source, Expected: initial.Report.Revision,
+            Edits: [new("shop.rescue.title", new(Text: "stale"))])));
+    }
+}

@@ -589,7 +589,7 @@ internal static class AtomicDocumentFile
         }
     }
 
-    private static void WriteAtomic(
+    internal static void WriteAtomic(
         string targetPath,
         string content,
         bool overwrite,

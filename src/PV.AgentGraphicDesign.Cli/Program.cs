@@ -35,6 +35,8 @@ public static class Program
             config.CancellationExitCode(130);
             config.SetExceptionHandler((exception, _) => HandleException(exception, args));
 
+            config.AddCommand<DesignCommand>("design")
+                .WithDescription("Compose, inspect, revise and check a semantic design; start with design guide");
             config.AddCommand<CreateCommand>("create")
                 .WithDescription("Create a new scene document")
                 .WithExample("create", "my-design")

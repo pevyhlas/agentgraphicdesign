@@ -17,7 +17,7 @@ namespace PV.AgentGraphicDesign.Skia;
 /// <see cref="FontPolicy"/> to measure under the same fonts a policy-bound render would use,
 /// so bounds/layout/lint match the rendered text under custom font directories or strict fonts.
 /// </remarks>
-public sealed class SkiaTextMeasurer : ITextMeasurer, IDisposable
+public sealed class SkiaTextMeasurer : ITextMeasurer, IInkMeasurer, IDisposable
 {
     private readonly TextShapingService _shaping;
 
@@ -47,6 +47,7 @@ public sealed class SkiaTextMeasurer : ITextMeasurer, IDisposable
         try
         {
             var metrics = _shaping.GetFontMetrics(options);
+            var face = _shaping.ResolveFont(request.FontFamily, request.FontWeight);
             var shaped = _shaping.ShapeText(request.Text, options, cancellationToken);
             var ascent = -metrics.Ascent;
             var descent = metrics.Descent;
@@ -57,6 +58,8 @@ public sealed class SkiaTextMeasurer : ITextMeasurer, IDisposable
                 Descent = descent,
                 LineHeight = ascent + descent,
                 Measured = true,
+                ResolvedFamily = face.FamilyName,
+                ResolvedWeight = face.Weight,
                 Diagnostic = shaped.FallbackDiagnostic
             };
         }
@@ -65,6 +68,18 @@ public sealed class SkiaTextMeasurer : ITextMeasurer, IDisposable
             return EstimatedTextMeasurer.Estimate(request,
                 $"Text measurement failed ({ex.Message}); extents are estimated");
         }
+    }
+
+    public InkBounds? MeasureInk(TextMeasurementRequest request, CancellationToken cancellationToken)
+    {
+        var options = new TextShapingOptions
+        {
+            FontFamily = request.FontFamily,
+            FontSize = request.FontSize,
+            FontWeight = request.FontWeight
+        };
+        var shaped = _shaping.ShapeText(request.Text, options, cancellationToken);
+        return _shaping.Ink(shaped, options, cancellationToken);
     }
 
     public void Dispose() => _shaping.Dispose();

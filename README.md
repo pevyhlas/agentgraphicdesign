@@ -24,6 +24,11 @@ For 3D assets and renders, use [AgentBlender](https://github.com/pevyhlas/agentb
 
 ## Quickstart
 
+For a layout you plan to revise, start with `agd design guide`. The
+[semantic authoring example](docs/agent-guide.md#semantic-authoring) changes
+one card title by name, checks the theme and exports a native snapshot. Try the
+[sample files](examples/semantic/) and [editor schema](schemas/agd-design.schema.json).
+
 ### Requirements
 
 Install **.NET SDK 10.0.113** ([SDK setup](REFERENCE.md#requirements)).
@@ -68,7 +73,7 @@ CLI has normal local-user access. See [client setup](REFERENCE.md#mcp-server) fo
 ## Status
 
 **Experimental; build from source.** Only .NET 10 Linux x64 is qualified. No public release
-bundle yet; APIs and formats can change in 0.x. Animation, tiles, full raster editing and
+bundle yet; APIs and formats can change during experimental releases. Animation, tiles, full raster editing and
 complete artifact admission remain planned. See [roadmap](docs/public-readiness.md),
 [surface parity](docs/CLI_MCP_PARITY.md) and [changelog](CHANGELOG.md).
 

@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "name": "night",
+  "colors": {
+    "surface.canvas": "#080E1A",
+    "surface.card": "#101828",
+    "ink.primary": "#F9FAFB",
+    "ink.muted": "#CBD5E1"
+  },
+  "type": {
+    "type.heading": {
+      "family": "Inter",
+      "size": 22,
+      "weight": 700
+    },
+    "type.body": {
+      "family": "Inter",
+      "size": 16,
+      "weight": 400
+    }
+  },
+  "spacing": {
+    "space.sm": 12,
+    "space.md": 24,
+    "space.lg": 32
+  },
+  "roles": {
+    "row": {
+      "background": "surface.canvas",
+      "gap": "space.md",
+      "padding": "space.lg"
+    },
+    "column": {
+      "background": "surface.canvas",
+      "gap": "space.md",
+      "padding": "space.lg"
+    },
+    "card": {
+      "background": "surface.card",
+      "padding": "space.md",
+      "gap": "space.sm",
+      "radius": "space.sm"
+    },
+    "card.title": {
+      "type": "type.heading",
+      "color": "ink.primary"
+    },
+    "card.body": {
+      "type": "type.body",
+      "color": "ink.muted"
+    },
+    "text": {
+      "type": "type.body",
+      "color": "ink.primary"
+    }
+  }
+}

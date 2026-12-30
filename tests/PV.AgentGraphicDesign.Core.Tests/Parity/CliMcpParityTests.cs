@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
@@ -7,6 +8,15 @@ namespace PV.AgentGraphicDesign.Core.Tests.Parity;
 
 public class CliMcpParityTests
 {
+    [Fact]
+    public void DesignSchemaAndWorkedExampleMatchTheInstalledCatalog()
+    {
+        JsonNode? Read(string file) => JsonNode.Parse(File.ReadAllText(Path.Combine(FindRepositoryRoot(), file)));
+        Assert.True(JsonNode.DeepEquals(Language.DesignSchema.Create(), Read("schemas/agd-design.schema.json")));
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(Compiler.DesignCatalog.Example), Read("examples/semantic/shop.design.json")));
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(Compiler.DesignCatalog.Night), Read("examples/semantic/night.theme.json")));
+    }
+
     [Fact]
     public void SurfaceManifest_MatchesExecutableRegistrations()
     {
@@ -80,6 +90,8 @@ public class CliMcpParityTests
             })
             .ToHashSet(StringComparer.Ordinal);
         Assert.Equal(expectedResources.Order(), actualResources.Order());
+        Assert.Equal(Compiler.DesignCatalog.SkillUris, manifest.RootElement.GetProperty("skillResources")
+            .EnumerateArray().Select(item => item.GetString()));
 
         var mcpProject = File.ReadAllText(Path.Combine(root, "src", "PV.AgentGraphicDesign.Mcp", "PV.AgentGraphicDesign.Mcp.csproj"));
         foreach (var item in manifest.RootElement.GetProperty("mcpResources").EnumerateArray())

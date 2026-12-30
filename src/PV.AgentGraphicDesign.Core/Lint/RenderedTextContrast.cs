@@ -22,6 +22,7 @@ public static class RenderedTextContrast
     public const int MaxPixelsPerPass = 8_388_608;
     public const long MaxSourcePixels = 33_554_432;
     private const int MaxRenderPasses = 6;
+    internal const long MaxExpandedImagePixels = MaxSourcePixels / (1 + MaxRenderPasses);
 
     public static RenderedContrastReport Assess(Document document, Guid textId, IRenderer renderer, string ground,
         double requiredRatio = 4.5, double scale = 1, byte minimumCoverage = 230,

@@ -162,7 +162,7 @@ public partial class ProtocolTests : IDisposable
         Assert.Contains("create_pixel_asset", toolNames);
         Assert.Contains("edit_pixel_asset", toolNames);
         Assert.Contains("check_pixel_export", toolNames);
-        Assert.Equal(44, toolNames.Count); // 33 vector/artifact tools + 10 native pixel tools + discovery
+        Assert.Equal(45, toolNames.Count); // 33 vector/artifact tools + 10 native pixel tools + discovery + design
         using var inventory = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(RepositoryPaths.Root, "docs", "surface-manifest.json")));
         var expected = inventory.RootElement.GetProperty("mcpTools").EnumerateArray().Select(tool => tool.GetProperty("name").GetString()).Order(StringComparer.Ordinal);
         Assert.Equal(expected, toolNames.Order(StringComparer.Ordinal));
@@ -195,7 +195,9 @@ public partial class ProtocolTests : IDisposable
 
         var resources = response.RootElement.GetProperty("result").GetProperty("resources").EnumerateArray()
             .ToDictionary(resource => resource.GetProperty("uri").GetString()!, StringComparer.Ordinal);
-        Assert.Equal(["agd://agent-guide", "agd://format", "agd://schema"], resources.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["agd://agent-guide", "agd://format", "agd://schema", "skill://agd-compose/SKILL.md",
+            "skill://agd-revise/SKILL.md", "skill://agd-theme-review/SKILL.md", "skill://agd-visual-review/SKILL.md"],
+            resources.Keys.Order(StringComparer.Ordinal));
         Assert.Equal("application/schema+json", resources["agd://schema"].GetProperty("mimeType").GetString());
         Assert.Equal("text/markdown", resources["agd://format"].GetProperty("mimeType").GetString());
         Assert.Equal("text/markdown", resources["agd://agent-guide"].GetProperty("mimeType").GetString());
@@ -826,7 +828,7 @@ public partial class ProtocolTests : IDisposable
             JsonNode.Parse(capabilities.GetProperty("platform").GetRawText())!.ToJsonString());
         Assert.False(capabilities.TryGetProperty("supportedPlatform", out _));
         Assert.False(capabilities.TryGetProperty("currentPlatformMatches", out _));
-        Assert.StartsWith("0.4.0-preview.1", capabilities.GetProperty("version").GetString());
+        Assert.StartsWith("1.0.0-experimental.1", capabilities.GetProperty("version").GetString());
         foreach (var format in new[] { "vector", "nativePixels", "providedArtifact" })
             Assert.Equal(1, capabilities.GetProperty("formats").GetProperty(format).GetInt32());
         Assert.True(capabilities.GetProperty("domains").GetProperty("nativeImageImport").GetBoolean());
@@ -834,7 +836,9 @@ public partial class ProtocolTests : IDisposable
         foreach (var unavailable in new[] { "animation", "tiles", "blenderExecution" })
             Assert.False(capabilities.GetProperty("domains").GetProperty(unavailable).GetBoolean());
         Assert.Equal(new[] { "assets build", "assets check", "sprite" }, capabilities.GetProperty("cliOnly").EnumerateArray().Select(value => value.GetString()));
-        Assert.Equal(new[] { "agd://schema", "agd://format", "agd://agent-guide" }, capabilities.GetProperty("resources").EnumerateArray().Select(value => value.GetString()));
+        var listed = (await SendRequestAsync("resources/list", new { })).RootElement.GetProperty("result").GetProperty("resources");
+        Assert.Equal(listed.EnumerateArray().Select(r => r.GetProperty("uri").GetString()).Order(StringComparer.Ordinal),
+            capabilities.GetProperty("resources").EnumerateArray().Select(value => value.GetString()));
         Assert.Equal(500, capabilities.GetProperty("limits").GetProperty("patchOperations").GetInt32());
         Assert.Equal(8 * 1024 * 1024, capabilities.GetProperty("limits").GetProperty("stdioMessageBytes").GetInt32());
         Assert.Equal(1000, capabilities.GetProperty("limits").GetProperty("nodePage").GetInt32());

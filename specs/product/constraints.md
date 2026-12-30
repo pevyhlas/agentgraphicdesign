@@ -71,7 +71,7 @@ the budget, split into constraints/<area>.md and keep one line and a link per ar
   - Why: stable agent contracts, no dead compatibility code.
   - Scope: all formats and public APIs (P1, P4); J-01, J-04.
   - Source: owner (constitution); owner direction (direct cutovers allowed).
-  - Revisit when: a format leaves 0.x.
+  - Revisit when: a format reaches GA. Experimental 1.0.x prereleases retain these rules.
   - Exception: the owner, through architecture review.
 - **C-10 No secrets**: no secrets in the repository, logs or docs; raw machine output stays
   out of the repository.

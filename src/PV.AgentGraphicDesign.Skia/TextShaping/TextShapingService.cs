@@ -425,6 +425,28 @@ public sealed class TextShapingService : IDisposable
         }
     }
 
+    internal Core.Layout.InkBounds? Ink(ShapedText shaped, TextShapingOptions options, CancellationToken ct)
+    {
+        lock (_sync)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            using var font = new SKFont(GetCachedTypeface(options.FontFamily, options.FontWeight).Typeface, (float)options.FontSize);
+            SKRect? bounds = null;
+            var missing = false;
+            foreach (var glyph in shaped.Glyphs)
+            {
+                ct.ThrowIfCancellationRequested();
+                missing |= glyph.GlyphId == 0;
+                using var outline = font.GetGlyphPath(glyph.GlyphId);
+                if (outline == null || outline.IsEmpty) continue;
+                var rect = outline.TightBounds;
+                rect.Offset(glyph.X, glyph.Y + (float)options.FontSize);
+                bounds = bounds is { } prior ? SKRect.Union(prior, rect) : rect;
+            }
+            return bounds is { } box ? new(box.Left, box.Top, box.Right, box.Bottom, missing) : null;
+        }
+    }
+
     /// <summary>
     /// Convert shaped text to an SVG path for vector export.
     /// Returns null if glyph outlines are unavailable for the font.

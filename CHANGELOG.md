@@ -6,10 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Unreleased
 
-Candidate builds report version `0.4.0-preview.1` followed by `+<commit>`; quote the
+Candidate builds report version `1.0.0-experimental.1` followed by `+<commit>`; quote the
 full `agd --version` string when reporting a problem.
 
 ### Changed
+
+- `agd design` and MCP `design` compile keyed JSON to native vector documents.
+  Edit a named slot with a revision guard, preview reflow, review theme drift
+  and export a detached snapshot. Existing native files keep their format.
+- MCP uses SDK 2.5.0 defaults and four optional Skills. The experimental version
+  keeps the Public preview lifecycle.
 
 - The .NET namespace, solution and projects now use `PV.AgentGraphicDesign`.
   Update C# imports and project references, then rebuild. Install the CLI and MCP
