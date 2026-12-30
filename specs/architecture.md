@@ -34,8 +34,8 @@ not.
 | Part | What it is | Why it exists | Components | Maturity | Spec |
 |------|------------|---------------|------------|----------|------|
 | P1 Core engine | .NET library, in process in both tools; every authoritative operation | J-01 to J-08; R-01 to R-13 | vector documents, rendering and export, import, paths and tokens, asset pipeline, native pixels, provided artifacts, planned domains | validated | [p1-core-engine](parts/p1-core-engine.md) |
-| P1.1 Language | versioned source | J-01, J-02; R-14 | syntax, types, keys | hypothesis, planned: 036-semantic-authoring | [language](parts/p1.1-language.md) |
-| P1.2 Compiler | in-process translation | J-01, J-02; R-14 | binding, layout, checks | hypothesis, planned: 036-semantic-authoring | [compiler](parts/p1.2-compiler.md) |
+| P1.1 Language | versioned source | J-01, J-02; R-14 | syntax, types, keys | hypothesis | [language](parts/p1.1-language.md) |
+| P1.2 Compiler | in-process translation | J-01, J-02; R-14 | binding, layout, checks | hypothesis | [compiler](parts/p1.2-compiler.md) |
 | P4 CLI and MCP server | the `agd` CLI and the `agd-mcp` stdio server, shipped as two .NET tool packages | J-01, J-03 to J-05, planned J-06 to J-08; R-01, R-03, R-14 | CLI, MCP server | validated | [p4-cli-mcp-server](parts/p4-cli-mcp-server.md) |
 
 ## Core loop

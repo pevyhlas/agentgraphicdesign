@@ -99,6 +99,11 @@ public sealed class DesignService(ITextMeasurer measurer, IRenderer renderer, Fu
     {
         var result = compiler.Compile(inputs.Design, inputs.Theme, inputs.Images, ct);
         var cost = (long)inputs.Design.Width * inputs.Design.Height;
+        var sourcePixels = result.Map.Where(item => item.Kind == "Image").Sum(item =>
+        {
+            var image = inputs.Images[item.Value!];
+            return (long)image.Width * image.Height;
+        });
         foreach (var item in result.Map)
         {
             ct.ThrowIfCancellationRequested();
@@ -112,7 +117,8 @@ public sealed class DesignService(ITextMeasurer measurer, IRenderer renderer, Fu
                         $"{cell.VisiblePixels} visible, {cell.BorderViolations} border violations", item.Source));
             }
             if (item.Kind != "Text") continue;
-            if (cost > RenderedTextContrast.MaxPixelsPerPass || (budget -= cost) < 0)
+            if (sourcePixels > RenderedTextContrast.MaxExpandedImagePixels ||
+                cost > RenderedTextContrast.MaxPixelsPerPass || (budget -= cost) < 0)
             {
                 result.Findings.Add(new(item.Target, "contrast", "4.5", "probe budget exhausted", item.Source, true));
                 continue;

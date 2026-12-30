@@ -55,8 +55,17 @@ public sealed class DesignCompiler(ITextMeasurer measurer)
                 break;
             }
         }
+        static bool BaseRole(string name) => name is "row" or "column" or "card" or "card.title" or "card.body" or "text";
+        var states = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (name, role) in theme.Roles)
         {
+            if (!BaseRole(name))
+            {
+                var separator = name.LastIndexOf('.');
+                if (separator <= 0 || !BaseRole(name[..separator]) || !JsonSyntax.Key().IsMatch(name[(separator + 1)..]))
+                    throw Invalid($"Unknown role at roles.{name}. Use row, column, card, card.title, card.body or text with an optional state.");
+                states.Add(name[(separator + 1)..]);
+            }
             if (role.Type != null && !theme.Type.ContainsKey(role.Type) ||
                 role.Color != null && !colors.ContainsKey(role.Color) ||
                 role.Background != null && !colors.ContainsKey(role.Background) ||
@@ -98,15 +107,16 @@ public sealed class DesignCompiler(ITextMeasurer measurer)
             var id = Identity(path);
             if (!ids.Add(id)) throw Invalid($"Duplicate identity at {path}.");
             var stateRole = $"{roleName}.{element.State}";
-            var role = theme.Roles.GetValueOrDefault(stateRole) ?? theme.Roles.GetValueOrDefault(roleName);
+            // card.title and card.body are slots, never state overrides of the container.
+            var appliedRole = !BaseRole(stateRole) && theme.Roles.ContainsKey(stateRole) ? stateRole : roleName;
+            var role = theme.Roles.GetValueOrDefault(appliedRole);
             var uses = new List<string>();
             var effective = new Dictionary<string, object>();
             Guid? backgroundId = null;
-            if (role != null) uses.Add(theme.Roles.ContainsKey(stateRole) ? stateRole : roleName);
+            if (role != null) uses.Add(appliedRole);
             void Report(string rule, string expected, string actual, bool missing = false) =>
                 findings.Add(new(path, rule, expected, actual, element.Location, missing));
-            if (element.State != "default" && !theme.Roles.Keys.Any(k => k.EndsWith("." + element.State, StringComparison.Ordinal)
-                && k is not ("card.title" or "card.body")))
+            if (element.State != "default" && !states.Contains(element.State))
                 Report("state", "declared theme state", element.State, true);
             string? Bind(string rule, string? specified, string? required)
             {

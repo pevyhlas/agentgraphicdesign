@@ -1,6 +1,6 @@
 # Semantic authoring and theme review
 
-R-14, planned: 036-semantic-authoring. The keyed source stays authoritative after
+R-14. The keyed source stays authoritative after
 compilation (IN-e24fe19040e6 r1, source). Native exports are detached. Adopt the
 MCP SDK 2.x defaults; do not build, pin or promise a separate legacy path.
 Source: owner, conversation 2026-12-30, accepting the semantic authoring recommendation:

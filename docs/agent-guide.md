@@ -23,6 +23,8 @@ Use `design` for a layout that needs repeated edits. Keep `shop.design.json` in
 the project. The compiler measures the text and places the children, then uses
 the existing vector engine. `export` creates a detached `.agd.json` snapshot.
 Changes to that snapshot stay there. Native authoring remains available.
+Exports with the same root key share a document ID. Reopen coexisting snapshots
+by file path. For ID-based lookup, keep one snapshot per root key in each store.
 
 ```sh
 agd design guide | jq -c .example > shop.design.json
@@ -64,7 +66,8 @@ and `set.color` override card text tokens, `set.inherit:true` restores defaults.
 The bundled `night` theme can be saved from `guide.theme` as `night.theme.json`.
 Other themes use `<name>.theme.json` beside the design. Define `colors` as
 `#RRGGBB` or `{alias}`, `type` with family, size, weight and optional lineHeight,
-and `spacing` in whole pixels. Bind them in `roles` (e.g. `card.title`).
+and `spacing` in whole pixels. Bind them in `roles` (`row`, `column`, `card`,
+`card.title`, `card.body`, `text`). Unknown role paths are rejected.
 Use bundled Inter 400 or 700. A state-specific role such as `card.title.active`
 declares a state; other roles inherit their base settings. Omitted matrix states
 retain the source states. Unknown states report incomplete evidence.

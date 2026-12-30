@@ -49,7 +49,7 @@ requirements/<area>.md and keep one line and a link per area here. -->
   build stamp truthfully says so; instances with token overrides need a format review first
   (C-09). Journeys: J-01, J-03. Source: owner direction (the reuse line and its first slice).
 
-- **R-14 Semantic iteration** (hypothesis, planned: 036-semantic-authoring): reopen
+- **R-14 Semantic iteration** (hypothesis): reopen
   the authoritative design, change one named slot, review reflow and theme findings,
   and export through the existing engine. Journeys: J-01, J-02. Source:
   [owner direction and decision](../architecture/semantic-authoring.md).

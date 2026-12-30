@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using PV.AgentGraphicDesign.Core;
 using PV.AgentGraphicDesign.Core.Compiler;
 using PV.AgentGraphicDesign.Core.Language;
+using PV.AgentGraphicDesign.Core.Persistence;
 using PV.AgentGraphicDesign.Core.Rendering;
 using PV.AgentGraphicDesign.Core.Serialization;
 using Xunit;
@@ -25,6 +26,71 @@ public sealed class SemanticDesignTests : IDisposable
     {
         _fonts.Dispose();
         Directory.Delete(_root, true);
+    }
+
+    [Fact]
+    public void DetachedSnapshotsShareIdentityAndReopenByPath()
+    {
+        var first = Path.Combine(_root, "before.agd.json");
+        var second = Path.Combine(_root, "after.agd.json");
+        Service.Run(new("export", Source, Output: first));
+        Service.Run(new("edit", Source, Expected: Check().Revision, Edits: [new("shop.rescue.title", new(Text: "changed"))]));
+        Service.Run(new("export", Source, Output: second));
+        var before = File.ReadAllText(first);
+        var after = File.ReadAllText(second);
+        Assert.Contains("Rescue", before);
+        Assert.Contains("changed", after);
+        var id = DocumentSerializer.Deserialize(before)!.Id;
+        Assert.Equal(id, DocumentSerializer.Deserialize(after)!.Id);
+        var store = new FileDocumentStore(_root);
+        Assert.Equal(EngineErrors.InvalidProperty, Assert.Throws<DocumentEngineException>(() => store.Load(id)).Code);
+    }
+
+    [Fact]
+    public void MisspelledSlotCannotDeclareAState()
+    {
+        File.WriteAllText(ThemeFile, DesignCatalog.Night.Replace("\"card.title\":",
+            "\"card.titel.active\":{\"type\":\"type.heading\",\"color\":\"ink.muted\"},\"card.title\":"));
+        var error = Assert.Throws<DocumentEngineException>(() => Service.Run(new("test", Source, States: ["active"])));
+        Assert.Contains("card.titel.active", error.Message);
+        File.Delete(ThemeFile);
+        var result = Service.Run(new("test", Source, States: ["title"])).Report;
+        Assert.Equal("incomplete", result.Verdict);
+        Assert.All(result.Findings, f => Assert.Equal("state", f.Rule));
+    }
+
+    [Fact]
+    public void RepeatedLargeImageLeavesTextUnmeasuredAndPreservesCases()
+    {
+        using var bitmap = new SkiaSharp.SKBitmap(1024, 1024);
+        bitmap.Erase(SkiaSharp.SKColors.Transparent);
+        bitmap.SetPixel(512, 512, SkiaSharp.SKColors.White);
+        using var encoded = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        // Keep only the critical chunks; Skia adds ancillary metadata outside the still profile.
+        var bytes = encoded.ToArray();
+        using var buffer = new MemoryStream();
+        buffer.Write(bytes, 0, 8);
+        for (var i = 8; i < bytes.Length;)
+        {
+            var length = 12 + System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(i));
+            if ((bytes[i + 4] & 32) == 0) buffer.Write(bytes, i, length);
+            i += length;
+        }
+        var png = buffer.ToArray();
+        File.WriteAllBytes(Path.Combine(_root, "art.png"), png);
+        var asset = new Artwork("art.png", Convert.ToHexStringLower(SHA256.HashData(png)), 1024, 1024, "test generator", 1);
+        File.WriteAllText(Path.Combine(_root, "design.assets.json"),
+            JsonSerializer.Serialize(new Dictionary<string, Artwork> { ["shield"] = asset }, JsonSerializerOptions.Web));
+        var source = JsonNode.Parse(DesignCatalog.Example)!;
+        source["children"] = new JsonArray(Enumerable.Range(0, 5)
+            .Select(i => new JsonObject { ["card"] = $"c{i}", ["title"] = "Title", ["icon"] = "shield" }).ToArray());
+        File.WriteAllText(Source, source.ToJsonString());
+        Assert.Equal("incomplete", Service.Run(new("inspect", Source)).Report.Verdict);
+        var matrix = Service.Run(new("test", Source, Widths: [900, 960])).Report;
+        Assert.Equal("incomplete", matrix.Verdict);
+        Assert.Equal(2, matrix.Cases.Length);
+        Assert.Equal(10, matrix.Total - matrix.Checked);
+        Assert.All(matrix.Findings, f => Assert.True(f.Incomplete && f.Rule == "contrast"));
     }
 
     [Fact]
