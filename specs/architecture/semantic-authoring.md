@@ -50,7 +50,8 @@ flowchart LR
 The [language](../parts/p1.1-language.md) owns source syntax and typed references.
 The [compiler](../parts/p1.2-compiler.md) translates them into existing P1 engine
 inputs. These are in-process parts, with no new service, renderer or datastore.
-The native engine can still run independently. Examples below illustrate the target.
+The native engine can still run independently. See the [installed guide](../../docs/agent-guide.md#semantic-authoring)
+for the CLI and MCP operations.
 
 ## The editing loop
 
@@ -80,18 +81,22 @@ shrink type. Keep expressions, free-form scripts and arbitrary imports out of v1
 
 The card exposes `title`, `body` and optional `icon` slots. A fresh client can inspect `shop.rescue`
 to obtain just its editable children, effective styles, constraints and current
-source token. A single proposed edit request:
+source token. To try the change without writing, send this `request` to MCP `design`
+with the revision returned by inspection:
 
 ```json
 {
-  "source": "shop.design.json",
-  "expected": "<token returned by inspection>",
-  "edits": [{"target":"shop.rescue.title","set":{"text":"Rescue party"}}],
-  "preview": "changes"
+  "request": {
+    "action": "preview",
+    "source": "shop.design.json",
+    "expected": "<token returned by inspection>",
+    "edits": [{"target":"shop.rescue.title","set":{"text":"Rescue party"}}]
+  }
 }
 ```
 
-Preserve the short syntax on disk: only the second `title` changes. The compiler
+To save with a thumbnail, set `action` to `edit` and add `"preview":true` inside
+`request`. Preserve the short syntax on disk: only the second `title` changes. The compiler
 maps each expanded node and finding back to the source key, slot and property.
 Return the new token, directly edited keys, reflowed neighbours, bounded diagnostics,
 theme delta and a thumbnail. Include whether anything was saved. Preview-only
@@ -112,15 +117,15 @@ uses the same evaluation without writes. No follow-up call per sibling or check.
 - The versioned semantic file is authoritative for designs created this way. An
   ordinary `.agd.json` remains authoritative for existing native work. Compile in
   memory. Explicit export to a fresh native file creates an independent snapshot;
-  no automatic overwrite, reverse sync, source deletion or hidden sidecar database.
-  Report stale outputs against their inputs; deleting a preview never loses intent.
+   no automatic overwrite, reverse sync, source deletion or hidden sidecar database.
+   Compare the snapshot's SHA-256 with `nativeSha256` from a fresh check for drift.
 - Bind edits to exact source, theme, fonts, assets and compiler version, including changes
   after a Git restore. Check again under the write guard. Validate the entire edit,
   expansion and layout before replacing a single source. Reject unknown or duplicate
   properties, stale inputs, invalid references, cycles and budget overflow with a
   location, reason and possible correction. Preserve source bytes on refusal.
-  On lost response inspect first. A failed post-save preview must report the saved
-  token. Preserve native vector v1 extension handling and existing revision semantics.
+   Render a requested preview before writing. On lost response inspect first.
+   Preserve native vector v1 extension handling and existing revision semantics.
 
 ## Theme consistency is measurable
 
@@ -162,10 +167,9 @@ restores inheritance. Keep type errors distinct from policy violations.
    Report font fallback, clipping and rendered contrast separately. A theme can be
    followed faithfully yet have poor contrast.
 3. **Evidence:** check one design or a bounded set against the same theme revision.
-   Return counts by rule, coverage, exceptions and new/resolved/unchanged findings
-   against a compatible baseline. A deliberate theme change requests a full recheck.
-   Missing fonts, unsupported paint, unmapped legacy nodes and raster-only regions
-   expose gaps. Never infer design intent from screenshot colours.
+   Return counts by rule, coverage and exceptions. Edits include added and resolved
+   findings. A deliberate theme change requests a full recheck. Role checks cover
+   semantic elements. Never infer design intent from screenshot colours.
 
 Example finding: `shop.rescue.title · type.role · expected type.heading · found
 type.body · source /children/1/title/type · suggested edit: remove override`.
@@ -205,11 +209,11 @@ in .NET. No Blood dependency, executable source language or required compiler da
 | Principle | AGD application | Proof |
 |---|---|---|
 | Key paths and shared UI tokens | Address a slot by sibling keys. Centralize [ink, surface, type and scale roles](https://github.com/anomalyco/blood/tree/435f86b6fbece9955f2757d3b788169405d13067/pkg/ui/tokens). | Reorder, localize and reopen; the target and its theme binding survive. |
-| Signatures and refinement types | Describe accepted slots, constraints and units. Reject a colour used as a gap or a nonpositive size before layout. | Return the exact source location, allowed type and suggested spelling for `fontSzie`. |
+| Signatures and refinement types | Describe accepted slots, constraints and units. Reject a colour used as a gap or a nonpositive size before layout. | Reject `fontSzie` and list the accepted properties. |
 | Derivation and offline discovery | Derive schema, task help, examples and skill references from one typed catalog. Offer bounded outline, signature, expanded view and “who uses this?” queries. | A fresh client discovers `card.title` and the uses of `type.heading` without reading every node. |
 | Declared effects and failures | Separate resolving inputs, pure compilation, preview, source commit and export. Callers explicitly request writes. | Substitute test fonts and storage; dry runs cannot change files, and a refused write preserves the source. |
-| Incremental compilation | Track dependencies on slots, templates, roles, fonts, assets and layout ancestors. Invalidate affected descendants and reflow neighbours. | A warm run and a clean full compile agree on diagnostics, bounds and pixels. Fall back to a full check on uncertain dependencies. |
-| Property tests and counterexamples | Exercise a bounded matrix of themes, states, widths and text lengths; shrink failing cases. | Return the smallest reproducing input found, named slot and replay settings. Report untested combinations. |
+| Incremental compilation | Reuse text measurements within one operation. Recompile the complete design and report reflow. | Compare with a fresh compile. Measure larger workloads before adding dependency-based caching. |
+| Property tests and counterexamples | Exercise at most eight requested combinations of themes, states and widths. Vary copy in the source. | Report each case, including failed layouts and uncovered slots. Widths run in ascending order to expose the smallest tested failure. |
 
 First prove correctness by full compilation. Introduce reuse only after measuring
 the edit loop. Editing a string, changing a shared role and changing a component

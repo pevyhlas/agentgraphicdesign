@@ -102,12 +102,13 @@ Subsequent delivery proofs:
 | A2 | R-02, R-03, Q-02 | Linux Skia tests: role, contrast, glyph, reflow, dependency invalidation and write refusal | 2 | PASS |
 | A3 | R-01, P4.B-04, P4.B-07 | SDK discovery, skill digests, CLI and MCP reopen tests | 2 | PASS |
 | A4 | R-14, Q-06 | Linux SDK 10.0.113 at 36f6e7e: 3,707 tests, 110 installed checks, matched receiver pixels and independent substitution | 1 | PASS |
+| A5 | R-14, Q-02 | Installed 0d13238: day and night at 800 and 960 passed 44/44 slots. White titles on white cards failed only the two day cases. | 1 | PASS |
 
 ## State
 
 **Step**: verification
-**Waiting on**: repeat package verification, publication access and hosted CI
-**Next**: check installed tools and the integrated PV base before publication.
+**Waiting on**: publication access and hosted CI
+**Next**: attach the exact-source package and cross-tool verification results to the PR and recheck the integration base.
 
 Owner, conversation 2026-12-30, scope and target (1.0.0-experimental.1; no GA promotion):
 
