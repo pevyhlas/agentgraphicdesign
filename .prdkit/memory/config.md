@@ -4,10 +4,17 @@ Unset values and absent files use the ordinary protocol. These settings do not g
 authority or weaken verification. Engineering policy lives in the constitution.
 
 ## Configuration
+- review-host: github
+- review-publishers: bot:359838583
+- review-owner: user:115473806
 
 - adoption-manifest-sha256: 2500ce063f0f4c3a07a0419cbe5610a168d7809040b81b4055486cd1e412f333
 
 ## Meaning
+
+The independent publisher is `pevyhlas-agents-reviews[bot]`. The owner is `pevyhlas`.
+The maker `pevyhlas-agents[bot]` cannot supply either verdict. See the constitution
+for the project rule on PR comments. Product-Kit itself reads submitted reviews only.
 
 Adoption-gate keys (all optional; used by `.prdkit/scripts/bash/check-adoption.sh`, a
 one-line CI step that verifies the reviewed adoption contract): `adoption-pin` records
