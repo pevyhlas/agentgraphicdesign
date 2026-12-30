@@ -64,6 +64,26 @@ public sealed class AssetInspectionBoundaryTests : IDisposable
         }
     }
 
+    [UnixInspectionTheory]
+    [InlineData("link")]
+    [InlineData("dangling")]
+    [InlineData("fifo")]
+    [InlineData("socket")]
+    public async Task Runtime_RefusesSpecialEntriesBeforeOpen(string kind)
+    {
+        var manifest = PipelineManifest();
+        _trap = Full("runtime/icon.svg");
+        Special(kind, _trap);
+        _trapWrites = true;
+        var before = Snapshot();
+        var engine = new DocumentEngine(Open);
+        var pipeline = new AssetPipeline(engine, new VectorAssetProducer(engine), Open);
+        var error = await Assert.ThrowsAsync<DocumentEngineException>(() => pipeline.CheckRuntimeAsync(manifest, "runtime"));
+        Assert.Equal(EngineErrors.PathEscape, error.Code);
+        Assert.DoesNotContain(_opens, open => open.Path == _trap || open.Access != FileAccess.Read);
+        Assert.Equal(before, Snapshot());
+    }
+
     public static IEnumerable<object[]> ArtifactCases() =>
         from kind in new[] { "fifo", "socket", "link", "dangling" }
         from role in new[] { "descriptor", "payload", "inventory" }

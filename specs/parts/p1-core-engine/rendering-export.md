@@ -27,6 +27,12 @@ live link resolution at render time. These helpers are C# APIs only. Test:
 `ProductionAuthoringTests`, `ColorVariantTests`, `RenderedTextContrastTests`
 and `NineSliceSeamTests`.
 
+[Runtime review](../../../docs/runtime-review.md) compares bounded, equal-resolution
+RGBA8 regions and explicit component and font evidence in process. At most 256
+rectangles and 4096×2160 aggregate pixels per call. Capture review skips up to 1 MiB of
+CRC-checked renderer metadata before IDAT per the guide. Import limits remain independent.
+Tests: `RuntimeReviewTests`, `PngRgbaVerifierTests`.
+
 - **P1.B-15 Isolated sub-node export**: exporting one node draws its subtree alone, cropped to
   its own bounds, without ancestor transforms or clipping, and resolves token references in
   paint and typography exactly as the whole document does; a node with no visible bounds fails

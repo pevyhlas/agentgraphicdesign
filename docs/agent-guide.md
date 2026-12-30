@@ -4,7 +4,7 @@ The latest release is **0.3.0** (2026-10-01, released before this repository bec
 qualified for .NET 10 Linux x64: vector authoring, native layered RGBA8 still-pixel editing,
 and read-only supplied-PNG verification. The development source adds preserved PNG-still
 import and authoring reliability fixes that the 0.3.0 packages do not contain; source builds
-still report `0.3.0+<commit>`. See *Unreleased* in the [CHANGELOG](../CHANGELOG.md) and
+report `0.4.0-preview.1+<commit>`. See *Unreleased* in the [CHANGELOG](../CHANGELOG.md) and
 [still import](native-still-import.md).
 Start with `agd --version` and command help, or MCP initialization,
 `tools/list` and `get_capabilities`, so recipes match the executable you are using.

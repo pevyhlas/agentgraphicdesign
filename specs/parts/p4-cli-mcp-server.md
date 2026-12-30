@@ -20,7 +20,8 @@ bounded steps (R-03, Q-03).
   resource is listed in the surface manifest, and the manifest lists nothing unregistered.
   Test: `CliMcpParityTests`.
 - **P4.B-06 Read-only checks signal through results**: drift and verification outcomes are
-  completed results with a distinct exit code or error code, never a write. Test:
+  completed results with a distinct exit code or error code, never a write. This
+  includes `assets check --runtime-root` and its inventory in CLI JSON. Tests:
   `PixelsCommandTests`, `AssetsCommandTests`.
 - **P4.I-02 No hidden state**: no command depends on state from an earlier call other than the
   files it names; there are no sessions or unsaved edits. Enforced by: owner review.

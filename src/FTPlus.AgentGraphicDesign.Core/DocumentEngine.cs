@@ -170,7 +170,10 @@ public sealed class DocumentEngine : IDocumentEngine
                 filePath,
                 FileDocumentStore.DefaultMaxDocumentBytes,
                 cancellationToken, _fileOpen);
-            return DocumentSerializer.TryDeserialize(json);
+            var result = DocumentSerializer.TryDeserialize(json);
+            if (result.Success)
+                result.SourceSha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(json));
+            return result;
         }
         catch (IOException ex)
         {

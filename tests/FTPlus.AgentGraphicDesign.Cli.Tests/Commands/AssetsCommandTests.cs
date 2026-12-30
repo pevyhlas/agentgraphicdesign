@@ -8,6 +8,66 @@ namespace FTPlus.AgentGraphicDesign.Cli.Tests.Commands;
 public sealed class AssetsCommandTests : CommandTestBase
 {
     [Fact]
+    public void RuntimeInventory_TracksSourceRevisionAndIndependentInstalledBytes()
+    {
+        var manifest = CreateManifest();
+        var root = Path.GetDirectoryName(manifest)!;
+        var installed = Directory.CreateDirectory(Path.Combine(root, "installed")).FullName;
+        Assert.Equal(0, RunCommand("assets", "build", manifest).ExitCode);
+        File.Copy(Path.Combine(root, "generated/icon.svg"), Path.Combine(installed, "icon.svg"));
+        File.WriteAllText(Path.Combine(installed, "icon.png"), "wrong");
+        var before = Snapshot();
+        var result = RunCommand("assets", "check", manifest, "--runtime-root", "installed", "-f", "json");
+        Assert.Equal(6, result.ExitCode);
+        var inventory = JsonDocument.Parse(result.Output).RootElement.GetProperty("data").GetProperty("inventory");
+        Assert.Equal(["match", "different", "missing"], inventory.EnumerateArray()
+            .Select(e => e.GetProperty("runtime").GetProperty("status").GetString()!).ToArray());
+        var source = inventory[2].GetProperty("sources")[0];
+        Assert.Equal("icon.agd.json", source.GetProperty("path").GetString());
+        Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+            File.ReadAllBytes(Path.Combine(root, "icon.agd.json")))), source.GetProperty("sourceSha256").GetString());
+        Assert.NotEqual(Guid.Empty, source.GetProperty("documentId").GetGuid());
+        Assert.True(source.GetProperty("revision").GetInt64() > 0);
+        Assert.Equal(inventory[0].GetProperty("generatedSha256").GetString(),
+            inventory[0].GetProperty("runtime").GetProperty("observedSha256").GetString());
+        Assert.DoesNotContain(root, result.Output, StringComparison.Ordinal);
+        Assert.Equal(4, RunCommand("assets", "check", manifest, "--runtime-root", "generated").ExitCode);
+        Assert.Equal(4, RunCommand("assets", "check", manifest, "--runtime-root", "generated/nested").ExitCode);
+        var unsafeRoot = RunCommand("assets", "check", manifest, "--runtime-root", "../elsewhere", "-f", "json");
+        Assert.Equal(1, unsafeRoot.ExitCode);
+        Assert.Equal("PATH_ESCAPE", JsonDocument.Parse(unsafeRoot.Output).RootElement.GetProperty("error").GetProperty("code").GetString());
+        Assert.Equal(4, RunCommand("assets", "build", manifest, "--runtime-root", "installed").ExitCode);
+        Assert.Equal(before, Snapshot());
+        foreach (var file in Directory.GetFiles(Path.Combine(root, "generated")))
+            File.Copy(file, Path.Combine(installed, Path.GetFileName(file)), true);
+        Assert.Equal(0, RunCommand("assets", "check", manifest, "--runtime-root", "installed").ExitCode);
+        File.WriteAllText(manifest, File.ReadAllText(manifest).Replace("generated", "installed/nested"));
+        Assert.Equal(4, RunCommand("assets", "check", manifest, "--runtime-root", "installed").ExitCode);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RuntimeInventory_RefusesPerFileAndAggregateOverflow(bool single)
+    {
+        var manifest = CreateManifest();
+        var installed = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(manifest)!, "installed")).FullName;
+        const int cap = 32 * 1024 * 1024;
+        using (var stream = File.Create(Path.Combine(installed, "icon.svg")))
+            stream.SetLength(single ? cap + 1 : cap);
+        using (var stream = File.Create(Path.Combine(installed, "icon.png")))
+            stream.SetLength(single ? 1 : cap);
+        File.WriteAllText(Path.Combine(installed, "sprite.svg"), "x");
+        var result = RunCommand("assets", "check", manifest, "--runtime-root", "installed", "-f", "json");
+        Assert.Equal(1, result.ExitCode);
+        Assert.Equal("RESOURCE_LIMIT", JsonDocument.Parse(result.Output).RootElement.GetProperty("error").GetProperty("code").GetString());
+        File.Delete(Path.Combine(installed, "sprite.svg"));
+        if (single)
+            File.Delete(Path.Combine(installed, "icon.svg"));
+        Assert.Equal(6, RunCommand("assets", "check", manifest, "--runtime-root", "installed").ExitCode);
+    }
+
+    [Fact]
     public void BuildThenCheck_MixedOutputsAndSprite_AreReadOnlyAndStoreless()
     {
         var manifest = CreateManifest();

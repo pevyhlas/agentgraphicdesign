@@ -35,6 +35,33 @@ These commands first shipped in 0.2.0-preview.2 and are in 0.3.0; the first rele
 
 ## Manifest Version 1
 
+### Preview inventory and runtime comparison
+
+Starting with 0.4.0-preview.1, JSON `data.inventory` includes the ordered source
+paths, raw source SHA-256, document IDs and revisions behind every declared
+output, including sprite inputs. `generatedSha256` hashes the freshly generated
+bytes. `data.files` separately records actual output drift, including orphans.
+Custom Core loaders without snapshot digests leave `sourceSha256` unknown.
+
+```sh
+agd assets check assets.json --runtime-root installed -f json
+```
+
+For `outputRoot: generated`, compare `generated/icons/a.png` to
+`installed/icons/a.png` under the manifest directory. The two roots must be
+separate. Runtime observations contain a relative path, `match`, `different`
+or `missing` and, when present, `observedSha256`. Missing and different files
+cause drift (exit 6). No runtime root means no observation. Only declared
+paths are read; unrelated installed files are ignored. The same file policy
+applies as for the manifest, with a separate 32 MiB per file, 64 MiB total
+runtime budget. Check never writes. Build rejects the option.
+
+Equal bytes cannot establish who made or installed them. Keep transformation
+recipes and mappings for renamed, recolored or transcoded runtime files in the
+consumer. Compare their rendered appearance using [runtime review](runtime-review.md).
+
+### Example
+
 ```json
 {
   "version": 1,
