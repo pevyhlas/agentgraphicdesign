@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Xml.Linq;
 
-namespace FTPlus.AgentGraphicDesign.RepoChecks;
+namespace PV.AgentGraphicDesign.RepoChecks;
 
 internal static partial class Program
 {

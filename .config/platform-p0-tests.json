@@ -3,8 +3,8 @@
   "projects": [
     {
       "id": "core",
-      "project": "tests/FTPlus.AgentGraphicDesign.Core.Tests/FTPlus.AgentGraphicDesign.Core.Tests.csproj",
-      "namespace": "FTPlus.AgentGraphicDesign.Core.Tests",
+      "project": "tests/PV.AgentGraphicDesign.Core.Tests/PV.AgentGraphicDesign.Core.Tests.csproj",
+      "namespace": "PV.AgentGraphicDesign.Core.Tests",
       "wholeClasses": ["Platform.PlatformRegistryTests", "Platform.PlatformArchitectureTests", "Platform.PlatformAssetEntryPointRefusalTests", "Platform.PlatformArtifactVerifyRefusalTests", "Platform.PlatformPixelEntryPointRefusalTests"],
       "methods": {
         "Platform.PlatformRegistryTests.Registry_MatchesTheLiteralStageTable": 8,
@@ -41,8 +41,8 @@
     },
     {
       "id": "cli",
-      "project": "tests/FTPlus.AgentGraphicDesign.Cli.Tests/FTPlus.AgentGraphicDesign.Cli.Tests.csproj",
-      "namespace": "FTPlus.AgentGraphicDesign.Cli.Tests",
+      "project": "tests/PV.AgentGraphicDesign.Cli.Tests/PV.AgentGraphicDesign.Cli.Tests.csproj",
+      "namespace": "PV.AgentGraphicDesign.Cli.Tests",
       "wholeClasses": ["Commands.PlatformGateCommandTests"],
       "methods": {
         "Commands.PlatformGateCommandTests.AssetsPreflight_HostGateAndRefusalTextAgreeWithTheRegistry": 1,
@@ -51,8 +51,8 @@
     },
     {
       "id": "mcp",
-      "project": "tests/FTPlus.AgentGraphicDesign.Mcp.Tests/FTPlus.AgentGraphicDesign.Mcp.Tests.csproj",
-      "namespace": "FTPlus.AgentGraphicDesign.Mcp.Tests",
+      "project": "tests/PV.AgentGraphicDesign.Mcp.Tests/PV.AgentGraphicDesign.Mcp.Tests.csproj",
+      "namespace": "PV.AgentGraphicDesign.Mcp.Tests",
       "wholeClasses": [],
       "methods": {
         "ProtocolTests.GetCapabilities_PlatformMemberEqualsTheRegistryAndReplacesTheOldFields": 1,

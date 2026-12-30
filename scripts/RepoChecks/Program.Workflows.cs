@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace FTPlus.AgentGraphicDesign.RepoChecks;
+namespace PV.AgentGraphicDesign.RepoChecks;
 
 internal static partial class Program
 {

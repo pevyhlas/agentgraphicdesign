@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace FTPlus.AgentGraphicDesign.RepoChecks;
+namespace PV.AgentGraphicDesign.RepoChecks;
 
 internal static partial class Program
 {
@@ -35,6 +35,16 @@ internal static partial class Program
         var s1 = Mutate(node => { node["capabilities"]![2]!["qualification"] = "unqualified"; node["capabilities"]![3]!["qualification"] = "unqualified"; });
         Check("literal S0", true, () => { if (ProgressStage(s0) != "S0") throw new InvalidDataException(); });
         Check("literal S1", true, () => { if (ProgressStage(s1) != "S1") throw new InvalidDataException(); });
+        const string formerTree = "Former.AgentGraphicDesign.Core.Tests\nFormer.AgentGraphicDesign.Skia.Tests\n";
+        const string currentTree = "PV.AgentGraphicDesign.Core.Tests\nPV.AgentGraphicDesign.Skia.Tests\n";
+        Check("stage fixture across publisher rename", true, () =>
+        {
+            if (ProgressFixturePath(formerTree) != "tests/Former.AgentGraphicDesign.Core.Tests" + StageFixtureSuffix
+                || ProgressFixturePath(currentTree) != ProgressFixture) throw new InvalidDataException();
+        });
+        Check("ambiguous stage project", false, () => ProgressFixturePath(formerTree + currentTree));
+        Check("missing stage project", false, () => ProgressFixturePath("PV.AgentGraphicDesign.Cli.Tests\n"));
+        Check("invalid stage project", false, () => ProgressFixturePath("../Other.AgentGraphicDesign.Core.Tests\n"));
         foreach (var (name, text) in new[]
         {
             ("malformed", "{"), ("oversized", new string(' ', 16385)),
@@ -75,8 +85,8 @@ internal static partial class Program
         }) Check("source-bound transition", pass, () => ValidateProgressStages(prior, nextStage, baseStage, headStage, flag));
 
         var header = new ProgressHeader(1, sha, "S0", "private-tmp", "dotnet10-osx-arm64-macos26", "10.0.14", "10.0.113", "26.6.2", 0, 0, 0, "");
-        var cases = ProgressSuites.Select(s => new ProgressCase(s, $"FTPlus.AgentGraphicDesign.{s}.Tests.Example.Case", "Passed")).ToArray();
-        var bare = new ProgressCase("Core", "FTPlus.AgentGraphicDesign.Core.Tests.Rendering.ReviewInputTests.FifoReferenceAndFontEntriesRefuseWithBoundedWatchdog", "NotExecuted");
+        var cases = ProgressSuites.Select(s => new ProgressCase(s, $"PV.AgentGraphicDesign.{s}.Tests.Example.Case", "Passed")).ToArray();
+        var bare = new ProgressCase("Core", "PV.AgentGraphicDesign.Core.Tests.Rendering.ReviewInputTests.FifoReferenceAndFontEntriesRefuseWithBoundedWatchdog", "NotExecuted");
         ProgressRecord Record(string stage, params ProgressCase[] rows) => ParseProgress(SerializeProgress(new(header with { Stage = stage }, rows)), sha, "private-tmp");
         var previous = Record("S0", [.. cases, bare]);
         var expanded = new[] { false, true }.Select(value => bare with { Name = bare.Name + $"(fontEntry: {value}, name: \"pipe.txt\")", Outcome = "Passed" }).ToArray();
@@ -139,8 +149,8 @@ internal static partial class Program
             Write("build-before.json", JsonSerializer.Serialize(build)); Write("build-after.json", JsonSerializer.Serialize(build));
             foreach (var name in new[] { "head", "final-head", "source-state", "final-state", "sdk", "uname", "sw-vers", "dotnet-info" })
                 Command(name, "fixture", [], name is "head" or "final-head" ? sha : name == "sdk" ? "10.0.113" : name == "uname" ? "arm64" : "");
-            Command("restore", "dotnet", ["restore", "FTPlus.AgentGraphicDesign.slnx", "--locked-mode"], "");
-            Command("build", "dotnet", ["build", "FTPlus.AgentGraphicDesign.slnx", "--configuration", "Release", "--no-restore", "--no-incremental"], "");
+            Command("restore", "dotnet", ["restore", "PV.AgentGraphicDesign.slnx", "--locked-mode"], "");
+            Command("build", "dotnet", ["build", "PV.AgentGraphicDesign.slnx", "--configuration", "Release", "--no-restore", "--no-incremental"], "");
             Command("checker-build", "dotnet", ["build", "scripts/RepoChecks/RepoChecks.csproj", "--configuration", "Release", "--no-incremental"], "");
             Command("fixture-check", "dotnet", args, "Eight platform fixtures match the registry.\n");
             Command("stage-fixture", "git", ["--no-replace-objects", "show", sha + ":" + ProgressFixture], s1);

@@ -7,8 +7,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 ARTIFACTS_DIR="$REPO_ROOT/artifacts/readiness"
-CLI_PROJECT="$REPO_ROOT/src/FTPlus.AgentGraphicDesign.Cli/FTPlus.AgentGraphicDesign.Cli.csproj"
-AGD=(dotnet run --project "$REPO_ROOT/src/FTPlus.AgentGraphicDesign.Cli" --configuration Release --no-build --)
+CLI_PROJECT="$REPO_ROOT/src/PV.AgentGraphicDesign.Cli/PV.AgentGraphicDesign.Cli.csproj"
+AGD=(dotnet run --project "$REPO_ROOT/src/PV.AgentGraphicDesign.Cli" --configuration Release --no-build --)
 VERSION="$(dotnet msbuild "$CLI_PROJECT" --nologo -getProperty:PackageVersion)"
 
 echo "=== AGD Readiness Artifact Generator ==="

@@ -100,7 +100,7 @@ integers; pivots have no exponent/trailingzeros, normalize negativezero without 
 No omitted/optional/null fields, absolute locator, self-hash recursion, verified artifact-
 set identity or quality-evidence key. Address is lowercaseSHA256 of ASCII
 `agd.pixel-still-import.record.v1\n` followed by canonical bytes. Independent
-[literal vector](../../tests/FTPlus.AgentGraphicDesign.Core.Tests/Pixels/Fixtures/import-record-v1.json):
+[literal vector](../../tests/PV.AgentGraphicDesign.Core.Tests/Pixels/Fixtures/import-record-v1.json):
 1020canonical bytes excluding storage-finalLF, identity
 `aa4104fdea22ccef905a57a44228b7206f693602e4a4384f180307c6eb6185b5`.
 Synthetic hashes do not claim artifact verification. The archived original technical

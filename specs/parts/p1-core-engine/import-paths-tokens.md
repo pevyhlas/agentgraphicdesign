@@ -1,6 +1,6 @@
 # P1 Core engine — import, paths and tokens
 
-**Serves**: J-01; R-08, Q-02, Q-03 · **Code**: `src/FTPlus.AgentGraphicDesign.Core/Import/`, `PathOperations/`, `Tokens/` · Part: [P1 Core engine](../p1-core-engine.md)
+**Serves**: J-01; R-08, Q-02, Q-03 · **Code**: `src/PV.AgentGraphicDesign.Core/Import/`, `PathOperations/`, `Tokens/` · Part: [P1 Core engine](../p1-core-engine.md)
 
 ## What it does
 

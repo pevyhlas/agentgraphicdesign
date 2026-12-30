@@ -29,11 +29,11 @@ or protocol export calls would increase the count, not disappear from it.
 From the repository root, build Release first:
 
 ```sh
-dotnet build tests/FTPlus.AgentGraphicDesign.Mcp.Tests --configuration Release
-dotnet test tests/FTPlus.AgentGraphicDesign.Mcp.Tests --configuration Release --no-build --filter FullyQualifiedName~Roadmap02_ThreeWrappedCards --logger "console;verbosity=detailed"
+dotnet build tests/PV.AgentGraphicDesign.Mcp.Tests --configuration Release
+dotnet test tests/PV.AgentGraphicDesign.Mcp.Tests --configuration Release --no-build --filter FullyQualifiedName~Roadmap02_ThreeWrappedCards --logger "console;verbosity=detailed"
 ```
 
-The [C# stdio regression test](../tests/FTPlus.AgentGraphicDesign.Mcp.Tests/ProtocolTests.cs),
+The [C# stdio regression test](../tests/PV.AgentGraphicDesign.Mcp.Tests/ProtocolTests.cs),
 `Roadmap02_ThreeWrappedCards_AlignDistributeAndLint_InFiveToolCalls_ViaStdio`, is
 the complete executable recipe and assertion-backed client. It launches the actual
 .NET server, reads the complete JSON inputs below, counts outgoing requests and retains
@@ -206,7 +206,7 @@ do not turn this recipe into a second authoring engine in a scripting language.
   verification**, not agent authoring or a hidden sixth protocol call. It checks
   the saved source is unchanged and the outgoing tool count is still five.
 - The test writes `cards.agd.json`, `cards.svg`, and `cards.png` under
-  `tests/FTPlus.AgentGraphicDesign.Mcp.Tests/bin/Release/net10.0/artifacts/mcp-card-recipe/`
+  `tests/PV.AgentGraphicDesign.Mcp.Tests/bin/Release/net10.0/artifacts/mcp-card-recipe/`
   and prints the absolute artifact path. Build outputs are ignored, not tracked.
   Successful decoding and sampled card/background pixels are automated render
   checks only. No human visual approval, accessibility audit, or consumer approval

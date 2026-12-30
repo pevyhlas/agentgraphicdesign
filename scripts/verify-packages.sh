@@ -11,8 +11,8 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd -P)"
 PACKAGES_DIR="$(cd "$1" && pwd -P)"
 VERSION="$2"
 SOURCE_COMMIT="$3"
-CLI_ID="FTPlus.AgentGraphicDesign.Cli"
-MCP_ID="FTPlus.AgentGraphicDesign.Mcp"
+CLI_ID="PV.AgentGraphicDesign.Cli"
+MCP_ID="PV.AgentGraphicDesign.Mcp"
 CLI_PACKAGE="$PACKAGES_DIR/$CLI_ID.$VERSION.nupkg"
 MCP_PACKAGE="$PACKAGES_DIR/$MCP_ID.$VERSION.nupkg"
 CHECKER="$SCRIPT_DIR/RepoChecks/RepoChecks.csproj"
@@ -103,7 +103,7 @@ EXPECTED_INFORMATIONAL_VERSION="$VERSION+$SOURCE_COMMIT"
 GOLDEN_OUTPUT="$VERIFY_DIR/basic-shapes.svg"
 run_cli validate "$ROOT_DIR/examples/basic-shapes.agd.json" --strict > /dev/null
 run_cli export "$ROOT_DIR/examples/basic-shapes.agd.json" --strict -o "$GOLDEN_OUTPUT" > /dev/null
-cmp -- "$GOLDEN_OUTPUT" "$ROOT_DIR/tests/FTPlus.AgentGraphicDesign.Core.Tests/Fixtures/golden/basic-shapes.svg" || {
+cmp -- "$GOLDEN_OUTPUT" "$ROOT_DIR/tests/PV.AgentGraphicDesign.Core.Tests/Fixtures/golden/basic-shapes.svg" || {
     printf '%s\n' "Packaged CLI golden export differs from the reviewed fixture" >&2
     exit 1
 }
@@ -120,14 +120,14 @@ run_cli assets check "$VERIFY_DIR/manifest/assets.json" --runtime-root installed
 
 # Reuse the integration assertions against these exact installed shims, not build outputs.
 agd_clean_run /usr/bin/env AGD_TEST_CLI_EXECUTABLE="$CLI_TOOLS_DIR/agd" "$AGD_DOTNET_HOST" test \
-    "$ROOT_DIR/tests/FTPlus.AgentGraphicDesign.Cli.Tests/FTPlus.AgentGraphicDesign.Cli.Tests.csproj" \
+    "$ROOT_DIR/tests/PV.AgentGraphicDesign.Cli.Tests/PV.AgentGraphicDesign.Cli.Tests.csproj" \
     --configuration Release --no-build --no-restore \
-    --filter "FullyQualifiedName~AssetsPreflightCommandTests|FullyQualifiedName~AssetsVerifyCommandTests|FullyQualifiedName~PixelsCommandTests.Export_ThenCheck_MatchesWithExitZero|FullyQualifiedName~PixelsCommandTests.Edit_AppliesGuardedBatchAndAdvancesRevision|FullyQualifiedName~StillImport|FullyQualifiedName~LegacyContactSheetCharacterizationTests|FullyQualifiedName~RawRgbaRefusalCommandTests|FullyQualifiedName=FTPlus.AgentGraphicDesign.Cli.Tests.Commands.PlatformGateCommandTests.AssetsPreflight_HostGateAndRefusalTextAgreeWithTheRegistry|FullyQualifiedName=FTPlus.AgentGraphicDesign.Cli.Tests.Commands.PlatformGateCommandTests.AssetsCheck_HostGateAndRefusalTextAgreeWithTheRegistry" \
+    --filter "FullyQualifiedName~AssetsPreflightCommandTests|FullyQualifiedName~AssetsVerifyCommandTests|FullyQualifiedName~PixelsCommandTests.Export_ThenCheck_MatchesWithExitZero|FullyQualifiedName~PixelsCommandTests.Edit_AppliesGuardedBatchAndAdvancesRevision|FullyQualifiedName~StillImport|FullyQualifiedName~LegacyContactSheetCharacterizationTests|FullyQualifiedName~RawRgbaRefusalCommandTests|FullyQualifiedName=PV.AgentGraphicDesign.Cli.Tests.Commands.PlatformGateCommandTests.AssetsPreflight_HostGateAndRefusalTextAgreeWithTheRegistry|FullyQualifiedName=PV.AgentGraphicDesign.Cli.Tests.Commands.PlatformGateCommandTests.AssetsCheck_HostGateAndRefusalTextAgreeWithTheRegistry" \
     -- RunConfiguration.TreatNoTestsAsError=true
 agd_clean_run /usr/bin/env AGD_TEST_MCP_EXECUTABLE="$MCP_TOOLS_DIR/agd-mcp" "$AGD_DOTNET_HOST" test \
-    "$ROOT_DIR/tests/FTPlus.AgentGraphicDesign.Mcp.Tests/FTPlus.AgentGraphicDesign.Mcp.Tests.csproj" \
+    "$ROOT_DIR/tests/PV.AgentGraphicDesign.Mcp.Tests/PV.AgentGraphicDesign.Mcp.Tests.csproj" \
     --configuration Release --no-build --no-restore \
-    --filter "FullyQualifiedName~ProtocolTests.ToolsCall_PreflightArtifact_ColdStartAndCallsAreReadOnlyAndStoreless|FullyQualifiedName~ProtocolTests.ToolsList_ReturnsAllRegisteredTools|FullyQualifiedName~ProtocolTests.ToolsList_AllInputSchemas_HaveNoBooleanSubschemas|FullyQualifiedName~ProtocolTests.ToolsList_ToolsHaveCorrectSchemas|FullyQualifiedName~ProtocolTests.ToolsCall_VerifyArtifact_ColdStartAndCallsAreReadOnlyAndStoreless|FullyQualifiedName~ProtocolTests.ToolsList_IncludesNativePixelToolsWithReadOnlyAnnotations|FullyQualifiedName~ProtocolTests.ExportThenCheck_MatchesThenDriftsAfterEdit|FullyQualifiedName~ProtocolTests.WireFidelity_DuplicateArgumentMember_IsInvalidArguments|FullyQualifiedName~ProtocolTests.Readiness_|FullyQualifiedName~ProtocolTests.ResourcesList_|FullyQualifiedName~ProtocolTests.ResourcesRead_|FullyQualifiedName~StillImport|FullyQualifiedName=FTPlus.AgentGraphicDesign.Mcp.Tests.ProtocolTests.GetCapabilities_PlatformMemberEqualsTheRegistryAndReplacesTheOldFields|FullyQualifiedName=FTPlus.AgentGraphicDesign.Mcp.Tests.ProtocolTests.PreflightArtifact_HostGateAndRefusalTextAgreeWithTheRegistry|FullyQualifiedName=FTPlus.AgentGraphicDesign.Mcp.Tests.ProtocolTests.ToolResultFail_PassesEveryRegistryRefusalTextThroughUnchanged" \
+    --filter "FullyQualifiedName~ProtocolTests.ToolsCall_PreflightArtifact_ColdStartAndCallsAreReadOnlyAndStoreless|FullyQualifiedName~ProtocolTests.ToolsList_ReturnsAllRegisteredTools|FullyQualifiedName~ProtocolTests.ToolsList_AllInputSchemas_HaveNoBooleanSubschemas|FullyQualifiedName~ProtocolTests.ToolsList_ToolsHaveCorrectSchemas|FullyQualifiedName~ProtocolTests.ToolsCall_VerifyArtifact_ColdStartAndCallsAreReadOnlyAndStoreless|FullyQualifiedName~ProtocolTests.ToolsList_IncludesNativePixelToolsWithReadOnlyAnnotations|FullyQualifiedName~ProtocolTests.ExportThenCheck_MatchesThenDriftsAfterEdit|FullyQualifiedName~ProtocolTests.WireFidelity_DuplicateArgumentMember_IsInvalidArguments|FullyQualifiedName~ProtocolTests.Readiness_|FullyQualifiedName~ProtocolTests.ResourcesList_|FullyQualifiedName~ProtocolTests.ResourcesRead_|FullyQualifiedName~StillImport|FullyQualifiedName=PV.AgentGraphicDesign.Mcp.Tests.ProtocolTests.GetCapabilities_PlatformMemberEqualsTheRegistryAndReplacesTheOldFields|FullyQualifiedName=PV.AgentGraphicDesign.Mcp.Tests.ProtocolTests.PreflightArtifact_HostGateAndRefusalTextAgreeWithTheRegistry|FullyQualifiedName=PV.AgentGraphicDesign.Mcp.Tests.ProtocolTests.ToolResultFail_PassesEveryRegistryRefusalTextThroughUnchanged" \
     -- RunConfiguration.TreatNoTestsAsError=true
 
 printf '%s\n' "Exact package verification passed for $CLI_ID and $MCP_ID at $EXPECTED_INFORMATIONAL_VERSION."

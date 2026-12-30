@@ -335,13 +335,13 @@ the entire operation. Cooperating native writes are allowed as specified below.
 No hostile ancestor-replacement race, network filesystem, power-loss durability,
 multi-asset atomicity or process-crash outcome ledger is promised.
 
-Existing [AssetPaths type probes](../../src/FTPlus.AgentGraphicDesign.Core/Assets/AssetPaths.cs)
+Existing [AssetPaths type probes](../../src/PV.AgentGraphicDesign.Core/Assets/AssetPaths.cs)
 provide source/type-inspection context only: Linux regular-file inspection uses a
 qualified runtime-specific `System.Native` ABI, and check/open are separate. This
 contract does not newly qualify Windows or other Unix configurations. The S1
 `nativePixels` gate refuses all native operations off .NET 10 Linux x64, including
 Windows inspect/validate/region reads that formerly passed the shared probe. Existing
-[vector write helpers](../../src/FTPlus.AgentGraphicDesign.Core/Persistence/FileDocumentStore.cs)
+[vector write helpers](../../src/PV.AgentGraphicDesign.Core/Persistence/FileDocumentStore.cs)
 are not evidence that native directory publication or per-directory locks are safe.
 
 Validate confinement and exact needed-path components before access, without

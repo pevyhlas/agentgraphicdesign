@@ -9,6 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 Candidate builds report version `0.4.0-preview.1` followed by `+<commit>`; quote the
 full `agd --version` string when reporting a problem.
 
+### Changed
+
+- The .NET namespace, solution and projects now use `PV.AgentGraphicDesign`.
+  Update C# imports and project references, then rebuild. Install the CLI and MCP
+  under their new package IDs `PV.AgentGraphicDesign.Cli` and `PV.AgentGraphicDesign.Mcp`.
+  The commands remain `agd` and `agd-mcp`; existing documents need no conversion.
+
 ### Added
 
 - [Runtime review](docs/runtime-review.md): bounded RGBA8 region comparisons,
@@ -172,7 +179,7 @@ repository became public, and its packages are not available here; build from so
 
 ## 0.2.0-preview.2 - 2026-09-12
 
-First prerelease of the 0.2 line, built by `scripts/release-bundle.sh` (the `FTPlus.AgentGraphicDesign.Cli` and `FTPlus.AgentGraphicDesign.Mcp` `.nupkg` files, `SHA256SUMS`, and `provenance.json`) and published as a GitHub **prerelease** from a clean `main` SHA — not latest stable and not on any public feed. `0.2.0-preview.1` was only an in-development version string and was never released. Native pixel qualification targets .NET 10 Linux x64 on the reviewed trusted local-filesystem profile; other platforms are not yet qualified. All other 0.2 additions below keep their stated support and limitations.
+First prerelease of the 0.2 line, built by `scripts/release-bundle.sh` (the CLI and MCP `.nupkg` files, `SHA256SUMS`, and `provenance.json`) and published as a GitHub **prerelease** from a clean `main` SHA — not latest stable and not on any public feed. `0.2.0-preview.1` was only an in-development version string and was never released. Native pixel qualification targets .NET 10 Linux x64 on the reviewed trusted local-filesystem profile; other platforms are not yet qualified. All other 0.2 additions below keep their stated support and limitations.
 
 ### Added
 
@@ -187,7 +194,7 @@ First prerelease of the 0.2 line, built by `scripts/release-bundle.sh` (the `FTP
 - Counted real-stdio MCP exit exercise: three card subtrees with wrapped text, aligned/distributed through helpers, and zero lint findings in five tool calls. The harness verifies geometry, SVG line wrapping, and strict bundled-font PNG output. See [`docs/mcp-card-recipe.md`](docs/mcp-card-recipe.md); this is automated evidence, not human visual approval.
 - Fill rule: `style.fillRule` (`nonzero` default, `evenodd`) on path and polygon nodes, validated by `STYLE012`. SVG export writes `fill-rule="evenodd"` (standard and symbol output), raster rendering uses the matching Skia fill type, SVG import maps the `fill-rule` attribute or inline style back, and the Clipper2 operations accept the same rule: `agd path bool|offset|union --fill-rule nonzero|evenodd` and MCP `path_boolean`/`path_offset`/`path_union_all` `fillRule` (default `nonzero`). Set it with `agd add|update --fill-rule` or `add_node`/`update_node` `fillRule` (`update` accepts `__clear__`).
 - `currentColor` SVG export: `ExportOptions.CurrentColor`, exposed as `agd export --current-color <COLOR>`, `agd sprite --current-color <COLOR>`, and MCP `export_document` `currentColor`. Every node fill or stroke that resolves (after token lookup) to exactly that color is written as `currentColor`; gradient stops and the canvas background are untouched; raster formats and invalid color literals are rejected.
-- Deterministic raster fonts (0.2): the Inter Regular and Bold static faces (rsms/inter v4.1, SIL Open Font License 1.1) are embedded in `FTPlus.AgentGraphicDesign.Skia` as the default text family. Fonts resolve in a fixed order — explicit font directories, then bundled Inter, then host fonts — with `agd export --font-dir <DIR>` (repeatable), `--no-system-fonts`, and `--strict-fonts`, and MCP `export_document`/`render_preview` `fontDirs` (confined to the working directory), `systemFonts`, and `strictFonts`. Unresolved families substitute bundled Inter and report a `FONT_SUBSTITUTED` diagnostic on the result (`RenderResult.Diagnostics`), or fail with `FONT_NOT_FOUND` under strict fonts. Font directories are bounded (16 directories, 256 files each, 8 MB per file, no symbolic links, no recursion).
+- Deterministic raster fonts (0.2): the Inter Regular and Bold static faces (rsms/inter v4.1, SIL Open Font License 1.1) are embedded in the Skia assembly as the default text family. Fonts resolve in a fixed order — explicit font directories, then bundled Inter, then host fonts — with `agd export --font-dir <DIR>` (repeatable), `--no-system-fonts`, and `--strict-fonts`, and MCP `export_document`/`render_preview` `fontDirs` (confined to the working directory), `systemFonts`, and `strictFonts`. Unresolved families substitute bundled Inter and report a `FONT_SUBSTITUTED` diagnostic on the result (`RenderResult.Diagnostics`), or fail with `FONT_NOT_FOUND` under strict fonts. Font directories are bounded (16 directories, 256 files each, 8 MB per file, no symbolic links, no recursion).
 - Agent authoring kit:
   - [`docs/agent-guide.md`](docs/agent-guide.md): the authoring guide for agents (what AGD is and is not, the create/validate/render/export loop, document-model cheat-sheet, reviewability conventions, the web-icon recipe, tokens, path tips, MCP session tips, troubleshooting codes).
   - MCP read-only resources served by `agd-mcp` from embedded copies of the repository files: `agd://schema` (`application/schema+json`, `schemas/agd-document.schema.json`), `agd://format` (`text/markdown`, `docs/format.md`), and `agd://agent-guide` (`text/markdown`, `docs/agent-guide.md`); the server now advertises the `resources` capability and `agd-mcp --help` lists the URIs.
@@ -213,7 +220,7 @@ First prerelease of the 0.2 line, built by `scripts/release-bundle.sh` (the `FTP
 
 ## 0.1.0 - 2026-09-02
 
-First release. Distribution is a GitHub Release asset built by `scripts/release-bundle.sh`: the `FTPlus.AgentGraphicDesign.Cli` and `FTPlus.AgentGraphicDesign.Mcp` `.nupkg` files, `SHA256SUMS`, and `provenance.json`. There is no public package feed. Document format version `1` is the v0.1.0 contract.
+First release. Distribution is a GitHub Release asset built by `scripts/release-bundle.sh`: the CLI and MCP `.nupkg` files, `SHA256SUMS`, and `provenance.json`. There is no public package feed. Document format version `1` is the v0.1.0 contract.
 
 ### Added
 

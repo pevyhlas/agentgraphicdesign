@@ -2,7 +2,7 @@
 
 See also [runtime review](runtime-review.md) for capture, grid, component and font checks.
 
-`FTPlus.AgentGraphicDesign.Core.Authoring` is an in-repository .NET 10 API. Reference
+`PV.AgentGraphicDesign.Core.Authoring` is an in-repository .NET 10 API. Reference
 the Core project and keep the authoring code, input PNG and reviewed SHA-256 pin in
 version control. Expansion produces ordinary vector format 1 nodes. Regenerate the
 document to pick up source edits. Exporting it requires no authoring code or source PNG.
@@ -13,11 +13,11 @@ The function accepts a project directory and the expected 64-digit hexadecimal S
 of `art/rim.png`. Use a non-interlaced RGBA8 PNG at least 7 × 7 pixels.
 
 ```csharp
-using FTPlus.AgentGraphicDesign.Core.Authoring;
-using FTPlus.AgentGraphicDesign.Core.Documents;
-using FTPlus.AgentGraphicDesign.Core.Documents.Nodes;
-using FTPlus.AgentGraphicDesign.Core.Serialization;
-using FTPlus.AgentGraphicDesign.Core.Validation;
+using PV.AgentGraphicDesign.Core.Authoring;
+using PV.AgentGraphicDesign.Core.Documents;
+using PV.AgentGraphicDesign.Core.Documents.Nodes;
+using PV.AgentGraphicDesign.Core.Serialization;
+using PV.AgentGraphicDesign.Core.Validation;
 
 static string MakeLabels(string project, string expectedSha256)
 {

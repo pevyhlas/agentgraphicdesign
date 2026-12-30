@@ -6,8 +6,8 @@ The helpers have no file access. Rasterize the reference at the same viewport
 size, scale and locale. Keep a second, known-damaged capture as a negative control.
 
 ```csharp
-using FTPlus.AgentGraphicDesign.Core.Authoring;
-using FTPlus.AgentGraphicDesign.Core.Pixels;
+using PV.AgentGraphicDesign.Core.Authoring;
+using PV.AgentGraphicDesign.Core.Pixels;
 
 var reference = RuntimeReview.DecodeCapture(designPng);
 var capture = RuntimeReview.DecodeCapture(runtimePng);

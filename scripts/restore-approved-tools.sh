@@ -18,8 +18,8 @@ MCP_HASH="$6"
 [[ "$CLI_HASH" =~ ^[0-9a-f]{64}$ && "$MCP_HASH" =~ ^[0-9a-f]{64}$ ]] || { printf '%s\n' 'Invalid approved package hashes' >&2; exit 2; }
 [[ ! -e "$DEST" && ! -L "$DEST" ]] || { printf '%s\n' 'Tool destination must not already exist' >&2; exit 1; }
 
-CLI_ID=FTPlus.AgentGraphicDesign.Cli
-MCP_ID=FTPlus.AgentGraphicDesign.Mcp
+CLI_ID=PV.AgentGraphicDesign.Cli
+MCP_ID=PV.AgentGraphicDesign.Mcp
 verify_hash() {
     local path="$1" expected="$2" actual
     [[ -f "$path" && ! -L "$path" ]] || { printf '%s\n' 'Approved package is missing or not a regular file' >&2; return 1; }

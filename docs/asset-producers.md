@@ -14,7 +14,7 @@ var pipeline = new AssetPipeline(engine, new VectorAssetProducer(engine));
 var result = await pipeline.RunAsync(manifestPath, check: true, cancellationToken);
 ```
 
-Types are in `FTPlus.AgentGraphicDesign.Core.Assets`. The engine-only constructor
+Types are in `PV.AgentGraphicDesign.Core.Assets`. The engine-only constructor
 was removed and repository callers were updated directly. There is no compatibility
 forwarder, legacy alias or migration layer. CLI commands and manifest grammar do
 not change in this slice; their output/safety tests remain correctness baselines.

@@ -95,7 +95,7 @@ of existing values can be a final-state no-op, but still must pass its guard.
 
 ## Core Service
 
-Use `FTPlus.AgentGraphicDesign.Core.Pixels.NativePixelService`, separate from
+Use `PV.AgentGraphicDesign.Core.Pixels.NativePixelService`, separate from
 `Core.Artifacts` and the vector document engine/store. Construction is I/O-free;
 there is no native discovery/registration or hidden persistence initialization.
 CLI/MCP are thin binding, confinement and envelope adapters over these reviewed
@@ -721,8 +721,8 @@ use `ok:false`, bounded `error`, no partial `data`, MCP `IsError=true`.
 ## Errors and Exits
 
 Reuse the existing envelope definition in
-[CLI output](../../src/FTPlus.AgentGraphicDesign.Cli/Output/OutputFormat.cs)
-and [MCP ToolResult](../../src/FTPlus.AgentGraphicDesign.Mcp/Tools/ToolResult.cs).
+[CLI output](../../src/PV.AgentGraphicDesign.Cli/Output/OutputFormat.cs)
+and [MCP ToolResult](../../src/PV.AgentGraphicDesign.Mcp/Tools/ToolResult.cs).
 Do not add global envelope fields or change other commands' behavior. Core uses
 typed bounded outcomes for validation/check and the reviewed sealed
 `NativePixelException : Exception` for native execution failures. It exposes

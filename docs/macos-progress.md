@@ -45,6 +45,10 @@ TSVs remain readable without inventing new captures.
 
 ## Compare against the accepted predecessor
 
+The comparison verifies the original predecessor digest and canonical record before
+mapping its single publisher prefix to `PV`. Current captures require `PV` directly.
+Suite, class, method, arguments and outcomes keep their original comparison rules.
+
 `.config/macos-progress-baseline.json` identifies the accepted source, record digest and durable
 PR evidence for each mode. Retrieve both exact TSVs from those PR comments and verify their
 digests; never choose an older run because it has more failures. Put each pair of TSVs in its own

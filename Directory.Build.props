@@ -6,8 +6,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
-    <Authors>FT Plus</Authors>
-    <Copyright>Copyright (c) FT Plus. Licensed under MIT.</Copyright>
+    <Authors>PV</Authors>
+    <Copyright>Copyright (c) PV. Licensed under MIT.</Copyright>
     <RepositoryUrl>https://github.com/pevyhlas/agentgraphicdesign</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>

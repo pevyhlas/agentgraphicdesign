@@ -8,13 +8,13 @@ RESULTS_DIR="$ROOT_DIR/artifacts/test-results"
 rm -rf "$RESULTS_DIR"
 mkdir -p "$RESULTS_DIR"
 
-dotnet restore "$ROOT_DIR/FTPlus.AgentGraphicDesign.slnx" --locked-mode
-dotnet build "$ROOT_DIR/FTPlus.AgentGraphicDesign.slnx" --configuration Release --no-restore
+dotnet restore "$ROOT_DIR/PV.AgentGraphicDesign.slnx" --locked-mode
+dotnet build "$ROOT_DIR/PV.AgentGraphicDesign.slnx" --configuration Release --no-restore
 
-dotnet test "$ROOT_DIR/tests/FTPlus.AgentGraphicDesign.Core.Tests/FTPlus.AgentGraphicDesign.Core.Tests.csproj" --configuration Release --no-build --results-directory "$RESULTS_DIR/core" --logger "trx;LogFileName=core.trx" --collect "XPlat Code Coverage"
-dotnet test "$ROOT_DIR/tests/FTPlus.AgentGraphicDesign.Cli.Tests/FTPlus.AgentGraphicDesign.Cli.Tests.csproj" --configuration Release --no-build --results-directory "$RESULTS_DIR/cli" --logger "trx;LogFileName=cli.trx" --collect "XPlat Code Coverage"
-dotnet test "$ROOT_DIR/tests/FTPlus.AgentGraphicDesign.Mcp.Tests/FTPlus.AgentGraphicDesign.Mcp.Tests.csproj" --configuration Release --no-build --results-directory "$RESULTS_DIR/mcp" --logger "trx;LogFileName=mcp.trx" --collect "XPlat Code Coverage"
-dotnet test "$ROOT_DIR/tests/FTPlus.AgentGraphicDesign.Skia.Tests/FTPlus.AgentGraphicDesign.Skia.Tests.csproj" --configuration Release --no-build --results-directory "$RESULTS_DIR/skia" --logger "trx;LogFileName=skia.trx" --collect "XPlat Code Coverage"
+dotnet test "$ROOT_DIR/tests/PV.AgentGraphicDesign.Core.Tests/PV.AgentGraphicDesign.Core.Tests.csproj" --configuration Release --no-build --results-directory "$RESULTS_DIR/core" --logger "trx;LogFileName=core.trx" --collect "XPlat Code Coverage"
+dotnet test "$ROOT_DIR/tests/PV.AgentGraphicDesign.Cli.Tests/PV.AgentGraphicDesign.Cli.Tests.csproj" --configuration Release --no-build --results-directory "$RESULTS_DIR/cli" --logger "trx;LogFileName=cli.trx" --collect "XPlat Code Coverage"
+dotnet test "$ROOT_DIR/tests/PV.AgentGraphicDesign.Mcp.Tests/PV.AgentGraphicDesign.Mcp.Tests.csproj" --configuration Release --no-build --results-directory "$RESULTS_DIR/mcp" --logger "trx;LogFileName=mcp.trx" --collect "XPlat Code Coverage"
+dotnet test "$ROOT_DIR/tests/PV.AgentGraphicDesign.Skia.Tests/PV.AgentGraphicDesign.Skia.Tests.csproj" --configuration Release --no-build --results-directory "$RESULTS_DIR/skia" --logger "trx;LogFileName=skia.trx" --collect "XPlat Code Coverage"
 
 dotnet run --project "$SCRIPT_DIR/RepoChecks/RepoChecks.csproj" --configuration Release -- coverage "$RESULTS_DIR" 35
 bash "$ROOT_DIR/.prdkit/scripts/bash/check-adoption.sh"
@@ -33,4 +33,4 @@ bash "$SCRIPT_DIR/check-vulnerabilities.sh"
 bash "$SCRIPT_DIR/check-readiness.sh"
 bash "$SCRIPT_DIR/test-package-smoke-identity.sh"
 bash "$SCRIPT_DIR/package-smoke.sh"
-dotnet format "$ROOT_DIR/FTPlus.AgentGraphicDesign.slnx" --verify-no-changes --no-restore
+dotnet format "$ROOT_DIR/PV.AgentGraphicDesign.slnx" --verify-no-changes --no-restore

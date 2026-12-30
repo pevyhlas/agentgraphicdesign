@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
 
-namespace FTPlus.AgentGraphicDesign.RepoChecks;
+namespace PV.AgentGraphicDesign.RepoChecks;
 
 internal static partial class Program
 {
@@ -585,7 +585,7 @@ internal static partial class Program
     private static Dictionary<string, Dictionary<string, HashSet<string>>> GetExpectedPackageGraph(string root)
     {
         var projects = new Dictionary<string, Dictionary<string, HashSet<string>>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var project in XDocument.Load(Path.Combine(root, "FTPlus.AgentGraphicDesign.slnx")).Descendants("Project"))
+        foreach (var project in XDocument.Load(Path.Combine(root, "PV.AgentGraphicDesign.slnx")).Descendants("Project"))
         {
             var path = Path.GetFullPath(project.Attribute("Path")!.Value.Replace('\\', '/'), root);
             using var assets = JsonDocument.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(path)!, "obj", "project.assets.json")));
@@ -719,7 +719,7 @@ internal static partial class Program
         startInfo.ArgumentList.Add("package");
         startInfo.ArgumentList.Add("list");
         startInfo.ArgumentList.Add("--project");
-        startInfo.ArgumentList.Add("FTPlus.AgentGraphicDesign.slnx");
+        startInfo.ArgumentList.Add("PV.AgentGraphicDesign.slnx");
         if (vulnerable)
         {
             startInfo.ArgumentList.Add("--vulnerable");
@@ -872,6 +872,8 @@ internal static partial class Program
 
         var errors = new List<string>();
         if (!string.Equals(id, expectedId, StringComparison.Ordinal)) errors.Add($"package ID is {id}, expected {expectedId}");
+        if (metadata.Elements().SingleOrDefault(element => element.Name.LocalName == "authors")?.Value != "PV")
+            errors.Add("package author must be PV");
         if (!string.Equals(version, expectedVersion, StringComparison.Ordinal)) errors.Add($"package version is {version}, expected {expectedVersion}");
         if (!string.Equals(packageType, "DotnetTool", StringComparison.Ordinal)) errors.Add($"package type is {packageType ?? "missing"}, expected DotnetTool");
         if (repository is null)

@@ -3,9 +3,9 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-CLI_ID="FTPlus.AgentGraphicDesign.Cli"
-MCP_ID="FTPlus.AgentGraphicDesign.Mcp"
-CLI_PROJECT="$ROOT_DIR/src/FTPlus.AgentGraphicDesign.Cli/FTPlus.AgentGraphicDesign.Cli.csproj"
+CLI_ID="PV.AgentGraphicDesign.Cli"
+MCP_ID="PV.AgentGraphicDesign.Mcp"
+CLI_PROJECT="$ROOT_DIR/src/PV.AgentGraphicDesign.Cli/PV.AgentGraphicDesign.Cli.csproj"
 
 if [[ -n "$(git -C "$ROOT_DIR" status --porcelain=v1 --untracked-files=all)" ]]; then
     printf '%s\n' "Refusing package smoke from a dirty tree because HEAD would not identify the packaged source." >&2

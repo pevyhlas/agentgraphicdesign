@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace FTPlus.AgentGraphicDesign.RepoChecks;
+namespace PV.AgentGraphicDesign.RepoChecks;
 
 internal static partial class Program
 {
@@ -16,7 +16,7 @@ internal static partial class Program
         var rules = new List<string>();
         bool Has(string pattern) => Regex.IsMatch(text, pattern, RegexOptions.CultureInvariant, PatternTimeout);
         if (path.StartsWith("src/", StringComparison.Ordinal) && path.EndsWith(".cs", StringComparison.Ordinal)
-            && path != "src/FTPlus.AgentGraphicDesign.Core/Paths/PlatformPaths.cs")
+            && path != "src/PV.AgentGraphicDesign.Core/Paths/PlatformPaths.cs")
         {
             if (Has(@"\b(?:GetFullPath|GetRelativePath)\s*\(")) rules.Add("canonical-path");
             if (Has(@"\.\s*FullName\b")) rules.Add("fileinfo-fullname");
@@ -102,8 +102,8 @@ internal static partial class Program
         foreach (var required in new[] { "runs-on: macos-26", "timeout-minutes: 35", "if: ${{ github.event_name == 'workflow_dispatch' }}",
             "mode: [default-tmpdir, private-tmp]", "fail-fast: false", "ref: ${{ github.event.pull_request.head.sha || github.sha }}",
             "fetch-depth: 0", "persist-credentials: false", "getconf DARWIN_USER_TEMP_DIR", "mktemp -d /private/tmp/agd-progress.",
-            "macos-progress run", "macos-progress check", "dotnet restore FTPlus.AgentGraphicDesign.slnx --locked-mode",
-            "dotnet build FTPlus.AgentGraphicDesign.slnx", "if: always()", "actions/upload-artifact@", "if-no-files-found: error" })
+            "macos-progress run", "macos-progress check", "dotnet restore PV.AgentGraphicDesign.slnx --locked-mode",
+            "dotnet build PV.AgentGraphicDesign.slnx", "if: always()", "actions/upload-artifact@", "if-no-files-found: error" })
             if (!progress.Contains(required, StringComparison.Ordinal)) errors.Add("macOS progress workflow missing " + required);
         if (progress.Contains("continue-on-error", StringComparison.Ordinal)) errors.Add("Progress completeness may not be advisory");
         if (!package.Contains("ref: ${{ github.event.pull_request.head.sha || github.sha }}", StringComparison.Ordinal)) errors.Add("Package-smoke must check out the explicit PR head");
@@ -117,7 +117,7 @@ internal static partial class Program
         {
             ("src/Test.cs", "Path.\nGetFullPath(x)", "canonical-path"), ("src/Test.cs", "using static System.IO.Path; GetRelativePath(a,b)", "canonical-path"),
             ("src/Test.cs", "directory.\n FullName", "fileinfo-fullname"),
-            ("src/FTPlus.AgentGraphicDesign.Core/Platform/PlatformPaths.cs", "Path.GetFullPath(x)", "canonical-path"),
+            ("src/PV.AgentGraphicDesign.Core/Platform/PlatformPaths.cs", "Path.GetFullPath(x)", "canonical-path"),
             ("tests/Test.cs", "if (!OperatingSystem.IsLinux()) return;", "os-return"),
             ("tests/Test.cs", "if (x &&\n RuntimeInformation.IsOSPlatform(OSPlatform.Windows))\n {\n return; }", "os-return"),
             ("tests/Test.cs", "bool skip = OperatingSystem.IsWindows();\n if (skip) return;", "os-return"),
@@ -133,7 +133,7 @@ internal static partial class Program
             if (!PortabilityRules(path, source).Contains(rule)) errors.Add("Portability lint missed " + source);
             count++;
         }
-        if (PortabilityRules("src/FTPlus.AgentGraphicDesign.Core/Paths/PlatformPaths.cs", "Path.GetFullPath(x)").Length != 0
+        if (PortabilityRules("src/PV.AgentGraphicDesign.Core/Paths/PlatformPaths.cs", "Path.GetFullPath(x)").Length != 0
             || PortabilityRules("scripts/test.sh", "lower=$(printf '%s' \"$x\" | tr '[:upper:]' '[:lower:]')").Length != 0) errors.Add("Portability positive fixture rejected");
         foreach (var source in new[] { "sed -i.bak 's/a/b/' file", "sed -i '' 's/a/b/' file", "sed -i \"\" 's/a/b/' file", "sed -i  '' 's/a/b/' file", "readlink file" })
         {

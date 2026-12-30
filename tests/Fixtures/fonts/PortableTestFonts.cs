@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using Xunit;
 
-namespace FTPlus.AgentGraphicDesign.TestFixtures;
+namespace PV.AgentGraphicDesign.TestFixtures;
 
 internal static class PortableTestFonts
 {
