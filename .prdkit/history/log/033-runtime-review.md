@@ -1,0 +1,1 @@
+- 2026-12-30 033-runtime-review: Review captures and installed exports — P1, P4 — complete; macOS advisory — [PR #27](https://github.com/pevyhlas/agentgraphicdesign/pull/27)
