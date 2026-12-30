@@ -35,6 +35,16 @@ internal static partial class Program
         var s1 = Mutate(node => { node["capabilities"]![2]!["qualification"] = "unqualified"; node["capabilities"]![3]!["qualification"] = "unqualified"; });
         Check("literal S0", true, () => { if (ProgressStage(s0) != "S0") throw new InvalidDataException(); });
         Check("literal S1", true, () => { if (ProgressStage(s1) != "S1") throw new InvalidDataException(); });
+        const string formerTree = "Former.AgentGraphicDesign.Core.Tests\nFormer.AgentGraphicDesign.Skia.Tests\n";
+        const string currentTree = "PV.AgentGraphicDesign.Core.Tests\nPV.AgentGraphicDesign.Skia.Tests\n";
+        Check("stage fixture across publisher rename", true, () =>
+        {
+            if (ProgressFixturePath(formerTree) != "tests/Former.AgentGraphicDesign.Core.Tests" + StageFixtureSuffix
+                || ProgressFixturePath(currentTree) != ProgressFixture) throw new InvalidDataException();
+        });
+        Check("ambiguous stage project", false, () => ProgressFixturePath(formerTree + currentTree));
+        Check("missing stage project", false, () => ProgressFixturePath("PV.AgentGraphicDesign.Cli.Tests\n"));
+        Check("invalid stage project", false, () => ProgressFixturePath("../Other.AgentGraphicDesign.Core.Tests\n"));
         foreach (var (name, text) in new[]
         {
             ("malformed", "{"), ("oversized", new string(' ', 16385)),

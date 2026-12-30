@@ -358,8 +358,12 @@ internal static partial class Program
         // Never load the proposed index from the working tree: the accepted target-base index owns comparison.
         var index = ProgressDeserialize<ProgressIndexData>(Git("baseline", "show", baseSha + ":" + ProgressIndex));
         ValidateProgressIndex(index);
-        var baseStage = ProgressStage(Git("base-stage", "show", baseSha + ":" + ProgressFixture));
-        var headStage = ProgressStage(Git("head-stage", "show", headSha + ":" + ProgressFixture));
+        // The accepted base can still use the previous publisher's project directory.
+        var basePath = ProgressFixturePath(Git("base-tests", "ls-tree", "-d", "--name-only", baseSha + ":tests"));
+        var headPath = ProgressFixturePath(Git("head-tests", "ls-tree", "-d", "--name-only", headSha + ":tests"));
+        if (headPath != ProgressFixture) throw new InvalidDataException("Unexpected current stage fixture path");
+        var baseStage = ProgressStage(Git("base-stage", "show", baseSha + ":" + basePath));
+        var headStage = ProgressStage(Git("head-stage", "show", headSha + ":" + headPath));
         var exceptions = ProgressDeserialize<ProgressOverrides>(ProgressText(Path.Combine(root, ProgressExceptions)));
         foreach (var entry in index.Records)
         {

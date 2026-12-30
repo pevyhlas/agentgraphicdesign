@@ -9,7 +9,19 @@ namespace PV.AgentGraphicDesign.RepoChecks;
 
 internal static partial class Program
 {
-    private const string ProgressFixture = "tests/PV.AgentGraphicDesign.Core.Tests/Fixtures/platform/platform-dotnet10-osx-arm64-26.0.json";
+    private const string StageFixtureSuffix = "/Fixtures/platform/platform-dotnet10-osx-arm64-26.0.json";
+    private const string ProgressFixture = "tests/PV.AgentGraphicDesign.Core.Tests" + StageFixtureSuffix;
+
+    private static string ProgressFixturePath(string testTree)
+    {
+        const string suffix = ".AgentGraphicDesign.Core.Tests";
+        var matches = testTree.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Where(name => name.EndsWith(suffix, StringComparison.Ordinal)).ToArray();
+        if (matches.Length != 1 || matches[0].Length == suffix.Length
+            || !matches[0][..^suffix.Length].All(char.IsAsciiLetter))
+            throw new InvalidDataException("Expected one Core test directory in the committed tests tree");
+        return "tests/" + matches[0] + StageFixtureSuffix;
+    }
     private sealed record ProgressBuild(string SourceCommit, string Root, string CheckerMvid, Dictionary<string, string> Assemblies);
 
     private static string ProgressStage(string text)
