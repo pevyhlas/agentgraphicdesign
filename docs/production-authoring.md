@@ -1,5 +1,7 @@
 # Reusable graphics in C#
 
+See also [runtime review](runtime-review.md) for capture, grid, component and font checks.
+
 `FTPlus.AgentGraphicDesign.Core.Authoring` is an in-repository .NET 10 API. Reference
 the Core project and keep the authoring code, input PNG and reviewed SHA-256 pin in
 version control. Expansion produces ordinary vector format 1 nodes. Regenerate the

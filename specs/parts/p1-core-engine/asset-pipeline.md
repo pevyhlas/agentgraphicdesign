@@ -21,6 +21,11 @@ and the [asset pipeline guide](../../../docs/asset-pipeline.md).
   limit. Replacements and shared parents count once. Check inventories the existing tree
   and can report missing outputs even if building them would exceed the limit.
   Tests: `AssetPipelineTests`, `AssetNormalizationTests`, `AssetsCommandTests`.
+- The result links each declared output digest to ordered source snapshots and
+  document revisions. Optional read-only runtime comparison checks a disjoint
+  mirrored tree with the same path gate and an independent 64 MiB total, 32 MiB
+  per file budget. Missing and divergent bytes count as drift. Equality establishes
+  content identity only. Test: `AssetsCommandTests`.
 - **P1.B-22 Budgets before work**: a producer run is charged for nodes and raster pixels before
   validation or raster work, the host meters output bytes, and an over-budget run is refused
   with a structured limit error. Test:

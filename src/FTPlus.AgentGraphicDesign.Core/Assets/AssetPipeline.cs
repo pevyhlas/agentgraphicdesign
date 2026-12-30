@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Security.Cryptography;
 using FTPlus.AgentGraphicDesign.Core.Export;
 using FTPlus.AgentGraphicDesign.Core.Paths;
 using FTPlus.AgentGraphicDesign.Core.Persistence;
@@ -41,9 +42,14 @@ public sealed class AssetPipeline
         _pathPolicyFactory = pathPolicyFactory ?? (() => new AssetPathPolicy());
     }
 
-    public async Task<AssetPipelineResult> RunAsync(string manifestPath, bool check, CancellationToken cancellationToken = default)
+    public Task<AssetPipelineResult> RunAsync(string manifestPath, bool check, CancellationToken cancellationToken = default) =>
+        RunCoreAsync(manifestPath, check, null, cancellationToken);
+
+    public Task<AssetPipelineResult> CheckRuntimeAsync(string manifestPath, string runtimeRoot, CancellationToken ct = default) =>
+        RunCoreAsync(manifestPath, true, runtimeRoot ?? throw new ArgumentNullException(nameof(runtimeRoot)), ct);
+
+    private async Task<AssetPipelineResult> RunCoreAsync(string manifestPath, bool check, string? runtimeRoot, CancellationToken ct)
     {
-        var ct = cancellationToken;
         ct.ThrowIfCancellationRequested();
         var paths = _pathPolicyFactory();
         try
@@ -59,6 +65,14 @@ public sealed class AssetPipeline
             var directory = Path.GetDirectoryName(manifestPath)!;
             var manifest = AssetManifest.Parse(await ReadBoundedAsync(manifestPath, MaxManifestBytes, ct));
             var outputRoot = AssetPaths.Resolve(directory, manifest.OutputRoot);
+            if (runtimeRoot != null)
+            {
+                runtimeRoot = AssetPaths.Resolve(directory, runtimeRoot);
+                if (AssetPaths.Overlaps(runtimeRoot, outputRoot))
+                    throw AssetManifest.Invalid("Runtime and generated output directories must be separate.");
+                AssetPaths.Inspect(runtimeRoot, true, false, PlatformCapability.AssetPipeline, ct);
+                paths.Check(runtimeRoot, ct);
+            }
             AssetPaths.Inspect(outputRoot, directory: true, required: false, PlatformCapability.AssetPipeline, ct);
             paths.CheckOutputAliases(directory, outputRoot, ct);
             var plans = new List<PlannedAsset>();
@@ -141,12 +155,14 @@ public sealed class AssetPipeline
             var inventory = AssetPaths.Inventory(outputRoot, PlatformCapability.AssetPipeline, ct,
                 check ? [] : outputComponents.Values);
             var generated = new List<byte[]>();
+            var sourceGroups = new List<IReadOnlyList<AssetSource>>();
             var diagnostics = new List<AssetPipelineDiagnostic>();
             long outputBytes = 0;
             var budget = new AssetProductionBudget();
             foreach (var plan in plans)
             {
                 var fragments = new List<byte[]>();
+                var sources = new List<AssetSource>();
                 foreach (var source in plan.Sources)
                 {
                     ct.ThrowIfCancellationRequested();
@@ -155,6 +171,7 @@ public sealed class AssetPipeline
                     var document = loaded.Document;
                     if (!loaded.Success || document is null)
                         throw new DocumentEngineException(EngineErrors.ParseError, $"{source}: {loaded.Error?.Message ?? "Failed to parse document"}");
+                    sources.Add(new(Portable(source), loaded.SourceSha256, document.Id, document.Revn));
                     ValidationProfiles.TryParse(plan.Options.Profile, out var profile);
                     var produced = await _producer.ProduceAsync(new VectorAssetRequest
                     {
@@ -220,11 +237,15 @@ public sealed class AssetPipeline
                     outputBytes += bytes.Length - fragments.Sum(fragment => (long)fragment.Length);
                 CheckOutputBudget(bytes.Length, outputBytes);
                 generated.Add(bytes);
+                sourceGroups.Add(sources.AsReadOnly());
             }
 
             // Compare the complete batch before any mkdir/temp file/rename, even in build mode.
             paths.Invalidate();
             var files = new List<AssetFileResult>();
+            var identities = new List<AssetIdentity>();
+            long runtimeBudget = MaxOutputBytes;
+            string Portable(string path) => PlatformPaths.RelativePath(directory, path).Replace(Path.DirectorySeparatorChar, '/');
             for (var index = 0; index < plans.Count; index++)
             {
                 ct.ThrowIfCancellationRequested();
@@ -239,7 +260,25 @@ public sealed class AssetPipeline
                         (await ReadBoundedAsync(output, expected.Length, ct)).AsSpan().SequenceEqual(expected)
                         ? "unchanged" : "stale";
                 }
-                files.Add(new AssetFileResult(PlatformPaths.RelativePath(directory, output).Replace(Path.DirectorySeparatorChar, '/'), status));
+                files.Add(new AssetFileResult(Portable(output), status));
+                var digest = Convert.ToHexStringLower(SHA256.HashData(generated[index]));
+                RuntimeObservation? observed = null;
+                if (runtimeRoot != null)
+                {
+                    var relative = PlatformPaths.RelativePath(outputRoot, output).Replace(Path.DirectorySeparatorChar, '/');
+                    var installed = AssetPaths.Resolve(runtimeRoot, relative);
+                    var exists = AssetPaths.Inspect(installed, false, false, PlatformCapability.AssetPipeline, ct);
+                    paths.Check(installed, ct);
+                    string? actual = null;
+                    if (exists)
+                    {
+                        var bytes = await ReadBoundedAsync(installed, (int)Math.Min(runtimeBudget, MaxAssetBytes), ct);
+                        runtimeBudget -= bytes.Length;
+                        actual = Convert.ToHexStringLower(SHA256.HashData(bytes));
+                    }
+                    observed = new(Portable(installed), actual is null ? "missing" : actual == digest ? "match" : "different", actual);
+                }
+                identities.Add(new(sourceGroups[index], Portable(output), digest, observed));
             }
             foreach (var orphan in inventory.Where(path => !plans.Any(plan => plan.Output == path)).Order(StringComparer.Ordinal))
                 files.Add(new AssetFileResult(PlatformPaths.RelativePath(directory, orphan).Replace(Path.DirectorySeparatorChar, '/'), "unexpected"));
@@ -256,7 +295,10 @@ public sealed class AssetPipeline
                 }
             }
             ct.ThrowIfCancellationRequested();
-            return new AssetPipelineResult(check, files.AsReadOnly(), diagnostics.AsReadOnly());
+            return new AssetPipelineResult(check, files.AsReadOnly(), diagnostics.AsReadOnly())
+            {
+                Inventory = identities.AsReadOnly()
+            };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

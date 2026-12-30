@@ -17,6 +17,10 @@ public abstract class AssetsCommand(AssetPipeline pipeline) : AsyncCommand<Asset
         [Description("Asset manifest path; all manifest paths resolve from its directory")]
         public required string Manifest { get; init; }
 
+        [CommandOption("--runtime-root <DIRECTORY>")]
+        [Description("Check only: compare a separate installed tree relative to the manifest directory")]
+        public string? RuntimeRoot { get; init; }
+
         [CommandOption("-f|--format <FORMAT>")]
         [Description("Output format: text, json (default: text)")]
         public string? Format { get; init; }
@@ -33,7 +37,11 @@ public abstract class AssetsCommand(AssetPipeline pipeline) : AsyncCommand<Asset
 
         try
         {
-            var result = await pipeline.RunAsync(settings.Manifest, Check, ct);
+            if (!Check && settings.RuntimeRoot != null)
+                throw new DocumentEngineException(EngineErrors.InvalidArguments, "--runtime-root requires assets check.");
+            var result = settings.RuntimeRoot is null
+                ? await pipeline.RunAsync(settings.Manifest, Check, ct)
+                : await pipeline.CheckRuntimeAsync(settings.Manifest, settings.RuntimeRoot, ct);
             if (parsed.Format == OutputFormat.Json)
             {
                 AgentOutput.WriteJson(new OutputEnvelope
@@ -43,7 +51,7 @@ public abstract class AssetsCommand(AssetPipeline pipeline) : AsyncCommand<Asset
                     Error = result.Success ? null : new OutputError
                     {
                         Code = "ASSET_DRIFT",
-                        Message = "Generated assets differ from the manifest; inspect file statuses"
+                        Message = "Asset drift detected; inspect file and runtime statuses"
                     }
                 });
             }
@@ -51,11 +59,14 @@ public abstract class AssetsCommand(AssetPipeline pipeline) : AsyncCommand<Asset
             {
                 foreach (var file in result.Files)
                     Console.WriteLine($"{file.Status}: {JsonSerializer.Serialize(file.Path)}");
+                foreach (var entry in result.Inventory)
+                    if (entry.Runtime is { } runtime)
+                        Console.WriteLine($"runtime {runtime.Status}: {JsonSerializer.Serialize(runtime.Path)}");
                 foreach (var diagnostic in result.Diagnostics)
                     AgentOutput.WriteDiagnostic(diagnostic.Code,
                         $"{diagnostic.Source} -> {diagnostic.Output}: {diagnostic.Message}", parsed.Format);
                 if (!result.Success)
-                    AgentOutput.WriteError("ASSET_DRIFT", "Generated assets differ from the manifest; unexpected files are never deleted automatically", parsed.Format);
+                    AgentOutput.WriteError("ASSET_DRIFT", "Asset drift detected; unexpected files are never deleted automatically", parsed.Format);
             }
 
             return result.Success ? ExitCodes.Success : ExitCodes.AssetDrift;

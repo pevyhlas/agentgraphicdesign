@@ -826,7 +826,7 @@ public partial class ProtocolTests : IDisposable
             JsonNode.Parse(capabilities.GetProperty("platform").GetRawText())!.ToJsonString());
         Assert.False(capabilities.TryGetProperty("supportedPlatform", out _));
         Assert.False(capabilities.TryGetProperty("currentPlatformMatches", out _));
-        Assert.StartsWith("0.3.0", capabilities.GetProperty("version").GetString());
+        Assert.StartsWith("0.4.0-preview.1", capabilities.GetProperty("version").GetString());
         foreach (var format in new[] { "vector", "nativePixels", "providedArtifact" })
             Assert.Equal(1, capabilities.GetProperty("formats").GetProperty(format).GetInt32());
         Assert.True(capabilities.GetProperty("domains").GetProperty("nativeImageImport").GetBoolean());

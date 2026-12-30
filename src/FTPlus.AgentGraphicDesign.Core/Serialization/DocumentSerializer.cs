@@ -18,6 +18,7 @@ public sealed class DeserializeResult
     }
 
     public Document? Document { get; }
+    internal string? SourceSha256 { get; set; }
     public ParseError? Error { get; }
     public bool Success => Document is not null && Error is null;
 

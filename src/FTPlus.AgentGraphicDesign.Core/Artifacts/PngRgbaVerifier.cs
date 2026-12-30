@@ -25,10 +25,21 @@ internal static class PngRgbaVerifier
     /// Reservations precede output, history, row and Huffman allocation. No second codec.
     /// </summary>
     internal static DecodedPng DecodeOwned(ReadOnlySpan<byte> png, int width, int height,
-        Action checkBudget, Action<long> reserve)
+        Action checkBudget, Action<long> reserve) =>
+        Decode(png, width, height, checkBudget, reserve, 4_194_304);
+
+    internal static DecodedPng DecodeCapture(ReadOnlySpan<byte> png, int width, int height,
+        Action checkBudget) => Decode(png, width, height, checkBudget, size =>
+        {
+            if (size > 35 * 1024 * 1024)
+                throw Limit();
+        }, 4096 * 2160);
+
+    private static DecodedPng Decode(ReadOnlySpan<byte> png, int width, int height,
+        Action checkBudget, Action<long> reserve, int maxPixels)
     {
         checkBudget();
-        if (width is < 1 or > 8192 || height is < 1 or > 8192 || (long)width * height > 4_194_304)
+        if (width is < 1 or > 8192 || height is < 1 or > 8192 || (long)width * height > maxPixels)
             throw Limit();
         int rowBytes = checked(width * 4);
         int expected = checked(height * (1 + rowBytes));

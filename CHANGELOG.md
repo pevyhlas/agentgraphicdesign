@@ -6,10 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Unreleased
 
-Source builds of this section still report version `0.3.0` followed by `+<commit>`; quote the
+Candidate builds report version `0.4.0-preview.1` followed by `+<commit>`; quote the
 full `agd --version` string when reporting a problem.
 
 ### Added
+
+- [Runtime review](docs/runtime-review.md): bounded RGBA8 region comparisons,
+  icon sheet crops, border, spacing, component and font checks in Core.
+- `assets build` and `assets check` include source, document and generated identities
+  in JSON. `assets check --runtime-root` compares a separate installed tree read-only.
 
 - In-process C# helpers for component expansion, pinned PNGs, nine-slice
   backgrounds, palette variants, gradient stops and advisory pixel checks.

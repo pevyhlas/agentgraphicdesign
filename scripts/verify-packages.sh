@@ -115,7 +115,8 @@ run_cli create package-uptake --template web-icon-32 --seed 42 -o "$VERIFY_DIR/m
 run_cli add "$VERIFY_DIR/manifest/icon.agd.json" path -n bolt --fill '#000000' --path-data 'M18 2 L8 16 L14 16 L10 30 L24 14 L17 14 L22 2 Z' > /dev/null
 printf '%s\n' '{"version":1,"outputRoot":"generated","defaults":{"strict":true,"profile":"web-icon"},"assets":[{"source":"icon.agd.json","output":"generated/icon.svg","options":{"currentColor":"#000000"}},{"source":"icon.agd.json","output":"generated/icon.png","options":{"scale":2,"systemFonts":false,"strictFonts":true}}],"sprites":[{"sources":["icon.agd.json"],"output":"generated/icons.svg","options":{"currentColor":"#000000"}}]}' > "$VERIFY_DIR/manifest/assets.json"
 run_cli assets build "$VERIFY_DIR/manifest/assets.json" -f json
-run_cli assets check "$VERIFY_DIR/manifest/assets.json" -f json
+cp -R "$VERIFY_DIR/manifest/generated" "$VERIFY_DIR/manifest/installed"
+run_cli assets check "$VERIFY_DIR/manifest/assets.json" --runtime-root installed -f json
 
 # Reuse the integration assertions against these exact installed shims, not build outputs.
 agd_clean_run /usr/bin/env AGD_TEST_CLI_EXECUTABLE="$CLI_TOOLS_DIR/agd" "$AGD_DOTNET_HOST" test \

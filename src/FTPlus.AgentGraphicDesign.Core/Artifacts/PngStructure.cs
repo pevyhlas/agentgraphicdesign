@@ -21,7 +21,7 @@ internal static class PngStructure
     // dimensions, 32 MiB, cooperative deadline) run this, so neither can silently drift.
     // checkBudget adds a cooperative deadline alongside cancellation; maxBytes caps input.
     internal static void ValidateBounded(ReadOnlySpan<byte> data, long width, long height,
-        CancellationToken ct, Action? checkBudget, long maxBytes)
+        CancellationToken ct, Action? checkBudget, long maxBytes, bool capture = false)
     {
         void Check()
         {
@@ -38,6 +38,7 @@ internal static class PngStructure
         var offset = 8;
         var chunks = 0;
         var colorTags = 0;
+        var metadataBytes = 0;
         var seenIdat = false;
         var hasIdatBytes = false;
         while (offset < data.Length)
@@ -124,6 +125,18 @@ internal static class PngStructure
                         if (BinaryPrimitives.ReadUInt32BigEndian(body.Slice(i * 4, 4)) != chromaticities[i])
                             throw Unsupported();
                     colorTags |= 4;
+                    break;
+                // Review raw stored pixels only. Never interpret, expose or decompress
+                // renderer metadata. Import and artifact policies still reject it.
+                case 0x65584966u when capture: // eXIf
+                case 0x6f464673u when capture: // oFFs
+                case 0x70485973u when capture: // pHYs
+                case 0x74455874u when capture: // tEXt
+                    if (seenIdat || (chunkType is 0x6f464673u or 0x70485973u && (length != 9 || body[8] > 1)))
+                        throw Invalid();
+                    metadataBytes += length;
+                    if (metadataBytes > 1024 * 1024)
+                        throw new DocumentEngineException(EngineErrors.ResourceLimit, "Capture metadata exceeds 1 MiB.");
                     break;
                 case 0x49444154u: // IDAT
                     // All other accepted chunks after this point must be terminal IEND.

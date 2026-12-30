@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using FTPlus.AgentGraphicDesign.Core.Artifacts;
+using FTPlus.AgentGraphicDesign.Core.Authoring;
 using FTPlus.AgentGraphicDesign.Core.Tests.Schema;
 using Xunit;
 
@@ -30,6 +31,46 @@ public sealed class PngRgbaVerifierTests
     private static readonly ValidatePng Validate = typeof(ArtifactDescriptorContract).Assembly
         .GetType("FTPlus.AgentGraphicDesign.Core.Artifacts.PngStructure", throwOnError: true)!
         .GetMethod("Validate", BindingFlags.Static | BindingFlags.NonPublic)!.CreateDelegate<ValidatePng>();
+
+    [Fact]
+    public void CaptureOnly_IgnoresBoundedRendererMetadataAfterCheckingItsCrc()
+    {
+        var original = Png(1, 1, RedMember);
+        using var buffer = new MemoryStream();
+        buffer.Write(original.AsSpan(0, 33));
+        Chunk(buffer, "eXIf", [77, 77, 0, 42, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0]);
+        Chunk(buffer, "oFFs", new byte[9]);
+        Chunk(buffer, "pHYs", new byte[9]);
+        Chunk(buffer, "tEXt", "Frame\0one"u8.ToArray());
+        var png = buffer.ToArray().Concat(original[33..]).ToArray();
+        Assert.Equal(255, RuntimeReview.DecodeCapture(png).Pixel(0, 0).R);
+        Assert.Throws<DocumentEngineException>(() => Validate(png, 1, 1, default));
+        png[42] ^= 1;
+        Assert.Equal(Invalid, Assert.Throws<DocumentEngineException>(() => RuntimeReview.DecodeCapture(png)).Code);
+        Chunk(buffer, "tEXt", new byte[1024 * 1024]);
+        var oversized = buffer.ToArray().Concat(original[33..]).ToArray();
+        Assert.Equal(EngineErrors.ResourceLimit, Assert.Throws<DocumentEngineException>(() =>
+            RuntimeReview.DecodeCapture(oversized)).Code);
+    }
+
+    [Fact]
+    public void RuntimeCapture_ReviewsUhdWithoutRelaxingImport()
+    {
+        const int w = 3840, h = 2160;
+        var png = Png(w, h, Compress(new byte[(w * 4 + 1) * h]));
+        var image = RuntimeReview.DecodeCapture(png);
+        Assert.Equal(w, image.Width);
+        Assert.Equal(h, image.Height);
+        var region = Assert.Single(RuntimeReview.Compare(image, image, [new(0, 0, w, h)]));
+        Assert.Equal(0, region.ChangedPixels);
+        Assert.Equal(region.ExpectedRgbaSha256, region.ActualRgbaSha256);
+        Assert.Equal(EngineErrors.ResourceLimit, Assert.Throws<DocumentEngineException>(() =>
+            RuntimeReview.Extract(image, [new(0, 0, w, h), new(0, 0, w, h)])).Code);
+        Assert.Equal(EngineErrors.ResourceLimit, Assert.Throws<DocumentEngineException>(() =>
+            Decode(png, w, h, NoBudget, _ => { })).Code);
+        Assert.Throws<OperationCanceledException>(() => RuntimeReview.DecodeCapture(png, new CancellationToken(true)));
+        Assert.Throws<DocumentEngineException>(() => RuntimeReview.DecodeCapture(png.AsSpan(0, png.Length - 1)));
+    }
 
     [Fact]
     public void Api_IsInternalStaticAndUsesTypedSpanDelegate()
