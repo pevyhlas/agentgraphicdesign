@@ -1,0 +1,45 @@
+namespace PV.AgentGraphicDesign.Core.Compiler;
+
+public static class DesignCatalog
+{
+    public static object Guide => new
+    {
+        skills = Skills,
+        example = System.Text.Json.Nodes.JsonNode.Parse(Example),
+        theme = System.Text.Json.Nodes.JsonNode.Parse(Night),
+        signatures = Language.DesignSchema.Slots,
+        limits = new { sourceBytes = 262144, elements = 128, edits = 32, cases = 8 }
+    };
+    public static IEnumerable<string> SkillUris => Skills.Keys.Select(name => $"skill://{name}/SKILL.md");
+    public const string Example = """
+        {"version":1,"theme":"night","canvas":[960,400],"row":"shop","padding":"space.lg","gap":"space.md","children":[
+          {"card":"recruit","title":"Recruit","body":"Add a scout"},
+          {"card":"rescue","title":"Rescue","body":"Recover a hero"},
+          {"card":"council","title":"Council","body":"Choose a strategy"}
+        ]}
+        """;
+    public const string Night = """
+        {"version":1,"name":"night",
+         "colors":{"surface.canvas":"#080E1A","surface.card":"#101828","ink.primary":"#F9FAFB","ink.muted":"#CBD5E1"},
+         "type":{"type.heading":{"family":"Inter","size":22,"weight":700},"type.body":{"family":"Inter","size":16,"weight":400}},
+         "spacing":{"space.sm":12,"space.md":24,"space.lg":32},
+         "roles":{"row":{"background":"surface.canvas","gap":"space.md","padding":"space.lg"},
+                  "column":{"background":"surface.canvas","gap":"space.md","padding":"space.lg"},
+                  "card":{"background":"surface.card","padding":"space.md","gap":"space.sm","radius":"space.sm"},
+                  "card.title":{"type":"type.heading","color":"ink.primary"},
+                  "card.body":{"type":"type.body","color":"ink.muted"},
+                  "text":{"type":"type.body","color":"ink.primary"}}}
+        """;
+    public static readonly IReadOnlyDictionary<string, string> Skills = new Dictionary<string, string>
+    {
+        ["agd-compose"] = "Compose a keyed design from a hierarchy and copy. Use design with request.action=create, source=shop.design.json, input=" + Example +
+            " Choose row or column for equal tracks. Use inspect for keys and effective bindings. The engine resolves sizes.",
+        ["agd-revise"] = """
+            Revise existing copy without regenerating geometry. Inspect the target first. Use design with request
+            {"action":"edit","source":"shop.design.json","expected":"<revision>","edits":[{"target":"shop.rescue.title","set":{"text":"Rescue party"}}],"preview":true}.
+            Review changed bounds. On conflict re-read. Use preview instead of edit for an unsaved trial.
+            """,
+        ["agd-theme-review"] = "Check a design against its theme. Use design with action check. Review missing evidence and role differences. Remove accidental title overrides with set.inherit=true. Use test with widths and themes before export.",
+        ["agd-visual-review"] = "Judge hierarchy and illustration style from the design preview. Inspect named slots and contrast findings. Export to a fresh .agd.json for native inspection. Keep the semantic source for further edits."
+    };
+}

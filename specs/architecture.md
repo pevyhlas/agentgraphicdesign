@@ -15,7 +15,10 @@ flowchart LR
   CLI --> P1[P1 Core engine]
   MCP --> P1
   P1 <-->|documents, pixel sources, manifests, outputs| FS[(Project files in Git)]
-  BP[(External Blender producer)] -->|PNG stills and sidecars| FS
+  CLI & MCP -.-> L[P1.1 Language]
+  L -.-> C[P1.2 Compiler]
+  C -.-> P1
+  BP[(External producer)] -->|PNG stills and sidecars| FS
   REL[(GitHub Releases)] -->|release bundle| CLI
 ```
 
@@ -31,7 +34,9 @@ not.
 | Part | What it is | Why it exists | Components | Maturity | Spec |
 |------|------------|---------------|------------|----------|------|
 | P1 Core engine | .NET library, in process in both tools; every authoritative operation | J-01 to J-08; R-01 to R-13 | vector documents, rendering and export, import, paths and tokens, asset pipeline, native pixels, provided artifacts, planned domains | validated | [p1-core-engine](parts/p1-core-engine.md) |
-| P4 CLI and MCP server | the `agd` CLI and the `agd-mcp` stdio server, shipped as two .NET tool packages | J-01, J-03 to J-05, planned J-06 to J-08; R-01, R-03 | CLI, MCP server | validated | [p4-cli-mcp-server](parts/p4-cli-mcp-server.md) |
+| P1.1 Language | versioned source | J-01, J-02; R-14 | syntax, types, keys | hypothesis, planned: 036-semantic-authoring | [language](parts/p1.1-language.md) |
+| P1.2 Compiler | in-process translation | J-01, J-02; R-14 | binding, layout, checks | hypothesis, planned: 036-semantic-authoring | [compiler](parts/p1.2-compiler.md) |
+| P4 CLI and MCP server | the `agd` CLI and the `agd-mcp` stdio server, shipped as two .NET tool packages | J-01, J-03 to J-05, planned J-06 to J-08; R-01, R-03, R-14 | CLI, MCP server | validated | [p4-cli-mcp-server](parts/p4-cli-mcp-server.md) |
 
 ## Core loop
 
@@ -54,6 +59,9 @@ sequenceDiagram
 ```
 
 ## Key decisions
+
+- [Semantic authoring and theme review](architecture/semantic-authoring.md): edit keyed
+  source, translate to P1, preserve native workflows. MCP SDK 2.x defaults only.
 
 - **Custom JSON scene graph in one engine** (D-12): one Core library owns the vector format;
   CLI and MCP never implement edits of their own (C-04).
@@ -93,9 +101,6 @@ All decisions: [decisions](architecture/decisions.md). Moved and retired IDs:
   ([why it works](architecture/why-it-works.md)).
 
 ## Left open
-
-- [Semantic authoring and theme review](architecture/semantic-authoring.md): proposed P1
-  component and P4 workflows. Source ownership awaits T3 approval.
 
 - Where previews, renders and caches are kept, as long as none holds sole project intent (D-08).
 - An auto-layout engine binding, chosen under D-01 when auto-layout is built.

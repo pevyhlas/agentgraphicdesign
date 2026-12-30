@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "theme": "night",
+  "canvas": [
+    960,
+    400
+  ],
+  "row": "shop",
+  "padding": "space.lg",
+  "gap": "space.md",
+  "children": [
+    {
+      "card": "recruit",
+      "title": "Recruit",
+      "body": "Add a scout"
+    },
+    {
+      "card": "rescue",
+      "title": "Rescue",
+      "body": "Recover a hero"
+    },
+    {
+      "card": "council",
+      "title": "Council",
+      "body": "Choose a strategy"
+    }
+  ]
+}

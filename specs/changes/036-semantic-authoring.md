@@ -2,7 +2,7 @@
 
 **Opened**: 2026-12-30
 
-**Parts**: P1, P4
+**Parts**: P1, P1.1, P1.2, P4
 
 **Journeys**: J-01, J-02, J-03, J-05
 
@@ -34,10 +34,10 @@ Reference example: “name.subname.AndSoOn”. Preserve the option to replace th
 
 | Level | ID | Edit | Note |
 |-------|----|------|------|
-| L0 | J-01, J-02, R-02, R-03, R-04 | propose second-edit and theme outcomes | No implemented claims |
-| L1 | D-03, D-08, D-09, D-12 | keep flat tokens, Git ownership, external stills and the native engine | Source decision in inbox |
+| L0 | J-01, J-02, R-14 | second-edit and theme outcomes | Experimental |
+| L1 | D-03, D-08, D-09, D-12 | keep flat tokens, Git ownership, external stills and the native engine | Semantic source authoritative |
 | L1 | D-18, D-29 | revisit SDK and packaged discovery | Preserve guide authority and no consumer skill files |
-| L2 | P1, P4 | proposed compiler component and thin clients | No independent runtime |
+| L2 | P1.1, P1.2, P1, P4 | language, compiler, engine and thin clients | No independent runtime |
 
 ## Bounds
 
@@ -68,9 +68,12 @@ changing discovery. Preserve 013's family scope and 014's admission boundary.
 
 ## Tasks
 
-- [ ] T001 Settle source ownership and the public language boundary with the owner and independent design reviewer; source decision.
-- [ ] T002 After T001, bind accepted journey, compiler, theme and failure guarantees to their canonical homes and delivery checks; design trace.
-- [ ] T003 Reconcile D-18 and D-29 with optional packaged skills and SDK v2 on both client generations; discovery review.
+- [x] T001 Confirm source ownership and the language boundary with owner and independent design reviewer.
+- [x] T002 Bind compiler, theme and failure guarantees to part specifications and delivery checks.
+- [x] T003 Reconcile D-18 and D-29 with optional packaged skills and SDK v2 defaults.
+- [x] (P1.1) T004 Typed tree, replaceable JSON syntax and targeted source editing; round trip and refusal tests.
+- [x] (P1.2) T005 Expansion, layout, themes, asset checks and dependency evaluation; compare clean builds.
+- [x] (P4) T006 Expose shared operations on CLI and MCP with packaged guidance and smoke tests.
 
 ## Checks
 
@@ -88,22 +91,29 @@ Subsequent delivery proofs:
 - Substitute an independently produced PNG for the same key. Verify no producer
   runtime dependency. A content change requires an explicit new pin.
 - SDK 2.5.0 candidate: verify full lock graph, notices, audit, stdio size and raw
-  duplicate-property handling, old and new clients, skill integrity and fallback.
+  duplicate-property handling, SDK defaults, skill integrity and fallback.
   Measure cold discovery, request bytes, calls, retries and correct edits separately.
 
 ## Acceptance
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
-| A1 | R-04, Q-04 | Independent design and owner decision on source ownership | 0 | NOT_RUN |
-| A2 | R-02, R-03, Q-02 | Design trace through theme checks and recovery | 0 | NOT_RUN |
-| A3 | R-01, P4.B-04, P4.B-07 | SDK and task discovery design review | 0 | NOT_RUN |
+| A1 | R-04, Q-04 | Independent design review and owner decision: authoritative source and detached export | 1 | PASS |
+| A2 | R-02, R-03, Q-02 | Linux Skia tests: role, contrast, glyph, reflow, dependency invalidation and write refusal | 2 | PASS |
+| A3 | R-01, P4.B-04, P4.B-07 | SDK discovery, skill digests, CLI and MCP reopen tests | 2 | PASS |
 
 ## State
 
-**Step**: intent
-**Waiting on**: T3 source decision [IN-e24fe19040e6](../inbox.md) and independent design review
-**Next**: Resolve T001 before adopting a source contract. No implementation authorized by this proposal.
+**Step**: verification
+**Waiting on**: clean package qualification, final review, publication access and hosted CI
+**Next**: check installed tools and the integrated PV base before publication.
 
-Local design branch `036-semantic-authoring` on 035. No PR, active hold or failed
-design attempt. Recheck the integrated PV base before publication. No release action.
+Owner, conversation 2026-12-30, scope and target (1.0.0-experimental.1; no GA promotion):
+
+> & I approve all PRs that cover this plan until we get to next experimental version - lets make it 1.0.x - you can merge as you go
+
+Local branch `036-semantic-authoring` on 035. Independent design review passed.
+Implementation feedback led to outline and weight measurement, explicit state
+and case evidence, targeted property replacement, CLI error handling and MCP
+gate corrections. Measurement reuse is operation-local. Keep full compilation
+as the reference while evaluating further reuse against project workloads.

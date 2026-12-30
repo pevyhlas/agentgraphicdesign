@@ -1,9 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "version": "0.4.0-preview.1",
+  "version": "1.0.0-experimental.1",
   "description": "Registration inventory tested against CLI Program.cs, MCP tool attributes, and MCP resource attributes",
   "cliBranches": ["assets", "path", "pixels", "tokens"],
   "cliCommands": [
+    { "path": "design", "registeredName": "design", "handler": "DesignCommand" },
     { "path": "create", "registeredName": "create", "handler": "CreateCommand" },
     { "path": "inspect", "registeredName": "inspect", "handler": "InspectCommand" },
     { "path": "validate", "registeredName": "validate", "handler": "ValidateCommand" },
@@ -50,6 +51,7 @@
     { "path": "pixels check", "registeredName": "check", "handler": "PixelCheckCommand" }
   ],
   "mcpTools": [
+    { "name": "design", "method": "Design", "title": "Semantic Design" },
     { "name": "get_capabilities", "method": "GetCapabilities", "title": "Get Capabilities" },
     { "name": "preflight_artifact", "method": "PreflightArtifact", "title": "Preflight Artifact" },
     { "name": "verify_artifact", "method": "VerifyArtifact", "title": "Verify Artifact" },
@@ -95,6 +97,7 @@
     { "name": "export_pixel_asset", "method": "ExportPixelAsset", "title": "Export Pixel Asset" },
     { "name": "check_pixel_export", "method": "CheckPixelExport", "title": "Check Pixel Export" }
   ],
+  "skillResources": ["skill://agd-compose/SKILL.md", "skill://agd-revise/SKILL.md", "skill://agd-theme-review/SKILL.md", "skill://agd-visual-review/SKILL.md"],
   "mcpResources": [
     { "uri": "agd://schema", "name": "agd-schema", "method": "Schema", "mimeType": "application/schema+json", "source": "schemas/agd-document.schema.json" },
     { "uri": "agd://format", "name": "agd-format", "method": "Format", "mimeType": "text/markdown", "source": "docs/format.md" },

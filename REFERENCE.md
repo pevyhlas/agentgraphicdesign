@@ -2,7 +2,7 @@
 
 [Project overview and quick start](README.md) · [Agent guide](docs/agent-guide.md)
 
-Agent Graphic Design (AGD) is a headless graphics engine for agents and automation: deterministic vector scene-graph documents plus native layered pixel stills. The same core API backs the `agd` command-line tool and the `agd-mcp` stdio server. AGD is MIT licensed and .NET-first. **Lifecycle: experimental** — released as 0.x under SemVer; formats and APIs can still change between minor versions.
+Agent Graphic Design (AGD) is a headless graphics engine for agents and automation: deterministic vector scene-graph documents plus native layered pixel stills. The same core API backs the `agd` command-line tool and the `agd-mcp` stdio server. AGD is MIT licensed and .NET-first. **Lifecycle: experimental** — formats and APIs may change during preview.
 
 > **Experimental.** One maintainer builds AGD and uses it on a handful of projects. It may not
 > fit your project, platform or agent harness, and only .NET 10 on Linux x64 is qualified.
@@ -85,12 +85,19 @@ locks, not project intent. AGD does not require or automatically operate Git, an
 no database is needed for project history. See the [Git workflow](docs/git-workflow.md)
 for what to track and how to restore safely.
 
+## Semantic designs
+
+`agd design guide` supplies the installed signatures, example, theme and Skills.
+`agd design schema` produces a draft 2020-12 JSON Schema for editors.
+See the [authoring guide](docs/agent-guide.md#semantic-authoring) for CLI and
+MCP requests, limits, theme review and independent PNG inputs.
+
 ## Status
 
 **Lifecycle: experimental (Public preview).** 0.3.0 (2026-10-01) was released before this
 repository became public and is not available here; until a public release is published, build
-and install from source (see [Local Tools](#local-tools)). 0.x versions follow SemVer, so later
-minor versions may still break. The supported authoring profile is .NET 10 Linux x64 only, and
+and install from source (see [Local Tools](#local-tools)). Experimental prereleases may
+introduce breaking changes. The supported authoring profile is .NET 10 Linux x64 only, and
 the delivered scope is a subset of the full-editor roadmap. Document format version `1` remains
 the vector contract. See the [product spec](specs/product.md) and
 [`CHANGELOG.md`](CHANGELOG.md).
@@ -98,7 +105,7 @@ the vector contract. See the [product spec](specs/product.md) and
 The source in this repository is ahead of 0.3.0: it adds preserved still import
 (`agd pixels import` / `import-layer`, MCP `import_pixel_asset` / `import_pixel_layer`) and
 authoring reliability fixes, listed under *Unreleased* in the changelog. Source builds still
-report version `0.4.0-preview.1`, followed by `+<commit>`; quote that full string from `agd --version`
+report version `1.0.0-experimental.1`, followed by `+<commit>`; quote that full string from `agd --version`
 in bug reports.
 
 The 0.3.0 release includes a [manifest-driven asset pipeline](docs/asset-pipeline.md), arc geometry, sub-node export, bounded local SVG `<use>`/`<symbol>`/rectangular-clip import, and a unified font policy across the read paths. Downstream projects perform their own pin/install verification using the [installation guide](docs/installation.md); no consumer adoption is claimed here.

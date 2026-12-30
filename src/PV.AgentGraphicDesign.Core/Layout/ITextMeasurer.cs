@@ -13,6 +13,13 @@ public interface ITextMeasurer
     TextMeasurement Measure(TextMeasurementRequest request, CancellationToken cancellationToken = default);
 }
 
+public readonly record struct InkBounds(double Left, double Top, double Right, double Bottom, bool MissingGlyph);
+
+public interface IInkMeasurer
+{
+    InkBounds? MeasureInk(TextMeasurementRequest request, CancellationToken cancellationToken);
+}
+
 /// <summary>Text plus the typography that applies after token resolution.</summary>
 public sealed record TextMeasurementRequest
 {
@@ -47,6 +54,8 @@ public sealed record TextMeasurement
     public required bool Measured { get; init; }
 
     public string? Diagnostic { get; init; }
+    public string? ResolvedFamily { get; init; }
+    public int? ResolvedWeight { get; init; }
 }
 
 /// <summary>Fallback behaviour shared by every caller of <see cref="ITextMeasurer"/>.</summary>

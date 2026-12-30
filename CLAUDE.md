@@ -6,8 +6,8 @@ Agent Graphic Design targets a full agent-native graphics editor: vector, raster
 pixel, animated sprites and tile authoring. **CLI/MCP-first**, with a later UI using
 the same headless contracts. Vector authoring and the native layered-still pixel subset
 are implemented; animation, tiles, wider raster artwork editing and external-artifact
-admission are planned. Lifecycle: **experimental**, stage Public preview (0.x; formats and APIs
-may still change between minor versions; `specs/product/lifecycle.md`). Product intent is in
+admission are planned. Lifecycle: **experimental**, stage Public preview (formats and APIs
+may still change during preview; `specs/product/lifecycle.md`). Product intent is in
 `specs/product.md` and `specs/product/` (L0) and `specs/architecture.md` and
 `specs/architecture/` (L1, parts in `specs/parts/`); open changes are in `specs/changes/` and
 open maintainer questions in `specs/inbox.md`. History questions go to `.prdkit/history/archive.md`, read

@@ -1,0 +1,305 @@
+using System.Text;
+using System.Text.Json;
+using PV.AgentGraphicDesign.Core.Authoring;
+using PV.AgentGraphicDesign.Core.Language;
+using PV.AgentGraphicDesign.Core.Layout;
+using PV.AgentGraphicDesign.Core.Lint;
+using PV.AgentGraphicDesign.Core.Paths;
+using PV.AgentGraphicDesign.Core.Persistence;
+using PV.AgentGraphicDesign.Core.Pixels;
+using PV.AgentGraphicDesign.Core.Rendering;
+using PV.AgentGraphicDesign.Core.Serialization;
+using static PV.AgentGraphicDesign.Core.Compiler.DesignCompiler;
+
+namespace PV.AgentGraphicDesign.Core.Compiler;
+
+public sealed record DesignRequest(string Action, string Source, string? Target = null, string? Expected = null,
+    DesignEdit[]? Edits = null, bool Preview = false, string? Output = null, JsonElement? Input = null,
+    int[]? Widths = null, string[]? Themes = null, string[]? States = null, string[]? Compare = null);
+
+public sealed record DesignReport(string Revision, string ThemeRevision, string Verdict, int Checked, int Total,
+    Finding[] Findings, IReadOnlyDictionary<string, int> Counts, bool Saved, Binding[] Map,
+    string[] Changed, string[] Reflowed, Finding[] Added, Finding[] Resolved, int ReusedMeasurements,
+    string? NativeSha256, string? Output, object[] Cases);
+public sealed record DesignResult(DesignReport Report, byte[]? Thumbnail);
+
+/// <summary>One operation over project files. All resolution, including derived paths, uses the caller's root policy.</summary>
+public sealed class DesignService(ITextMeasurer measurer, IRenderer renderer, Func<string, string>? confine = null,
+    IDesignSyntax? syntax = null, IContactSheetRenderer? sheets = null)
+{
+    private readonly IDesignSyntax _syntax = syntax ?? new JsonSyntax();
+    private sealed record Inputs(Design Design, Theme Theme, Dictionary<string, LinkedPng> Images,
+        Dictionary<string, Artwork> Pins, ThemeException[] Exceptions, string ThemeRevision, string Revision);
+
+    public static DesignRequest ReadRequest(string json) => JsonSerializer.Deserialize<DesignRequest>(json, JsonSyntax.Strict)
+        ?? throw Invalid("Expected a design request.");
+    private string Resolve(string path)
+    {
+        var result = confine == null ? PlatformPaths.FullPath(path) : confine(path);
+        if (AtomicDocumentFile.IsReparsePoint(result)) throw Invalid("Refusing a linked design file.");
+        return result;
+    }
+
+    private static T Read<T>(byte[] bytes) where T : class =>
+        JsonSerializer.Deserialize<T>(bytes, JsonSyntax.Strict) ?? throw Invalid($"Missing {typeof(T).Name}.");
+
+    private Inputs Load(string path, byte[] source, CancellationToken ct, string? alternate = null)
+    {
+        var design = _syntax.Parse(source);
+        var dir = Path.GetDirectoryName(path)!;
+        if (alternate != null) design = design with { Theme = alternate };
+        if (!JsonSyntax.Key().IsMatch(design.Theme)) throw Invalid("Invalid theme key.");
+        var themePath = Resolve(Path.Combine(dir, design.Theme + ".theme.json"));
+        var bytes = design.Theme == "night" && !File.Exists(themePath)
+            ? Encoding.UTF8.GetBytes(DesignCatalog.Night) : AtomicDocumentFile.ReadAllBytesBounded(themePath, 65536, ct);
+        var theme = Read<Theme>(bytes);
+        foreach (var key in theme.Colors.Keys.Concat(theme.Spacing.Keys).Concat(theme.Type.Keys).Concat(theme.Roles.Keys))
+            JsonSyntax.Name(key, "theme");
+        var themeRevision = Hash(bytes);
+        var exceptionPath = Resolve(path + ".exceptions.json");
+        byte[] exceptions = File.Exists(exceptionPath) ? AtomicDocumentFile.ReadAllBytesBounded(exceptionPath, 16384, ct) : "[]"u8.ToArray();
+        var waivers = Read<ThemeException[]>(exceptions);
+        if (waivers.Length > 32 || waivers.Any(e => e == null || string.IsNullOrWhiteSpace(e.Reason) || e.Reason.Length > 256))
+            throw Invalid("Expected up to 32 scoped exceptions with reasons.");
+        var images = new Dictionary<string, LinkedPng>();
+        var pins = new Dictionary<string, Artwork>();
+        var assetHash = "";
+        var assets = Elements(design.Root).Where(e => e.Kind == ElementKind.Image).Select(e => e.Value!).Distinct().ToArray();
+        if (assets.Length > 0)
+        {
+            var manifest = AtomicDocumentFile.ReadAllBytesBounded(Resolve(Path.Combine(dir, "design.assets.json")), 65536, ct);
+            pins = Read<Dictionary<string, Artwork>>(manifest);
+            assetHash = Hash(manifest);
+            long pixels = 0;
+            long size = 0;
+            foreach (var key in assets)
+            {
+                if (!pins.TryGetValue(key, out var pin) || pin == null || string.IsNullOrWhiteSpace(pin.Provenance) ||
+                    pin.Width <= 0 || pin.Height <= 0 || pin.Border < 0 || 2L * pin.Border >= Math.Min(pin.Width, pin.Height) ||
+                    (pixels += (long)pin.Width * pin.Height) > 8388608)
+                    throw Invalid($"Missing or invalid asset pin for {key}.");
+                var file = Resolve(Path.Combine(dir, pin.File));
+                if ((size += new FileInfo(file).Length) > 6291456) throw Invalid("Asset byte budget exceeded.");
+                var png = LinkedPng.Load(dir, pin.File, pin.Sha256, ct);
+                if (png.Width != pin.Width || png.Height != pin.Height) throw Invalid($"Dimension mismatch for {key}.");
+                images.Add(key, png);
+            }
+        }
+        // The build identity covers the bundled font set. System fonts are never searched.
+        var identity = $"{typeof(DesignService).Module.ModuleVersionId}:{renderer.GetType().Module.ModuleVersionId}:{Hash(source)}:{themeRevision}:{assetHash}:{Hash(exceptions)}";
+        return new(design, theme, images, pins, waivers, themeRevision, Hash(Encoding.UTF8.GetBytes(identity)));
+    }
+
+    private static IEnumerable<Element> Elements(Element root) => root.Children.SelectMany(Elements).Prepend(root);
+
+    private static string Verdict(IEnumerable<Finding> findings) =>
+        findings.Any(f => !f.Incomplete && f.Exception == null) ? "fail" : findings.Any(f => f.Incomplete) ? "incomplete" : "pass";
+
+    private Compilation Evaluate(Inputs inputs, DesignCompiler compiler, ref long budget, CancellationToken ct)
+    {
+        var result = compiler.Compile(inputs.Design, inputs.Theme, inputs.Images, ct);
+        var cost = (long)inputs.Design.Width * inputs.Design.Height;
+        foreach (var item in result.Map)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (item.Kind == "Image")
+            {
+                var image = inputs.Images[item.Value!];
+                var cell = RuntimeReview.Extract(image.CopyPixels(), [new PixelRect(0, 0, image.Width, image.Height)],
+                    inputs.Pins[item.Value!].Border, ct: ct).Single();
+                if (cell.BorderViolations > 0 || cell.VisiblePixels == 0)
+                    result.Findings.Add(new(item.Target, "framing", "visible art and clear border",
+                        $"{cell.VisiblePixels} visible, {cell.BorderViolations} border violations", item.Source));
+            }
+            if (item.Kind != "Text") continue;
+            if (cost > RenderedTextContrast.MaxPixelsPerPass || (budget -= cost) < 0)
+            {
+                result.Findings.Add(new(item.Target, "contrast", "4.5", "probe budget exhausted", item.Source, true));
+                continue;
+            }
+            var probe = RenderedTextContrast.Assess(result.Document, item.Id, renderer, "#FFFFFF", cancellationToken: ct);
+            if (!probe.Passed) result.Findings.Add(new(item.Target, "contrast", "4.5",
+                probe.MinimumRatio?.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) ?? probe.Status,
+                item.Source, probe.Samples == 0 || probe.MinimumRatio == null));
+        }
+        foreach (var waiver in inputs.Exceptions)
+        {
+            var i = result.Findings.FindIndex(f => f.Rule == waiver.Rule && f.Target == waiver.Target && !f.Incomplete && f.Exception == null);
+            if (waiver.Rule == "exception" || waiver.Design != inputs.Design.Root.Key || waiver.ThemeRevision != inputs.ThemeRevision || i < 0)
+                result.Findings.Add(new(waiver.Target, "exception", "active finding and matching design/theme", "expired or unused", ""));
+            else result.Findings[i] = result.Findings[i] with { Exception = waiver.Reason };
+        }
+        return result;
+    }
+
+    public DesignResult Run(DesignRequest request, CancellationToken ct = default)
+    {
+        var action = request.Action;
+        var creating = action == "create";
+        var write = action == "edit" || creating;
+        var edits = request.Edits;
+        if (action is not ("create" or "inspect" or "preview" or "edit" or "check" or "test" or "uses" or "export") ||
+            !request.Source.EndsWith(".design.json", StringComparison.Ordinal) ||
+            creating != request.Input.HasValue || (action == "export") != (request.Output != null) ||
+            action is not ("preview" or "edit") && edits != null || action == "edit" && edits == null ||
+            action != "test" && (request.Widths != null || request.Themes != null || request.States != null) ||
+            request.Compare != null && (action != "check" || request.Compare.Length is < 1 or > 7 ||
+                request.Compare.Any(p => p == null || !p.EndsWith(".design.json", StringComparison.Ordinal))) ||
+            action == "uses" && request.Target == null || request.Target != null && action is not ("inspect" or "uses"))
+            throw Invalid("Check action, .design.json source and allowed arguments. See design guide.");
+        var path = Resolve(request.Source);
+        byte[] ReadSource() => AtomicDocumentFile.ReadAllBytesBounded(path, 262144, ct);
+        var source = creating ? Encoding.UTF8.GetBytes(request.Input!.Value.GetRawText()) : ReadSource();
+        var original = Load(path, source, ct);
+        if (request.Expected != null && original.Revision != request.Expected || edits != null && request.Expected == null)
+            throw new DocumentEngineException("STALE_DESIGN", "Inspect again before editing. Source or dependencies changed.");
+        var compiler = new DesignCompiler(measurer);
+        var budget = 33554432L;
+        Compilation? before = null;
+        var inputs = original;
+        if (edits != null)
+        {
+            before = Evaluate(original, compiler, ref budget, ct);
+            source = _syntax.Edit(source, original.Design, edits);
+            inputs = Load(path, source, ct);
+            budget = 33554432L;
+        }
+        // A matrix evaluates only its requested combinations. The authored size may be unusable.
+        var current = action == "test" ? null : Evaluate(inputs, compiler, ref budget, ct);
+        var native = current == null ? null : DocumentSerializer.Serialize(current.Document);
+        if (native != null && Encoding.UTF8.GetByteCount(native) > AtomicLimit) throw Invalid("Native output exceeds 16 MiB.");
+        var visible = current?.Map ?? [];
+        if (request.Target is { } target)
+        {
+            visible = visible.Where(m => action == "uses" ? m.Uses.Contains(target) :
+                m.Target == target || m.Target.StartsWith(target + ".", StringComparison.Ordinal)).ToArray();
+            if (action == "inspect" && visible.Length == 0) throw Invalid("Unknown target. Inspect the root to list keys.");
+        }
+        List<object> cases = [];
+        List<ContactSheetEntry> gallery = [];
+        List<Finding> caseFindings = [];
+        var caseTotal = 0;
+        var caseChecked = 0;
+        var verdict = current == null ? "pass" : Verdict(current.Findings);
+        void Record(string label, Inputs sample, Compilation run, string? state = null)
+        {
+            var status = Verdict(run.Findings);
+            if (status == "fail" || verdict == "pass") verdict = status;
+            caseFindings.AddRange(run.Findings.Select(f => f with { Case = label }));
+            var covered = run.Map.Count(m => !run.Findings.Any(f => f.Target == m.Target && f.Incomplete));
+            caseChecked += covered;
+            caseTotal += run.Map.Length;
+            cases.Add(new
+            {
+                label,
+                theme = sample.Design.Theme,
+                width = sample.Design.Width,
+                state,
+                sample.ThemeRevision,
+                sample.Revision,
+                checkedSlots = covered,
+                status,
+                total = run.Map.Length,
+                count = run.Findings.Count,
+                counts = run.Findings.GroupBy(f => f.Rule).ToDictionary(g => g.Key, g => g.Count()),
+                first = run.Findings.FirstOrDefault(f => !f.Incomplete && f.Exception == null)
+                    ?? run.Findings.FirstOrDefault(f => f.Incomplete)
+            });
+            if (request.Preview) gallery.Add(new(run.Document, label));
+        }
+        if (request.Compare != null)
+        {
+            Record(inputs.Design.Root.Key, inputs, current!);
+            var names = new HashSet<string> { inputs.Design.Root.Key };
+            foreach (var other in request.Compare)
+            {
+                var file = Resolve(other);
+                var sample = Load(file, AtomicDocumentFile.ReadAllBytesBounded(file, 262144, ct), ct);
+                if (sample.ThemeRevision != inputs.ThemeRevision || !names.Add(sample.Design.Root.Key))
+                    throw Invalid("Compare designs with distinct root keys and the same exact theme revision.");
+                Record(sample.Design.Root.Key, sample, Evaluate(sample, compiler, ref budget, ct));
+            }
+        }
+        if (action == "test")
+        {
+            budget = 33554432L;
+            var widths = request.Widths ?? [inputs.Design.Width];
+            var themes = request.Themes ?? [inputs.Design.Theme];
+            var states = request.States ?? ["authored"];
+            if (widths.Length is < 1 or > 8 || themes.Length is < 1 or > 8 || states.Length is < 1 or > 8 ||
+                widths.Length * themes.Length * states.Length > 8 || widths.Any(w => w is < 1 or > 4096) ||
+                themes.Concat(states).Any(s => s == null || !JsonSyntax.Key().IsMatch(s)))
+                throw Invalid("Expected 1..8 combinations of positive widths, themes and state keys.");
+            foreach (var theme in themes.Distinct())
+            {
+                var alt = theme == inputs.Design.Theme ? inputs : Load(path, source, ct, theme);
+                foreach (var state in states.Distinct())
+                    foreach (var width in widths.Distinct().Order())
+                    {
+                        Element Apply(Element e) => e with { State = state, Children = e.Children.Select(Apply).ToArray() };
+                        var test = alt.Design with { Width = width, Root = request.States == null ? alt.Design.Root : Apply(alt.Design.Root) };
+                        var sample = alt with { Design = test };
+                        var label = $"{theme} {state} {width}";
+                        try
+                        {
+                            Record(label, sample, Evaluate(sample, compiler, ref budget, ct), request.States == null ? null : state);
+                        }
+                        catch (DocumentEngineException error) when (error.Code == "DESIGN_LAYOUT")
+                        {
+                            var first = new Finding(error.Message.Split(':')[0], "layout", "positive track size", "no layout space",
+                                error.Data["source"] as string ?? "", Case: label);
+                            var total = Elements(test.Root).Count();
+                            caseTotal += total;
+                            caseFindings.Add(first);
+                            cases.Add(new { label, theme, state, width, status = "fail", first, total, checkedSlots = 0, untested = total });
+                            verdict = "fail";
+                        }
+                    }
+            }
+        }
+        var thumbnail = gallery.Count > 0
+            ? (sheets ?? throw Invalid("A contact sheet renderer is required.")).Render(gallery,
+                new ContactSheetOptions
+                {
+                    Labels = true,
+                    CellSize = gallery.Count > 4 ? 138 : 216,
+                    Columns = gallery.Count > 4 ? 3 : 2,
+                    SystemFonts = false
+                }, ct).Data
+            : cases.Count == 0 && (request.Preview || action == "preview")
+            ? renderer.Render(current!.Document, new RenderOptions
+            {
+                SystemFonts = false,
+                Scale = Math.Min(1, 512d / Math.Max(inputs.Design.Width, inputs.Design.Height))
+            }, ct).Data : null;
+        var reflow = before == null ? [] : current!.Map.Where(m => before.Map.Single(b => b.Target == m.Target).Bounds != m.Bounds)
+            .Select(m => m.Target).ToArray();
+        var findings = cases.Count == 0 ? current!.Findings : caseFindings;
+        var report = new DesignReport(write ? inputs.Revision : original.Revision, inputs.ThemeRevision, verdict,
+            cases.Count == 0 ? current!.Map.Count(m => !findings.Any(f => f.Target == m.Target && f.Incomplete)) : caseChecked,
+            cases.Count == 0 ? current!.Map.Length : caseTotal,
+            [.. findings], findings.GroupBy(f => f.Rule).ToDictionary(g => g.Key, g => g.Count()), write,
+            action is "inspect" or "uses" ? visible : [], edits?.Select(e => e.Target).ToArray() ?? [],
+            reflow, before == null ? [] : findings.Except(before.Findings).ToArray(),
+            before == null ? [] : before.Findings.Except(findings).ToArray(), compiler.ReusedMeasurements,
+            native == null ? null : Hash(Encoding.UTF8.GetBytes(native)), request.Output, [.. cases]);
+        if (write)
+        {
+            using var guard = AtomicDocumentFile.AcquireExclusiveLock(Resolve(path + ".lock"), ct);
+            if (Resolve(path) != path || !creating && Load(path, ReadSource(), ct).Revision != original.Revision ||
+                Load(path, source, ct).Revision != inputs.Revision)
+                throw new DocumentEngineException("STALE_DESIGN", "Design inputs changed during evaluation.");
+            AtomicDocumentFile.WriteAtomic(path, Encoding.UTF8.GetString(source), !creating, ct);
+        }
+        else if (request.Output != null)
+        {
+            if (!request.Output.EndsWith(".agd.json", StringComparison.Ordinal)) throw Invalid("Export to a fresh .agd.json snapshot.");
+            var destination = Resolve(request.Output);
+            Resolve(destination + ".lock");
+            AtomicDocumentFile.Create(destination, current!.Document, Resolve, ct);
+        }
+        return new(report, thumbnail);
+    }
+
+    private const int AtomicLimit = 16 * 1024 * 1024;
+}

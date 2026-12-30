@@ -119,6 +119,9 @@ cp -R "$VERIFY_DIR/manifest/generated" "$VERIFY_DIR/manifest/installed"
 run_cli assets check "$VERIFY_DIR/manifest/assets.json" --runtime-root installed -f json
 
 # Reuse the integration assertions against these exact installed shims, not build outputs.
+agd_clean_run /usr/bin/env AGD_TEST_CLI_EXECUTABLE="$CLI_TOOLS_DIR/agd" AGD_TEST_MCP_EXECUTABLE="$MCP_TOOLS_DIR/agd-mcp" \
+    "$AGD_DOTNET_HOST" test "$ROOT_DIR/PV.AgentGraphicDesign.slnx" --configuration Release --no-build --no-restore \
+    --filter "FullyQualifiedName~DesignCommandTests|FullyQualifiedName~ProtocolTests.Design|FullyQualifiedName~ProtocolTests.DiscoverAndVerify"
 agd_clean_run /usr/bin/env AGD_TEST_CLI_EXECUTABLE="$CLI_TOOLS_DIR/agd" "$AGD_DOTNET_HOST" test \
     "$ROOT_DIR/tests/PV.AgentGraphicDesign.Cli.Tests/PV.AgentGraphicDesign.Cli.Tests.csproj" \
     --configuration Release --no-build --no-restore \

@@ -253,25 +253,4 @@ this public MIT repository.
 
 **If no answer**: the reviewers stay as they are.
 
-### Which file owns a semantic design after the first compile?
-*2026-12-30 · agent · open*
-
-**ID**: IN-e24fe19040e6
-**Revision**: 1
-**Kind**: decision
-**Tags**: authoring, references, theme
-**Related**: [036](changes/036-semantic-authoring.md), [worked edit](architecture/semantic-authoring.md)
-
-The choice governs edits after reopening, theme rechecks and the risk of losing changes.
-
-1. **source — Keep the semantic source (Recommended)**: edit the compact keyed file in Git. Compile in memory; explicit native exports are detached snapshots. Preserves intent across edits.
-2. **native — Keep only the native document**: use semantic inputs once to construct it. Native editing stays direct, but subsequent layout and role intent may be lost.
-
-**If no answer**: keep native workflows unchanged and leave the new format proposed.
-
-**Answer**:
-**Answer date**:
-**Answer source**:
-**Answer revision**:
-
 ## Your direction

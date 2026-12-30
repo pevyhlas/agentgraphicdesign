@@ -18,6 +18,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using ModelContextProtocol.Extensions.Skills;
+using PV.AgentGraphicDesign.Core.Compiler;
 
 namespace PV.AgentGraphicDesign.Mcp;
 
@@ -67,6 +69,7 @@ public static class Program
                 sp.GetRequiredService<IContactSheetRenderer>(),
                 measurerFactory: policy => new SkiaTextMeasurer(policy)));
 
+#pragma warning disable MCPEXP005 // Optional protocol extension backed by the offline catalog.
             builder.Services
                 .AddMcpServer(options =>
                 {
@@ -76,6 +79,9 @@ public static class Program
                         Version = GetVersion()
                     };
                 })
+                .WithSkillPackages(DesignCatalog.Skills.Select(pair => McpServerSkillPackage.Create(
+                    [McpServerSkillFile.FromText("SKILL.md", $"---\nname: {pair.Key}\ndescription: {pair.Value.Split('.')[0]}.\n---\n\n{pair.Value}\n")])))
+#pragma warning restore MCPEXP005
                 .WithRequestFilters(filters =>
                 {
                     filters.AddCallToolFilter(next => async (request, cancellationToken) =>
@@ -93,6 +99,13 @@ public static class Program
 
                         try
                         {
+                            if (request.Params?.Name == "design")
+                            {
+                                if (request.JsonRpcRequest.Context?.Items?[RawCapturingStdioServerTransport.RawUtf8ItemKey] is not byte[] raw ||
+                                    raw.Length > 524288 || request.Params.Arguments is not { Count: 1 } argsMap || !argsMap.ContainsKey("request"))
+                                    return ToolResult.Fail("DESIGN_INPUT", "Expected one bounded request object.");
+                                using var verified = JsonDocument.Parse(raw, new JsonDocumentOptions { AllowDuplicateProperties = false });
+                            }
                             return await next(request, cancellationToken);
                         }
                         catch (JsonException)
@@ -222,12 +235,13 @@ public static class Program
         }
     }
 
-    private static IEnumerable<(string Uri, string MimeType)> GetResourceUris()
+    internal static IEnumerable<(string Uri, string MimeType)> GetResourceUris()
     {
         return typeof(DocumentResources).GetMethods(BindingFlags.Static | BindingFlags.Public)
             .Select(method => method.GetCustomAttribute<McpServerResourceAttribute>())
             .Where(attribute => attribute?.UriTemplate is not null)
             .Select(attribute => (attribute!.UriTemplate!, attribute.MimeType ?? "application/octet-stream"))
+            .Concat(DesignCatalog.SkillUris.Select(uri => (uri, "text/markdown")))
             .OrderBy(item => item.Item1, StringComparer.Ordinal);
     }
 

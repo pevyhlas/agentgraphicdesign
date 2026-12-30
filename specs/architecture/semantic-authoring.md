@@ -1,7 +1,31 @@
-# Semantic authoring and theme review — proposal
+# Semantic authoring and theme review
 
-Design for [036](../changes/036-semantic-authoring.md), pending T3 review. Examples
-describe proposed inputs. The installed tools do not accept them yet.
+R-14, planned: 036-semantic-authoring. The keyed source stays authoritative after
+compilation (IN-e24fe19040e6 r1, source). Native exports are detached. Adopt the
+MCP SDK 2.x defaults; do not build, pin or promise a separate legacy path.
+Source: owner, conversation 2026-12-30, accepting the semantic authoring recommendation:
+
+> yeah all of that makes sense, lets go with that - we should have language, compiler, and then engine parts, keep what we have already built and expand with tranlation to it, adopt the mcp2.0 and new language things. We don't want to support mcp1.0 if not by default. - my question is - "json" semantic language good format or something else would be better?
+
+## Syntax decision for the first implementation
+
+Start with strict UTF-8 JSON and a versioned schema. Source: owner, conversation 2026-12-30:
+
+> ok, lets start with that - basically we should be able to change the language if we want to later as it compiles to engine anyway - also we can evaluate from further testing on our projects later. Please proceed with full implementation of the plan as discussed.
+
+Treat syntax as a front end.
+Keep the language's typed tree independent of JSON and engine classes. A display
+string like `"icons.shield"` is literal in a title; only an asset field resolves it.
+Arrays define sibling order. Object member order has no meaning. Preserve untouched
+bytes on targeted edits. Reject duplicate members before binding.
+
+The three-card example is 315 compact UTF-8 bytes; the edit inside `edits` is 60,
+excluding the request envelope. A custom notation can shorten full documents but
+requires its own parser, escaping, formatter and source edits. YAML adds indentation
+and scalar-resolution rules. JSON works directly with MCP objects, .NET and editor
+schema tooling. Revisit a text front end if trials against the same typed tree
+improve successful first drafts and repeated edits, counting retries and total
+context. Keep one editable source per design.
 
 ## What should be easy
 
@@ -13,7 +37,8 @@ The agent judges the result. A build server can run the same checks with no mode
 ```mermaid
 flowchart LR
   A[Agent or CI] --> T[P4 CLI or MCP]
-  T --> S[P1 semantic compiler]
+  T --> L[P1.1 language]
+  L --> S[P1.2 compiler]
   F[(Versioned source and theme)] <--> S
   S --> V[P1 vector engine]
   S --> C[P1 theme checks]
@@ -22,11 +47,10 @@ flowchart LR
   C --> T
 ```
 
-Keep the compiler as a named component of P1 with its own contract and fixtures.
-It runs inside Core, shares its renderer, write guards and budgets, and ships with
-both tools. A separate service, shared Blender compiler or second renderer would
-duplicate ownership. Revisit a child part if there is independent delivery or a
-separately supported language API with its own lifecycle.
+The [language](../parts/p1.1-language.md) owns source syntax and typed references.
+The [compiler](../parts/p1.2-compiler.md) translates them into existing P1 engine
+inputs. These are in-process parts, with no new service, renderer or datastore.
+The native engine can still run independently. Examples below illustrate the target.
 
 ## The editing loop
 
@@ -202,8 +226,8 @@ catalog in [D-29](../decisions/D-29.md). No consumer skill installation, shell
 sequences or alternate skill-owned defaults. Serve only shipped operations.
 The same deterministic P1 checks work over CLI without a skills-aware client.
 
-Revisit D-18 for SDK v2. Keep stdio, original argument bytes before binding,
+Apply D-18 to SDK v2. Keep stdio, original argument bytes before binding,
 object schemas, root confinement and limits. Exercise `server/discover`, direct
-requests and existing initialization clients. Skills are optional, capability-gated
+requests and observe built-in negotiation only. Skills are optional, capability-gated
 resources with static manifests. Test catalog and file consistency. A skill cannot
 grant permissions or load project-authored instructions. See [SDK evidence](../observed.md).
