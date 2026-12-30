@@ -1,0 +1,1 @@
+- 2026-12-30 036-semantic-authoring: Semantic designs — P1.1, P1.2, P4 — preview — [PR #30](https://github.com/pevyhlas/agentgraphicdesign/pull/30) · **Tags**: authoring, references, skills, mcp
