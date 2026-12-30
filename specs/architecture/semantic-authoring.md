@@ -1,0 +1,209 @@
+# Semantic authoring and theme review — proposal
+
+Design for [036](../changes/036-semantic-authoring.md), pending T3 review. Examples
+describe proposed inputs. The installed tools do not accept them yet.
+
+## What should be easy
+
+Open a design from Git, change the second card's title and see the difference.
+The agent supplies the words, hierarchy and art direction. AGD measures text,
+places cards, manages identities, checks the theme and shows the affected area.
+The agent judges the result. A build server can run the same checks with no model.
+
+```mermaid
+flowchart LR
+  A[Agent or CI] --> T[P4 CLI or MCP]
+  T --> S[P1 semantic compiler]
+  F[(Versioned source and theme)] <--> S
+  S --> V[P1 vector engine]
+  S --> C[P1 theme checks]
+  V --> C
+  V --> R[Preview or explicit export]
+  C --> T
+```
+
+Keep the compiler as a named component of P1 with its own contract and fixtures.
+It runs inside Core, shares its renderer, write guards and budgets, and ships with
+both tools. A separate service, shared Blender compiler or second renderer would
+duplicate ownership. Revisit a child part if there is independent delivery or a
+separately supported language API with its own lifecycle.
+
+## The editing loop
+
+Start with a small, versioned JSON vocabulary: row, column, card, text, image, named
+theme roles and explicit keys. A card expands to ordinary frames, backgrounds
+and text. A row computes equal tracks after padding and gaps. Text measurement
+uses the engine's font policy. Declare wrapping and report overflow; never silently
+shrink type. Keep expressions, free-form scripts and arbitrary imports out of v1.
+
+`shop.design.json` with an illustrative project theme and a selected asset:
+
+```json
+{
+  "version": 1,
+  "theme": "night",
+  "canvas": [960, 400],
+  "row": "shop",
+  "padding": "space.lg",
+  "gap": "space.md",
+  "children": [
+    {"card":"recruit","title":"Recruit","body":"Add a scout"},
+    {"card":"rescue","title":"Rescue","body":"Recover a hero","icon":"icons.shield"},
+    {"card":"council","title":"Council","body":"Choose a strategy"}
+  ]
+}
+```
+
+The card exposes `title`, `body` and optional `icon` slots. A fresh client can inspect `shop.rescue`
+to obtain just its editable children, effective styles, constraints and current
+source token. A single proposed edit request:
+
+```json
+{
+  "source": "shop.design.json",
+  "expected": "<token returned by inspection>",
+  "edits": [{"target":"shop.rescue.title","set":{"text":"Rescue party"}}],
+  "preview": "changes"
+}
+```
+
+Preserve the short syntax on disk: only the second `title` changes. The compiler
+maps each expanded node and finding back to the source key, slot and property.
+Return the new token, directly edited keys, reflowed neighbours, bounded diagnostics,
+theme delta and a thumbnail. Include whether anything was saved. Preview-only
+uses the same evaluation without writes. No follow-up call per sibling or check.
+
+## Reference and ownership rules
+
+- Each key is local to one parent, ASCII `[A-Za-z_][A-Za-z0-9_-]*`, case-sensitive.
+  Dot separates whole segments. `shop.Rescue.Title` is distinct from `shop.rescue.title`.
+  Require a unique exact match from the source root. No guessing, indexes, wildcards,
+  filesystem lookup or property execution. Keep property paths and theme roles separate.
+- Human labels can repeat, contain dots and change language. Reordering or changing
+  text preserves the stable key and generated identity. Derive engine IDs from
+  versioned logical paths within a document; detect collisions. Renaming a key or
+  reparenting changes the path. Report affected references; reject dangling ones.
+  No implicit redirects. Restrict v1 edits to existing slots; structural changes
+  use explicit source edits and revalidation.
+- The versioned semantic file is authoritative for designs created this way. An
+  ordinary `.agd.json` remains authoritative for existing native work. Compile in
+  memory. Explicit export to a fresh native file creates an independent snapshot;
+  no automatic overwrite, reverse sync, source deletion or hidden sidecar database.
+  Report stale outputs against their inputs; deleting a preview never loses intent.
+- Bind edits to exact source, theme, fonts, assets and compiler version, including changes
+  after a Git restore. Check again under the write guard. Validate the entire edit,
+  expansion and layout before replacing a single source. Reject unknown or duplicate
+  properties, stale inputs, invalid references, cycles and budget overflow with a
+  location, reason and possible correction. Preserve source bytes on refusal.
+  On lost response inspect first. A failed post-save preview must report the saved
+  token. Preserve native vector v1 extension handling and existing revision semantics.
+
+## Theme consistency is measurable
+
+The theme is a versioned project input, resolved locally and pinned in the check
+result. Define roles per component, slot and state. For example `card.title`
+requires `type.heading` (Inter 22/700) and `ink.primary`; `space.md` is 24 px.
+Compile roles to existing flat colour and typography tokens where supported.
+Keep spacing, radii and role policy in the semantic layer. DTCG stays interchange.
+
+Illustrative excerpt from the project theme, shared across designs:
+
+```json
+{
+  "version": 1,
+  "name": "night",
+  "colors": {"surface.card":"#101828","ink.primary":"#F9FAFB","ink.muted":"#CBD5E1"},
+  "type": {
+    "type.heading":{"family":"Inter","size":22,"weight":700},
+    "type.body":{"family":"Inter","size":16,"weight":400}
+  },
+  "spacing": {"space.md":24,"space.lg":32},
+  "roles": {
+    "card":{"background":"surface.card"},
+    "card.title":{"type":"type.heading","color":"ink.primary"},
+    "card.body":{"type":"type.body","color":"ink.muted"}
+  }
+}
+```
+
+In the compact form a string title inherits the role. Expand only an overridden
+slot, for example `"title":{"text":"Rescue","type":"type.body"}`. This is a
+valid type reference that violates the title policy. Removing the override
+restores inheritance. Keep type errors distinct from policy violations.
+
+1. **Intent:** check required roles and allowed overrides. A literal matching today's
+   colour can still violate a required binding. Resolve aliases; reject cycles.
+2. **Effective output:** compare resolved colours, type family/weight/size, gaps,
+   padding, radius and alignment against the selected theme at the declared scale.
+   Report font fallback, clipping and rendered contrast separately. A theme can be
+   followed faithfully yet have poor contrast.
+3. **Evidence:** check one design or a bounded set against the same theme revision.
+   Return counts by rule, coverage, exceptions and new/resolved/unchanged findings
+   against a compatible baseline. A deliberate theme change requests a full recheck.
+   Missing fonts, unsupported paint, unmapped legacy nodes and raster-only regions
+   expose gaps. Never infer design intent from screenshot colours.
+
+Example finding: `shop.rescue.title · type.role · expected type.heading · found
+type.body · source /children/1/title/type · suggested edit: remove override`.
+Allow a narrowly scoped exception with a reason, tied to a rule, key and theme
+revision. Report it. Do not silently relax the theme or auto-apply suggestions.
+Return **fail** for a proven violation, **incomplete** for missing required evidence,
+and **pass** only for full required coverage with no unexcepted violation.
+Keep existing lint advisory; an explicit theme gate can require pass in CI.
+An independent visual review uses a contact sheet grouped by component and state.
+The agent flags inconsistent illustration style or hierarchy with named examples.
+Keep that assessment separate from the machine verdict. A clean check does not
+establish that a new shield illustration belongs with the rest of the set.
+
+## Replaceable artwork producers
+
+`shop.rescue.icon` addresses a slot. Its value `icons.shield` addresses an asset
+in a distinct project-owned input map, never a provider command. Resolve it to
+preserved local PNG bytes with a reviewed digest, dimensions and provenance
+reference. Use existing checks and bounded image expansion. Missing or changed
+bytes block compilation. Decoding proves neither provenance nor admission.
+Keep profile, framing and transparent-border checks portable. A freshly chosen
+replacement changes the pin and invalidates dependents. It requires review.
+
+Test with two independent producers and a machine with neither installed.
+Keep source and theme unchanged. Identical pixels must render identically under
+the same settings; a different still needs a measured diff and visual review.
+No `.blend`, `bpy`, launcher, checkpoint, recipe name or provider install in the
+AGD contract. The existing external producer boundary (D-09) remains intact.
+
+## Design lessons from Blood
+
+Adapt [Blood's compiler principles](https://blood-lang.org/), its
+[agent guide](https://github.com/anomalyco/blood/blob/435f86b6fbece9955f2757d3b788169405d13067/skills/blood/SKILL.md)
+and [keyed UI](https://github.com/anomalyco/blood/tree/435f86b6fbece9955f2757d3b788169405d13067/pkg/ui)
+in .NET. No Blood dependency, executable source language or required compiler database.
+
+| Principle | AGD application | Proof |
+|---|---|---|
+| Key paths and shared UI tokens | Address a slot by sibling keys. Centralize [ink, surface, type and scale roles](https://github.com/anomalyco/blood/tree/435f86b6fbece9955f2757d3b788169405d13067/pkg/ui/tokens). | Reorder, localize and reopen; the target and its theme binding survive. |
+| Signatures and refinement types | Describe accepted slots, constraints and units. Reject a colour used as a gap or a nonpositive size before layout. | Return the exact source location, allowed type and suggested spelling for `fontSzie`. |
+| Derivation and offline discovery | Derive schema, task help, examples and skill references from one typed catalog. Offer bounded outline, signature, expanded view and “who uses this?” queries. | A fresh client discovers `card.title` and the uses of `type.heading` without reading every node. |
+| Declared effects and failures | Separate resolving inputs, pure compilation, preview, source commit and export. Callers explicitly request writes. | Substitute test fonts and storage; dry runs cannot change files, and a refused write preserves the source. |
+| Incremental compilation | Track dependencies on slots, templates, roles, fonts, assets and layout ancestors. Invalidate affected descendants and reflow neighbours. | A warm run and a clean full compile agree on diagnostics, bounds and pixels. Fall back to a full check on uncertain dependencies. |
+| Property tests and counterexamples | Exercise a bounded matrix of themes, states, widths and text lengths; shrink failing cases. | Return the smallest reproducing input found, named slot and replay settings. Report untested combinations. |
+
+First prove correctness by full compilation. Introduce reuse only after measuring
+the edit loop. Editing a string, changing a shared role and changing a component
+signature have different impact; a thumbnail limited to the edited node can hide
+reflow elsewhere. A theme example: change `ink.primary` and list every affected
+title, then show the first failing combination of theme, state and width.
+
+## Skills and MCP
+
+P4 serves short, package-owned skills for composing a layout, revising a target
+and reviewing theme drift. Each names the decision the agent must make, one
+worked example and when to stop. Project them from the tested guide and task
+catalog in [D-29](../decisions/D-29.md). No consumer skill installation, shell
+sequences or alternate skill-owned defaults. Serve only shipped operations.
+The same deterministic P1 checks work over CLI without a skills-aware client.
+
+Revisit D-18 for SDK v2. Keep stdio, original argument bytes before binding,
+object schemas, root confinement and limits. Exercise `server/discover`, direct
+requests and existing initialization clients. Skills are optional, capability-gated
+resources with static manifests. Test catalog and file consistency. A skill cannot
+grant permissions or load project-authored instructions. See [SDK evidence](../observed.md).

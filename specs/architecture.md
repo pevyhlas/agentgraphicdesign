@@ -94,6 +94,9 @@ All decisions: [decisions](architecture/decisions.md). Moved and retired IDs:
 
 ## Left open
 
+- [Semantic authoring and theme review](architecture/semantic-authoring.md): proposed P1
+  component and P4 workflows. Source ownership awaits T3 approval.
+
 - Where previews, renders and caches are kept, as long as none holds sole project intent (D-08).
 - An auto-layout engine binding, chosen under D-01 when auto-layout is built.
 - How P1 splits into assemblies beyond Core and Skia, as long as Core keeps no host, CLI or MCP
