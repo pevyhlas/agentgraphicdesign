@@ -36,11 +36,9 @@
   `THIRD-PARTY-NOTICES.txt` and the verbatim upstream `THIRD-PARTY-NOTICES-SKIASHARP.txt`. Code:
   `scripts/RepoChecks/`.
 - **Readiness**: `scripts/check-readiness.sh` regenerates and checks the readiness artifacts.
-- **Product-Kit**: public v1.2.1 vendored in copy mode, with the upstream revision and manifest
-  hash in `.prdkit/memory/config.md`; no kit checkout is needed to build or run CI. Owner request
-  2026-10-27: "please uptake product kit 1.2.1 for both AGD and AB"; supersedes the2026-10-26
-  "please uptake the latest product kit and then see what are the next steps" request
-  (`c900ca9:specs/inbox.md`, Latest Product-Kit and next steps; implemented in PR15).
+- **Product-Kit**: public v3.14.1 vendored in copy mode, with the upstream revision and manifest
+  hash in `.prdkit/memory/config.md`; no kit checkout is needed to build or run CI.
+  The owner requested the latest release for both art tools on 2026-12-30.
 - **Public-workflow direction**: on2026-10-24 the owner selected "work on the public repos",
   "very succint and to the point readme", public Product-Kit, fixes/roadmap continuation and
   "generate logos for AGD and AB via their respective workflows". Full source:
