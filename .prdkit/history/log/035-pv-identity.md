@@ -1,0 +1,1 @@
+- 2026-12-30 035-pv-identity: PV namespaces and package IDs — P1, P4 — breaking cutover; formats retained — [PR #29](https://github.com/pevyhlas/agentgraphicdesign/pull/29) · **Tags**: packaging
