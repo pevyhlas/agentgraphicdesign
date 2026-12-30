@@ -6,7 +6,7 @@
   outward-facing actions. Never assign the intent owner implementation tasks.
 - **Rigor**: full
 - **Lifecycle**: see `specs/product/lifecycle.md`; the maintainer set the status to experimental.
-- **Version**: 2.2.0 (Product-Kit 3.1.5 cutover, 2026-11-26)
+- **Version**: 2.3.0 (independent review evidence, 2026-12-30)
 
 `Rigor: full` also makes medium review findings block and requires independent review of every
 substantive change; `light` follows the tiers in `.prdkit/workflows/protocol.md`.
@@ -21,12 +21,14 @@ Standing maintainer policy:
 
 - **Commit**: agents commit intended work on a feature branch, never directly on `main`.
 - **Branch push and pull request**: agents push feature branches and open pull requests.
-- **Merge**: agents merge a pull request once its exact head has green required CI, every
-  required review verdict is recorded and passes, and `check-review.sh` passes on that head for
-  change branches. Product-Kit 3.x's `check-review.sh` reads published GitHub reviews and needs
-  `review-host`, `review-publishers` and `review-owner` in `.prdkit/memory/config.md`; until the
-  maintainer sets them, agents record verdicts as pull request comments and leave change pull
-  requests merge-ready for the maintainer to merge. Never push directly to `main`.
+- **Merge**: agents may merge internal change PRs into `main` only with the GitHub evidence
+  below. Use `--match-head-commit`. Never push `main` directly. Only the maintainer merges
+  external contributions, review-policy or GitHub-rule changes and maintenance without a
+  change ID, including the initial review configuration.
+  Owner, 2026-12-30, art tools conversation on “Configure the Product-Kit 3.x review gate”:
+  “lets go with #2, we have already reviews app for pevyhlas, lets use that”. Option 2
+  accepts independent review comments from the reviews App alongside green required CI
+  and owner approval.
 - **Release**: tags, GitHub Releases and asset uploads are maintainer actions or need explicit
   maintainer confirmation per release; scripts never publish (Q-06).
 - **Deploy**: there is no deployment target; adding one needs maintainer approval and a
@@ -67,6 +69,31 @@ bash scripts/validate-local.sh              # the CI gates locally
 
 ## Review and checks
 
+### GitHub evidence
+
+Use trusted policy on `main`. For every agent merge require green required CI, the configured
+owner's current GitHub `APPROVED` review on the exact head and all applicable independent
+reviews below, including design for T3. Read the full live discussion and reviews. The PR
+author cannot count for either role. Stop on unresolved objections, changed base or head,
+stale evidence, incomplete reads or ambiguity. Link CI, reviews and any verdict comment
+on the PR and recheck immediately before merging.
+
+Run `check-review.sh --pr <url> --head <sha> --json <change-id>` and report its actual result.
+Require `authority: host`, trusted base, exact PR head, no blockers and a pass, with one
+exception: if the **only** failure is missing publisher approval, verify the publisher
+manually for a single-PR change. Its latest verdict must be an unedited top-level comment
+on that PR from the configured `review-publishers` bot (verify GitHub type and numeric ID)
+with explicit PASS, full head and current base SHAs, covered concerns and findings.
+Never accept a preview, dismiss an objection by comment or override GitHub rules.
+
+Follow the installed closing workflow. For single-PR changes use `close-change.sh
+--before-review` where supported and applicable; otherwise obtain a native pass before
+`close-change.sh --pr`. A comment cannot satisfy the helper's preconditions. Push the
+closing commit and repeat all checks on its final SHA with fresh owner and publisher
+evidence. If closing is blocked, leave the PR open.
+
+### Review coverage
+
 Every substantive change gets independent review by a fresh context that did not implement it,
 at the protocol tier or higher. Critical, high **and medium** findings block; low is advisory.
 Up to three fix rounds after the first failing review, then an alternatives note and a
@@ -89,7 +116,7 @@ features and get an independent design or architecture review before implementat
 hoc plumbing around one consumer's need. Every question to the maintainer carries options,
 trade-offs, a recommendation and, when reversible, a default.
 
-Required before merge: all CI jobs (tests for Core, CLI, MCP and Skia; coverage floor; dependency,
+Required before merge: all required CI jobs (tests for Core, CLI, MCP and Skia; coverage floor; dependency,
 vulnerability, format, adoption and doctor gates; package smoke; readiness artifacts) green on the
 exact head, plus the recorded review verdicts. A dependency addition needs the security lens
 and D-01 verification; a document-format change needs the architecture lens and C-09.
