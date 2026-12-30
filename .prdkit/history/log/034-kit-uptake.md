@@ -1,0 +1,1 @@
+- 2026-12-30 034-kit-uptake: Upgrade Product-Kit to 3.14.1 — C-01, Q-06 — tooling and notice only — [PR #28](https://github.com/pevyhlas/agentgraphicdesign/pull/28) · **Tags**: tooling
