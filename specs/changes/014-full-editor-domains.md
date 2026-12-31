@@ -9,7 +9,10 @@ planned markers of R-09 to R-12 name. Each domain becomes its own child change w
 
 The owner set AGD's direction as a full agent-native graphics editor: animated sprites (R-09),
 tiles (R-10), external artifact admission (R-11) and raster artwork (R-12) are first-class
-domains, delivered in tested increments without shrinking the ambition. None is scheduled yet.
+domains, delivered in tested increments without shrinking the ambition. The owner selected
+sprites and advanced editing on 31 December 2026. The [motion and artwork](../parts/p1-core-engine/motion.md)
+increment addresses J-06 and layered procedural artwork. Tiles, external admission,
+broader raster input and cross-domain interchange remain open.
 
 ## Spec edits
 
@@ -54,8 +57,7 @@ workflow-specific.
 
 ## Tasks
 
-- [ ] The owner picks the first domain and its stage (inbox).
-- [ ] Open a child change per domain with its format review.
+- [ ] Open child changes for remaining domains with format review.
 
 ## Checks
 
@@ -71,5 +73,5 @@ required check is incomplete (J-07).
 ## State
 
 **Step**: intent
-**Waiting on**: the owner, on the first domain and its stage (inbox)
-**Next**: owner direction
+**Waiting on**: remaining domain selection
+**Next**: review the Public preview sprite and artwork increment independently.

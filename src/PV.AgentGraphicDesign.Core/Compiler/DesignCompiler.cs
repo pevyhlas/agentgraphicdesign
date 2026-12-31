@@ -17,11 +17,13 @@ public sealed record Finding(string Target, string Rule, string Expected, string
     string Source, bool Incomplete = false, string? Exception = null, string? Case = null);
 public sealed record Compilation(Document Document, Binding[] Map, List<Finding> Findings);
 
-/// <summary>Pure lowering. Cache shaped line measurements only within one font policy and operation.</summary>
-public sealed class DesignCompiler(ITextMeasurer measurer)
+/// <summary>Pure lowering. Reuse is scoped to one fixed bundled-font policy.</summary>
+public sealed class DesignCompiler(ITextMeasurer measurer, DesignReuse? reuse = null)
 {
     private readonly Dictionary<(Typeface, string), TextMeasurement> _metrics = [];
     public int ReusedMeasurements { get; private set; }
+    public int ReusedLayouts { get; private set; }
+    internal int ReusedEvaluations { get; set; }
 
     internal static DocumentEngineException Invalid(string message) => new(EngineErrors.InvalidArguments, message);
     internal static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
@@ -111,6 +113,7 @@ public sealed class DesignCompiler(ITextMeasurer measurer)
             var appliedRole = !BaseRole(stateRole) && theme.Roles.ContainsKey(stateRole) ? stateRole : roleName;
             var role = theme.Roles.GetValueOrDefault(appliedRole);
             var uses = new List<string>();
+            if (element.Component != null) uses.Add("components." + element.Component);
             var effective = new Dictionary<string, object>();
             Guid? backgroundId = null;
             if (role != null) uses.Add(appliedRole);
@@ -167,9 +170,15 @@ public sealed class DesignCompiler(ITextMeasurer measurer)
                 {
                     if ((work += line.Length + 1) > 2_000_000) throw Invalid("Text shaping budget exceeded.");
                     if (_metrics.TryGetValue((face, line), out var m)) ReusedMeasurements++;
+                    else if (reuse?.Measurement(face, line) is { } cached)
+                    {
+                        m = cached;
+                        ReusedMeasurements++;
+                    }
                     else
                     {
                         m = measurer.Measure(new() { Text = line, FontFamily = face.Family, FontWeight = face.Weight, FontSize = face.Size }, ct);
+                        if (m.Measured) reuse?.Measurement(face, line, m);
                         if (_metrics.Count < 4096) _metrics.Add((face, line), m);
                     }
                     if (!m.Measured) throw Invalid($"{path}: text measurement unavailable.");
@@ -183,7 +192,20 @@ public sealed class DesignCompiler(ITextMeasurer measurer)
                     }
                     return m.Width;
                 }
-                var lines = TextLayout.BreakLines(element.Value!, box.Width, Width);
+                IReadOnlyList<string> lines;
+                var previous = reuse?.Lines(face, element.Value!, box.Width);
+                if (previous == null)
+                {
+                    var start = work;
+                    lines = TextLayout.BreakLines(element.Value!, box.Width, Width);
+                    reuse?.Lines(face, element.Value!, box.Width, new(lines, work - start));
+                }
+                else
+                {
+                    if ((work += previous.Charge) > 2_000_000) throw Invalid("Text shaping budget exceeded.");
+                    lines = previous.Lines;
+                    ReusedLayouts++;
+                }
                 var requiredHeight = TextLayout.BlockHeight(lines.Count, face.Size, pitch);
                 var widest = lines.Select(Width).DefaultIfEmpty().Max();
                 for (var line = 0; line < lines.Count; line++)

@@ -1,5 +1,15 @@
 # Semantic authoring and theme review
 
+## Production iteration
+
+Owner, 31 December 2026: “p0 will be executed outside of here, lets continue with P1, P2 and P3 - lets do all of those and then do another release”.
+Design-local named components expand into typed card trees with explicit slots and instance
+overrides. Definition edits report affected instances. Local values win over variants and
+defaults; theme policy is still checked. Compare like keys in reference screens, distinguish
+measured differences from hierarchy heuristics and leave artistic judgment open. Reusable
+measurements, layout and renders are bounded, process-local derivatives. Check cold parity.
+The [motion format](../parts/p1-core-engine/motion.md) also produces independent PNGs.
+
 R-14. The keyed source stays authoritative after
 compilation (IN-e24fe19040e6 r1, source). Native exports are detached. Adopt the
 MCP SDK 2.x defaults; do not build, pin or promise a separate legacy path.

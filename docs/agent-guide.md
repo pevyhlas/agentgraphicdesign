@@ -1,10 +1,8 @@
 # AGD Agent Authoring Guide
 
-The latest release is **0.3.0** (2026-10-01, released before this repository became public),
-qualified for .NET 10 Linux x64: vector authoring, native layered RGBA8 still-pixel editing,
-and read-only supplied-PNG verification. The development source adds preserved PNG-still
-import and authoring reliability fixes that the 0.3.0 packages do not contain; source builds
-report `1.0.0-experimental.1+<commit>`. See *Unreleased* in the [CHANGELOG](../CHANGELOG.md) and
+The [experimental prereleases](https://github.com/pevyhlas/agentgraphicdesign/releases)
+target .NET 10 Linux x64. Current source builds report `1.0.0-experimental.2+<commit>`.
+See *Unreleased* in the [CHANGELOG](../CHANGELOG.md) and
 [still import](native-still-import.md).
 Start with `agd --version` and command help, or MCP initialization,
 `tools/list` and `get_capabilities`, so recipes match the executable you are using.
@@ -16,6 +14,79 @@ contrast and seams](contrast-seams-and-color-variants.md). For an independent
 renderer, see the [standalone still producer](../examples/producer-neutral/README.md).
 
 The MCP server serves this guide as `agd://agent-guide`, the format reference as `agd://format`, and the JSON Schema as `agd://schema`, so an MCP client can read them without a checkout.
+
+## Production workflows
+
+The CLI and MCP `design` tool share one request vocabulary. Run `agd design guide`
+or send `{"request":{"action":"guide"}}` to see the installed examples.
+
+### Card definitions and reference review
+
+```json
+{"version":1,"theme":"night","canvas":[720,240],"row":"market",
+ "components":{"offer":{"defaults":{"gap":"space.sm","titleType":"type.heading"},
+   "variants":{"compact":{"padding":"space.sm"}}}},
+ "children":[{"card":"first","use":"offer","title":"Recruit","body":"Add a scout"},
+             {"card":"next","use":"offer","title":"Rescue","variant":"compact"}]}
+```
+
+`use` binds a card to one of up to 32 design-local definitions. `title` is required;
+`body` and `icon` are optional. Choose one of up to 16 style variants. Local overrides
+win over variant, defaults and theme in that order. State selects theme roles. Use
+`titleType`, `titleColor`, `bodyType`, `bodyColor`, `gap`, `padding`, `radius`, `background`
+as token references. Theme deviations remain visible. Inspect `market.next.title` or
+query `uses` for `components.offer`. Preview a shared change with the current `expected`
+revision and `edits:[{"target":"components.offer","set":{"defaults":{"gap":"space.md"}}}]`.
+This replaces the whole defaults object. `changed` includes dependent instances.
+
+`agd design review market.design.json --compare approved.design.json --preview`
+compares equal relative keys under each screen root. Use like-sized reference screens.
+Reports include effective type, color, spacing, bounds drift over one pixel, sibling
+overlaps and missing matches. A title no larger than body text needs hierarchy review.
+Unmatched evidence is incomplete. Reference screens provide comparison data; their
+own validity must be checked separately. For a crop use `--target market.next.title`
+with `preview` or `review --preview`. Artistic approval remains with the reviewer.
+MCP rechecks source, pins and dependencies before reusing evaluations or previews.
+Compare with a fresh CLI process for a cold run.
+
+### Layered procedural artwork and sprites
+
+```sh
+agd design guide | jq '.artwork' > badge.art.json
+agd design export badge.art.json -o badge-output
+agd design guide | jq '.sprite' > pulse.sprite.json
+agd design inspect pulse.sprite.json
+agd design onion pulse.sprite.json --target idle.c
+agd design export pulse.sprite.json --target idle -o pulse-output
+agd assets verify pulse-output/payload/artifact.json -f json
+```
+
+Both sources are independent v1 JSON files. Artwork has `key`, `width`, `height`
+(1–1024), and 1–16 layers in bottom-to-top order. Each layer has `key`, `shape`
+(`rect`, `ellipse`, `diamond`, `brush`), `rect:[x,y,width,height]` and `color` in
+`#RRGGBBAA`. A brush takes 1–256 XY offset pairs in `points`, stamping an ellipse.
+Stamps union within a layer. Move or resize with `rect`; constrain painting with
+`selection` in the same coordinates. Optional `visible`, `opacity` (0–1 to six decimals)
+and `filter` (`none`, `invert`, `grayscale`) preserve the original color. Painting clips
+to the canvas. Layers composite in linear light with native Q24 evaluation.
+
+Sprite `cels` embed 1–64 equally sized artworks. `clips` (1–32) each name a direction,
+variant and `loop` boolean. Reusing the cel key links exposures. Frame `ticks` are
+positive integers at `ticksPerSecond` (1–1000000). `pivot` and optional named
+`sockets` use integer XY edge coordinates. Use lowercase keys beginning with a letter.
+Up to 64 frames per clip, 256 total, 4,194,304 sheet pixels and 32 million combined
+layer and stamp pixels. Inputs are limited to 256 KiB. Preview defaults to the first clip.
+Select `clip.frame` for one still. `onion` overlays that exposure on a 30% previous cel.
+
+Use `create` with `input` for a new file. For `edit` or trial `preview`, send `expected`
+from inspection and `input` containing 1–32 keyed replacements. Use `layer` at `cel.layer`,
+`frame` at `clip.frame`, `cel` at a cel key or `clip` at a clip key. Replace with the same
+key. Example: `[{"target":"idle.b","frame":{"key":"b","cel":"bright","ticks":12,"pivot":[24,24]}}]`.
+The report's first case shows previous ticks, changed pixels and sheet coordinates.
+Save rewrites the structured file. Export requires a fresh directory; `map.json` retains
+socket and timeline data alongside `sheet.png` and the verified `payload` directory.
+Keep the editable source separately. Verification checks bytes and decoded samples;
+it grants no provenance or admission status.
 
 ## Semantic authoring
 

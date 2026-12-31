@@ -454,7 +454,8 @@ public class SvgImportServiceTests
         var result = _service.Import(svg);
 
         var rect = result.Document!.Root.Children.OfType<RectangleNode>().Single();
-        Assert.Equal(45, rect.Transform?.Rotation);
+        // Decomposing a rotation can differ by one ULP across libm implementations.
+        Assert.InRange(rect.Transform!.Rotation, Math.BitDecrement(45d), Math.BitIncrement(45d));
     }
 
     [Fact]

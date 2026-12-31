@@ -6,8 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Unreleased
 
-Candidate builds report version `1.0.0-experimental.1` followed by `+<commit>`; quote the
+Candidate builds report version `1.0.0-experimental.2` followed by `+<commit>`; quote the
 full `agd --version` string when reporting a problem.
+
+### Added
+
+- Named card definitions and variants, impact previews, reference-screen comparisons,
+  focused crops and bounded layout, measurement and preview reuse in MCP.
+- Independent procedural `.art.json` layers and `.sprite.json` animation, linked cels,
+  exact timing, onion skins, sheet maps and verified PNG still and clip payloads.
+
+## 1.0.0-experimental.1 — 2026-12-31
 
 ### Changed
 

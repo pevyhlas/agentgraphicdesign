@@ -25,7 +25,7 @@ public sealed class NativePixelRendererTests
     {
         var renderer = typeof(NativePixelRenderer);
         Assert.True(renderer.IsNotPublic && renderer.IsAbstract && renderer.IsSealed);
-        Assert.Equal(new[] { "CompositeHash", "Encode", "InspectPng" }, renderer
+        Assert.Equal(new[] { "CompositeHash", "CompositeRgba", "Encode", "InspectPng" }, renderer
             .GetMethods(BindingFlags.NonPublic | BindingFlags.Static).Where(m => m.IsAssembly)
             .Select(m => m.Name).Order().ToArray());
         Assert.True(typeof(NativePngObservation).IsNotPublic);

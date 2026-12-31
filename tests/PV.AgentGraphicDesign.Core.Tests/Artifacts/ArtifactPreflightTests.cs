@@ -290,8 +290,19 @@ public sealed class ArtifactPreflightTests : IDisposable
             case "empty-directory": Directory.CreateDirectory(Path.Combine(parent, ".private-input-marker")); break;
             case "file-case": File.Move(payload, Path.Combine(parent, "STILL.png")); break;
             case "directory-case": Directory.Move(parent, Path.Combine(Bundle, "PIXELS")); break;
-            case "case-alias": File.Copy(payload, Path.Combine(parent, "STILL.png")); break;
-            case "descriptor-case-alias": File.Copy(path, Path.Combine(Bundle, "BUNDLE.json")); break;
+            case "case-alias": Alias(payload, Path.Combine(parent, "STILL.png")); break;
+            case "descriptor-case-alias": Alias(path, Path.Combine(Bundle, "BUNDLE.json")); break;
+        }
+        static void Alias(string original, string alias)
+        {
+            // A case-folding volume permits only one spelling. Force that spelling
+            // to disagree with the claimed inventory and keep the negative assertion.
+            if (File.Exists(alias))
+            {
+                File.Move(original, original + ".tmp");
+                File.Move(original + ".tmp", alias);
+            }
+            else File.Copy(original, alias);
         }
         var before = Snapshot();
 
@@ -312,13 +323,13 @@ public sealed class ArtifactPreflightTests : IDisposable
         Directory.CreateDirectory(Bundle);
         var path = Path.Combine(Bundle, descriptorName);
         var model = _model with { Files = [_model.Files[0] with { Path = payloadPath }] };
-        if (descriptorName == "DESCRIPTOR.PNG")
+        File.WriteAllBytes(path, ArtifactDescriptorContract.SerializeCanonical(model));
+        if (descriptorName == "DESCRIPTOR.PNG" && !File.Exists(Path.Combine(Bundle, "descriptor.png")))
         {
             var payload = Path.Combine(Bundle, payloadPath);
             Directory.CreateDirectory(Path.GetDirectoryName(payload)!);
             File.WriteAllBytes(payload, _png);
         }
-        File.WriteAllBytes(path, ArtifactDescriptorContract.SerializeCanonical(model));
         var before = Snapshot();
 
         await AssertFailureAsync(path, "ARTIFACT_INVENTORY_MISMATCH");

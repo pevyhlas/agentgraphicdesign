@@ -6,6 +6,10 @@ public static class DesignCatalog
     {
         skills = Skills,
         example = System.Text.Json.Nodes.JsonNode.Parse(Example),
+        sprite = System.Text.Json.Nodes.JsonNode.Parse(Motion.MotionService.Example),
+        artwork = System.Text.Json.Nodes.JsonNode.Parse(Motion.MotionService.Example)!["cels"]![0]!.DeepClone(),
+        motion = "Create .art.json or .sprite.json with input, inspect, preview, onion with target clip.frame, edit with expected and input [{target:'cel.layer',layer:{...}}], export to a fresh directory. Reuse cel keys to link frames.",
+        components = "Declare components:{notice:{defaults:{gap:'space.sm'},variants:{compact:{padding:'space.sm'}}}} on the root. Give cards use:'notice', optional variant:'compact'. Set defaults at components.notice to replace all defaults.",
         theme = System.Text.Json.Nodes.JsonNode.Parse(Night),
         signatures = Language.DesignSchema.Slots,
         limits = new { sourceBytes = 262144, elements = 128, edits = 32, cases = 8 }

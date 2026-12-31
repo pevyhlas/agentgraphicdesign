@@ -20,12 +20,13 @@ public sealed record DesignRequest(string Action, string Source, string? Target 
 public sealed record DesignReport(string Revision, string ThemeRevision, string Verdict, int Checked, int Total,
     Finding[] Findings, IReadOnlyDictionary<string, int> Counts, bool Saved, Binding[] Map,
     string[] Changed, string[] Reflowed, Finding[] Added, Finding[] Resolved, int ReusedMeasurements,
-    string? NativeSha256, string? Output, object[] Cases);
+    string? NativeSha256, string? Output, object[] Cases, int ReusedLayouts = 0, int ReusedEvaluations = 0,
+    bool ReusedPreview = false, string? ArtisticReview = null);
 public sealed record DesignResult(DesignReport Report, byte[]? Thumbnail);
 
 /// <summary>One operation over project files. All resolution, including derived paths, uses the caller's root policy.</summary>
 public sealed class DesignService(ITextMeasurer measurer, IRenderer renderer, Func<string, string>? confine = null,
-    IDesignSyntax? syntax = null, IContactSheetRenderer? sheets = null)
+    IDesignSyntax? syntax = null, IContactSheetRenderer? sheets = null, DesignReuse? reuse = null)
 {
     private readonly IDesignSyntax _syntax = syntax ?? new JsonSyntax();
     private sealed record Inputs(Design Design, Theme Theme, Dictionary<string, LinkedPng> Images,
@@ -95,8 +96,14 @@ public sealed class DesignService(ITextMeasurer measurer, IRenderer renderer, Fu
     private static string Verdict(IEnumerable<Finding> findings) =>
         findings.Any(f => !f.Incomplete && f.Exception == null) ? "fail" : findings.Any(f => f.Incomplete) ? "incomplete" : "pass";
 
-    private Compilation Evaluate(Inputs inputs, DesignCompiler compiler, ref long budget, CancellationToken ct)
+    private Compilation Evaluate(Inputs inputs, DesignCompiler compiler, ref long budget, CancellationToken ct, bool cache = false)
     {
+        ct.ThrowIfCancellationRequested();
+        if (cache && reuse?.Evaluation(inputs.Revision, ref budget) is { } hit)
+        {
+            compiler.ReusedEvaluations++;
+            return hit;
+        }
         var result = compiler.Compile(inputs.Design, inputs.Theme, inputs.Images, ct);
         var cost = (long)inputs.Design.Width * inputs.Design.Height;
         var sourcePixels = result.Map.Where(item => item.Kind == "Image").Sum(item =>
@@ -135,23 +142,27 @@ public sealed class DesignService(ITextMeasurer measurer, IRenderer renderer, Fu
                 result.Findings.Add(new(waiver.Target, "exception", "active finding and matching design/theme", "expired or unused", ""));
             else result.Findings[i] = result.Findings[i] with { Exception = waiver.Reason };
         }
+        if (cache) reuse?.Evaluation(inputs.Revision, ref budget, result);
         return result;
     }
 
     public DesignResult Run(DesignRequest request, CancellationToken ct = default)
     {
         var action = request.Action;
+        if (request.Source.EndsWith(".sprite.json", StringComparison.Ordinal) ||
+            request.Source.EndsWith(".art.json", StringComparison.Ordinal))
+            return Motion.MotionService.Run(request, Resolve, ct);
         var creating = action == "create";
         var write = action == "edit" || creating;
         var edits = request.Edits;
-        if (action is not ("create" or "inspect" or "preview" or "edit" or "check" or "test" or "uses" or "export") ||
+        if (action is not ("create" or "inspect" or "preview" or "edit" or "check" or "review" or "test" or "uses" or "export") ||
             !request.Source.EndsWith(".design.json", StringComparison.Ordinal) ||
             creating != request.Input.HasValue || (action == "export") != (request.Output != null) ||
             action is not ("preview" or "edit") && edits != null || action == "edit" && edits == null ||
             action != "test" && (request.Widths != null || request.Themes != null || request.States != null) ||
-            request.Compare != null && (action != "check" || request.Compare.Length is < 1 or > 7 ||
+            request.Compare != null && (action is not ("check" or "review") || request.Compare.Length is < 1 or > 7 ||
                 request.Compare.Any(p => p == null || !p.EndsWith(".design.json", StringComparison.Ordinal))) ||
-            action == "uses" && request.Target == null || request.Target != null && action is not ("inspect" or "uses"))
+            action == "uses" && request.Target == null || request.Target != null && action is not ("inspect" or "uses" or "review" or "preview"))
             throw Invalid("Check action, .design.json source and allowed arguments. See design guide.");
         var path = Resolve(request.Source);
         byte[] ReadSource() => AtomicDocumentFile.ReadAllBytesBounded(path, 262144, ct);
@@ -159,19 +170,21 @@ public sealed class DesignService(ITextMeasurer measurer, IRenderer renderer, Fu
         var original = Load(path, source, ct);
         if (request.Expected != null && original.Revision != request.Expected || edits != null && request.Expected == null)
             throw new DocumentEngineException("STALE_DESIGN", "Inspect again before editing. Source or dependencies changed.");
-        var compiler = new DesignCompiler(measurer);
+        var compiler = new DesignCompiler(measurer, reuse);
         var budget = 33554432L;
         Compilation? before = null;
         var inputs = original;
         if (edits != null)
         {
-            before = Evaluate(original, compiler, ref budget, ct);
+            before = Evaluate(original, compiler, ref budget, ct, true);
             source = _syntax.Edit(source, original.Design, edits);
             inputs = Load(path, source, ct);
             budget = 33554432L;
         }
         // A matrix evaluates only its requested combinations. The authored size may be unusable.
-        var current = action == "test" ? null : Evaluate(inputs, compiler, ref budget, ct);
+        var current = action == "test" ? null : Evaluate(inputs, compiler, ref budget, ct, action != "export");
+        if (action == "review")
+            current = current! with { Findings = [.. current.Findings, .. DesignReview.Local(current)] };
         var native = current == null ? null : DocumentSerializer.Serialize(current.Document);
         if (native != null && Encoding.UTF8.GetByteCount(native) > AtomicLimit) throw Invalid("Native output exceeds 16 MiB.");
         var visible = current?.Map ?? [];
@@ -179,7 +192,7 @@ public sealed class DesignService(ITextMeasurer measurer, IRenderer renderer, Fu
         {
             visible = visible.Where(m => action == "uses" ? m.Uses.Contains(target) :
                 m.Target == target || m.Target.StartsWith(target + ".", StringComparison.Ordinal)).ToArray();
-            if (action == "inspect" && visible.Length == 0) throw Invalid("Unknown target. Inspect the root to list keys.");
+            if (action != "uses" && visible.Length == 0) throw Invalid("Unknown target. Inspect the root to list keys.");
         }
         List<object> cases = [];
         List<ContactSheetEntry> gallery = [];
@@ -211,9 +224,20 @@ public sealed class DesignService(ITextMeasurer measurer, IRenderer renderer, Fu
                 first = run.Findings.FirstOrDefault(f => !f.Incomplete && f.Exception == null)
                     ?? run.Findings.FirstOrDefault(f => f.Incomplete)
             });
-            if (request.Preview) gallery.Add(new(run.Document, label));
+            if (request.Preview && action != "review") gallery.Add(new(run.Document, label));
         }
-        if (request.Compare != null)
+        if (request.Compare != null && action == "review")
+        {
+            foreach (var other in request.Compare)
+            {
+                var file = Resolve(other);
+                var sample = Load(file, AtomicDocumentFile.ReadAllBytesBounded(file, 262144, ct), ct);
+                var reference = compiler.Compile(sample.Design, sample.Theme, sample.Images, ct);
+                current!.Findings.AddRange(DesignReview.Compare(current, reference, sample.Design.Root.Key));
+            }
+            verdict = Verdict(current!.Findings);
+        }
+        else if (request.Compare != null)
         {
             Record(inputs.Design.Root.Key, inputs, current!);
             var names = new HashSet<string> { inputs.Design.Root.Key };
@@ -263,6 +287,27 @@ public sealed class DesignService(ITextMeasurer measurer, IRenderer renderer, Fu
                     }
             }
         }
+        bool reusedPreview = false;
+        byte[] Preview()
+        {
+            string? focus = action is "preview" or "review" ? request.Target : null;
+            if (action == "review" && focus == null)
+                focus = current!.Findings.Select(f => f.Target).FirstOrDefault(t => current.Map.Any(m => m.Target == t));
+            var key = inputs.Revision + ":" + focus;
+            if (reuse?.Preview(key) is { } cached)
+            {
+                reusedPreview = true;
+                return cached;
+            }
+            var image = focus != null && action != "uses"
+                ? DesignReview.Crop(current!, current!.Map.Single(m => m.Target == focus), renderer, ct)
+                : renderer.Render(current!.Document, new RenderOptions
+                {
+                    SystemFonts = false,
+                    Scale = Math.Min(1, 512d / Math.Max(inputs.Design.Width, inputs.Design.Height))
+                }, ct).Data;
+            return reuse?.Preview(key, image) ?? image;
+        }
         var thumbnail = gallery.Count > 0
             ? (sheets ?? throw Invalid("A contact sheet renderer is required.")).Render(gallery,
                 new ContactSheetOptions
@@ -273,22 +318,26 @@ public sealed class DesignService(ITextMeasurer measurer, IRenderer renderer, Fu
                     SystemFonts = false
                 }, ct).Data
             : cases.Count == 0 && (request.Preview || action == "preview")
-            ? renderer.Render(current!.Document, new RenderOptions
-            {
-                SystemFonts = false,
-                Scale = Math.Min(1, 512d / Math.Max(inputs.Design.Width, inputs.Design.Height))
-            }, ct).Data : null;
+            ? Preview() : null;
         var reflow = before == null ? [] : current!.Map.Where(m => before.Map.Single(b => b.Target == m.Target).Bounds != m.Bounds)
             .Select(m => m.Target).ToArray();
         var findings = cases.Count == 0 ? current!.Findings : caseFindings;
+        var affected = edits?.SelectMany(e => e.Set.Defaults == null ? [e.Target] :
+            current!.Map.Where(m => m.Uses.Contains(e.Target)).Select(m => m.Target).Prepend(e.Target)).Distinct().ToArray() ?? [];
         var report = new DesignReport(write ? inputs.Revision : original.Revision, inputs.ThemeRevision, verdict,
             cases.Count == 0 ? current!.Map.Count(m => !findings.Any(f => f.Target == m.Target && f.Incomplete)) : caseChecked,
             cases.Count == 0 ? current!.Map.Length : caseTotal,
             [.. findings], findings.GroupBy(f => f.Rule).ToDictionary(g => g.Key, g => g.Count()), write,
-            action is "inspect" or "uses" ? visible : [], edits?.Select(e => e.Target).ToArray() ?? [],
+            action is "inspect" or "uses" ? visible.Select(m => m with
+            {
+                Uses = [.. m.Uses],
+                Effective = new Dictionary<string, object>(m.Effective)
+            }).ToArray() : [], affected,
             reflow, before == null ? [] : findings.Except(before.Findings).ToArray(),
             before == null ? [] : before.Findings.Except(findings).ToArray(), compiler.ReusedMeasurements,
-            native == null ? null : Hash(Encoding.UTF8.GetBytes(native)), request.Output, [.. cases]);
+            native == null ? null : Hash(Encoding.UTF8.GetBytes(native)), request.Output, [.. cases],
+            compiler.ReusedLayouts, compiler.ReusedEvaluations, reusedPreview,
+            action == "review" ? "Pending visual judgment. Inspect the hierarchy, silhouette and cohesion of the set." : null);
         if (write)
         {
             using var guard = AtomicDocumentFile.AcquireExclusiveLock(Resolve(path + ".lock"), ct);

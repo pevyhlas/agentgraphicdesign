@@ -72,9 +72,10 @@ CLI has normal local-user access. See [client setup](REFERENCE.md#mcp-server) fo
 
 ## Status
 
-**Experimental; build from source.** Only .NET 10 Linux x64 is qualified. No public release
-bundle yet; APIs and formats can change during experimental releases. Animation, tiles, full raster editing and
-complete artifact admission remain planned. See [roadmap](docs/public-readiness.md),
+**Experimental.** [Download the prereleases](https://github.com/pevyhlas/agentgraphicdesign/releases)
+or build from source. Only .NET 10 Linux x64 is qualified. APIs and formats can change.
+See [components, visual review and animated sprites](docs/agent-guide.md#production-workflows),
+[roadmap](docs/public-readiness.md),
 [surface parity](docs/CLI_MCP_PARITY.md) and [changelog](CHANGELOG.md).
 
 ## Contributing and license

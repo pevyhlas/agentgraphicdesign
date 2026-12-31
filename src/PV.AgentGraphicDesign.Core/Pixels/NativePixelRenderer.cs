@@ -121,6 +121,21 @@ internal static class NativePixelRenderer
     private delegate void WriteRow(ReadOnlySpan<byte> filteredRow);
     private readonly record struct Source(byte[] Pixels, byte[]? Mask, uint Opacity);
 
+    internal static byte[] CompositeRgba(NativePixelDocument doc, IReadOnlyDictionary<string, byte[]> payloads,
+        Action checkBudget)
+    {
+        var rect = new PixelRect(0, 0, doc.Width, doc.Height);
+        ValidateGeometry(doc, rect);
+        var pixels = new byte[checked(doc.Width * doc.Height * 4)];
+        int offset = 0;
+        CompositeRows(doc, payloads, rect, checkBudget, row =>
+        {
+            row[1..].CopyTo(pixels.AsSpan(offset));
+            offset += row.Length - 1;
+        });
+        return pixels;
+    }
+
     private static string CompositeRows(NativePixelDocument doc,
         IReadOnlyDictionary<string, byte[]> payloads, PixelRect rect,
         Action checkBudget, WriteRow? writeRow)

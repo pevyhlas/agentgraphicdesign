@@ -22,6 +22,141 @@ public sealed class SemanticDesignTests : IDisposable
     private DesignReport Check() => Service.Run(new("check", Source)).Report;
 
     public SemanticDesignTests() => File.WriteAllText(Source, DesignCatalog.Example);
+
+    [Fact]
+    public void DefinitionImpactOverridesAndGuardedEditsRetainInstanceKeys()
+    {
+        var source = DesignCatalog.Example.Replace("\"row\":", """
+            "components":{"notice":{"defaults":{"gap":"space.sm"},"variants":{"quiet":{"titleColor":"ink.muted"}}}},"row":
+            """).Replace("\"card\":", "\"use\":\"notice\",\"card\":")
+            .Replace("\"title\":\"Recruit\"", "\"variant\":\"quiet\",\"title\":\"Recruit\"");
+        File.WriteAllText(Source, source);
+        var first = Service.Run(new("uses", Source, "components.notice"));
+        Assert.Equal(3, first.Report.Map.Length);
+        var change = new DesignRequest("preview", Source, Expected: first.Report.Revision, Edits:
+            [new("components.notice", new(Defaults: new(Gap: "space.md")))]);
+        var preview = Service.Run(change);
+        Assert.Equal(4, preview.Report.Changed.Length);
+        Assert.Equal(source, File.ReadAllText(Source));
+        Service.Run(change with { Action = "edit" });
+        Assert.Equal(source.Replace("\"defaults\":{\"gap\":\"space.sm\"}", "\"defaults\":{\"gap\":\"space.md\"}"), File.ReadAllText(Source));
+        var next = Service.Run(new("uses", Source, "components.notice"));
+        Assert.Equal(first.Report.Map.Select(m => m.Id), next.Report.Map.Select(m => m.Id));
+        Assert.Contains(next.Report.Findings, f => f.Target == "shop.recruit.title" && f.Rule == "color.role");
+        Assert.Throws<DocumentEngineException>(() => Service.Run(change));
+    }
+
+    [Fact]
+    public void ReuseMatchesColdEvaluationAndRechecksDependencies()
+    {
+        var service = new DesignService(_fonts, new SkiaRenderer(), reuse: new DesignReuse());
+        var request = new DesignRequest("preview", Source, "shop.rescue.title");
+        var first = service.Run(request);
+        var again = service.Run(request);
+        Assert.Equal(1, again.Report.ReusedEvaluations);
+        Assert.True(again.Report.ReusedPreview);
+        Assert.Equal(first.Thumbnail, again.Thumbnail);
+        Assert.Equal(Service.Run(request).Thumbnail, again.Thumbnail);
+        var edit = request with { Expected = first.Report.Revision, Edits = [new("shop.rescue.title", new(Text: "New"))] };
+        var warm = service.Run(edit);
+        var cold = Service.Run(edit);
+        Assert.True(warm.Report.ReusedLayouts > 0);
+        Assert.Equal(cold.Report.NativeSha256, warm.Report.NativeSha256);
+        Assert.Equal(cold.Report.Findings, warm.Report.Findings);
+        Assert.Equal(cold.Thumbnail, warm.Thumbnail);
+        File.WriteAllText(ThemeFile, DesignCatalog.Night.Replace("#F9FAFB", "#101828"));
+        var changed = service.Run(request);
+        Assert.False(changed.Report.ReusedPreview);
+        Assert.Equal(0, changed.Report.ReusedEvaluations);
+        Assert.Equal(Service.Run(request).Report.Findings, changed.Report.Findings);
+        Assert.Throws<DocumentEngineException>(() => service.Run(edit));
+    }
+
+    [Fact]
+    public void ReferenceReviewDistinguishesLayoutAndTypeFromArtisticJudgment()
+    {
+        var baseline = Path.Combine(_root, "approved.design.json");
+        File.WriteAllText(baseline, DesignCatalog.Example);
+        File.WriteAllText(Source, DesignCatalog.Example.Replace("space.md", "space.sm")
+            .Replace("\"Rescue\"", """{"text":"Rescue","type":"type.body"}"""));
+        var review = Service.Run(new("review", Source, "shop.rescue.title", Compare: [baseline], Preview: true));
+        Assert.Contains(review.Report.Findings, f => f.Rule == "reference.bounds");
+        Assert.Contains(review.Report.Findings, f => f.Rule == "reference.type");
+        Assert.Contains(review.Report.Findings, f => f.Rule == "hierarchy" && f.Incomplete);
+        Assert.NotNull(review.Thumbnail);
+        Assert.NotNull(review.Report.ArtisticReview);
+    }
+
+    private static JsonElement Sample(string name) => JsonSerializer.SerializeToElement(DesignCatalog.Guide).GetProperty(name);
+
+    [Fact]
+    public void LinkedCelsRetimingOnionAndVerifiedSheetSurviveReopen()
+    {
+        var file = Path.Combine(_root, "pulse.sprite.json");
+        var create = new DesignRequest("create", file, Input: Sample("sprite"));
+        if (!OperatingSystem.IsLinux())
+        {
+            Assert.Throws<DocumentEngineException>(() => Service.Run(create));
+            Assert.False(File.Exists(file));
+            return;
+        }
+        var first = Service.Run(create);
+        var input = JsonSerializer.Deserialize<JsonElement>("""
+            [{"target":"dim.glow","layer":{"key":"glow","shape":"ellipse","rect":[9,12,24,24],"color":"#20C997FF"}},
+             {"target":"idle.b","frame":{"key":"b","cel":"bright","ticks":14,"pivot":[24,24],"sockets":{"hand":[8,4]}}}]
+            """);
+        var request = new DesignRequest("preview", file, Expected: first.Report.Revision, Input: input);
+        var preview = Service.Run(request);
+        var frames = JsonSerializer.SerializeToElement(preview.Report.Cases[0], JsonSerializerOptions.Web).GetProperty("timeline");
+        Assert.Equal(29, frames[2].GetProperty("tick").GetInt32());
+        Assert.True(frames[0].GetProperty("pixelsChanged").GetInt32() > 0);
+        Assert.Equal(frames[0].GetProperty("pixelsChanged").GetInt32(), frames[2].GetProperty("pixelsChanged").GetInt32());
+        Assert.Equal(0, frames[1].GetProperty("pixelsChanged").GetInt32());
+        var saved = Service.Run(request with { Action = "edit" });
+        Assert.NotEqual(first.Report.Revision, saved.Report.Revision);
+        Assert.Throws<DocumentEngineException>(() => Service.Run(request));
+        Assert.NotEqual(Service.Run(new("preview", file, "idle.c")).Thumbnail, Service.Run(new("onion", file, "idle.c")).Thumbnail);
+        var output = Path.Combine(_root, "bundle");
+        Service.Run(new("export", file, Output: output));
+        Assert.Equal(preview.Thumbnail, File.ReadAllBytes(Path.Combine(output, "sheet.png")));
+        Assert.Equal(2, Directory.GetFiles(Path.Combine(output, "payload"), "*.png").Length);
+        Assert.Throws<DocumentEngineException>(() => Service.Run(new("export", file, Output: output)));
+    }
+
+    [Fact]
+    public void IndependentPaintLayersRespectSelectionsAndNativeCompositing()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        var file = Path.Combine(_root, "art.art.json");
+        var input = JsonSerializer.Deserialize<JsonElement>("""
+            {"version":1,"key":"badge","width":4,"height":4,"layers":[
+            {"key":"base","shape":"rect","rect":[0,0,4,4],"color":"#000000FF"},
+            {"key":"stamp","shape":"brush","rect":[0,0,1,1],"points":[[0,0],[1,1]],"filter":"invert",
+             "color":"#000000FF","selection":[1,1,1,1],"opacity":0.5}]}
+            """);
+        var result = Service.Run(new("create", file, Input: input, Preview: true));
+        using var bitmap = SkiaSharp.SKBitmap.Decode(result.Thumbnail!);
+        Assert.Equal(0, bitmap.GetPixel(0, 0).Red);
+        Assert.Equal(188, bitmap.GetPixel(1, 1).Red);
+        Service.Run(new("export", file, Output: Path.Combine(_root, "still")));
+        Assert.True(File.Exists(Path.Combine(_root, "still", "payload", "artifact.json")));
+    }
+
+    [Theory]
+    [InlineData("\"ticks\":15", "\"ticks\":1.5")]
+    [InlineData("\"ticks\":15", "\"ticks\":0")]
+    [InlineData("\"cel\":\"dim\"", "\"cel\":\"absent\"")]
+    [InlineData("\"key\":\"c\"", "\"key\":\"a\"")]
+    [InlineData("\"width\":48", "\"width\":8192")]
+    public void InvalidTimelineCannotPublish(string from, string to)
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        var file = Path.Combine(_root, "invalid.sprite.json");
+        var input = JsonSerializer.Deserialize<JsonElement>(Sample("sprite").GetRawText().Replace(from, to));
+        var error = Record.Exception(() => Service.Run(new("create", file, Input: input)));
+        Assert.True(error is JsonException or DocumentEngineException);
+        Assert.False(File.Exists(file));
+    }
     public void Dispose()
     {
         _fonts.Dispose();
