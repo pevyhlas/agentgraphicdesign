@@ -21,7 +21,7 @@ internal static class PngStructure
     // dimensions, 32 MiB, cooperative deadline) run this, so neither can silently drift.
     // checkBudget adds a cooperative deadline alongside cancellation; maxBytes caps input.
     internal static void ValidateBounded(ReadOnlySpan<byte> data, long width, long height,
-        CancellationToken ct, Action? checkBudget, long maxBytes, bool capture = false)
+        CancellationToken ct, Action? checkBudget, long maxBytes, bool capture = false, bool allowOpaqueRgb = false)
     {
         void Check()
         {
@@ -39,6 +39,7 @@ internal static class PngStructure
         var chunks = 0;
         var colorTags = 0;
         var metadataBytes = 0;
+        var rgb = false;
         var seenIdat = false;
         var hasIdatBytes = false;
         while (offset < data.Length)
@@ -102,7 +103,8 @@ internal static class PngStructure
                     };
                     if (!legalDepth || body[10] != 0 || body[11] != 0 || body[12] > 1)
                         throw Invalid();
-                    if (depth != 8 || color != 6 || body[12] != 0)
+                    rgb = capture && allowOpaqueRgb && color == 2;
+                    if (depth != 8 || (color != 6 && !rgb) || body[12] != 0)
                         throw Unsupported();
                     break;
                 case 0x73524742u: // sRGB
@@ -128,8 +130,8 @@ internal static class PngStructure
                     break;
                 // Review raw stored pixels only. Never interpret, expose or decompress
                 // renderer metadata. Import and artifact policies still reject it.
-                case 0x73424954u when capture: // Skia RGBA8 sBIT
-                    if (seenIdat || (colorTags & 8) != 0 || !body.SequenceEqual("\x08\x08\x08\x08"u8))
+                case 0x73424954u when capture: // Full precision only, one byte per channel.
+                    if (seenIdat || (colorTags & 8) != 0 || !body.SequenceEqual(rgb ? "\x08\x08\x08"u8 : "\x08\x08\x08\x08"u8))
                         throw Invalid();
                     colorTags |= 8;
                     break;

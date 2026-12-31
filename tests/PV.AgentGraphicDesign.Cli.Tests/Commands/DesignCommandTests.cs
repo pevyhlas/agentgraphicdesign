@@ -34,6 +34,28 @@ public sealed class DesignCommandTests : CommandTestBase
         Assert.Equal(1, diff.ExitCode);
         Assert.Equal(1, JsonSerializer.Deserialize<JsonElement>(diff.Output).GetProperty("report").GetProperty("counts").GetProperty("damaged").GetInt32());
         Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(damaged));
+        var theme = System.Text.Json.Nodes.JsonNode.Parse(guide.GetProperty("theme").GetRawText())!;
+        theme["roles"]!["card.hover"]!["background"] = "ink.muted";
+        File.WriteAllText(Path.Combine(TestDir, "night.theme.json"), theme.ToJsonString());
+        var counts = Run("build", file, "-o", "changed", "--previous", "first", "--expected", pin)
+            .GetProperty("report").GetProperty("counts");
+        Assert.Equal(2, counts.GetProperty("changed").GetInt32());
+        Assert.Equal(2, counts.GetProperty("reused").GetInt32());
+    }
+
+    [Fact]
+    public void InstalledWebGuideComparesRgbAndRgba()
+    {
+        var guide = RunCommand("design", "guide", "web");
+        Assert.Equal(0, guide.ExitCode);
+        var command = JsonSerializer.Deserialize<JsonElement>(guide.Output).GetProperty("cli").GetString()!;
+        File.WriteAllBytes(Path.Combine(TestDir, "actual.png"), Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGP8z8DAwMAAAAYIAQHLR3Z1AAAAAElFTkSuQmCC"));
+        File.WriteAllBytes(Path.Combine(TestDir, "approved.png"), Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP8z8Dwn4GBgQEADQUCAOAHawIAAAAASUVORK5CYII="));
+        var result = RunCommand(command.Split(' ')[1..]);
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal("pass", JsonSerializer.Deserialize<JsonElement>(result.Output).GetProperty("report").GetProperty("verdict").GetString());
     }
 
     [Fact]

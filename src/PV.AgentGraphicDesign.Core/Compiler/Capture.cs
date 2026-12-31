@@ -27,7 +27,7 @@ public sealed partial class DesignService
             if (!file.EndsWith(".png", StringComparison.Ordinal)) throw Invalid("Expected .png captures.");
             var path = Resolve(file);
             Probe(path, ct, paths);
-            return RuntimeReview.DecodeCapture(AtomicDocumentFile.ReadAllBytesBounded(path, 40 * 1024 * 1024, ct), ct);
+            return RuntimeReview.DecodeScreenshot(AtomicDocumentFile.ReadAllBytesBounded(path, 40 * 1024 * 1024, ct), ct);
         }
         var actual = Decode(request.Source);
         var expected = Decode(reference);

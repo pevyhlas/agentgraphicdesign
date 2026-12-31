@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 
 namespace PV.AgentGraphicDesign.Core.Artifacts;
 
-/// <summary>PNG-only RFC 1950/1951 verification over owned, PngStructure-validated RGBA8 bytes.</summary>
+/// <summary>PNG-only RFC 1950/1951 verification over validated RGBA8 or screenshot-only RGB8.</summary>
 internal static class PngRgbaVerifier
 {
     internal static string Verify(ReadOnlySpan<byte> png, long width, long height, Action checkBudget)
@@ -33,20 +33,21 @@ internal static class PngRgbaVerifier
         {
             if (size > 35 * 1024 * 1024)
                 throw Limit();
-        }, 4096 * 2160);
+        }, 4096 * 2160, png[25] == 2 ? 3 : 4); // IHDR color type, validated by PngStructure.
 
     private static DecodedPng Decode(ReadOnlySpan<byte> png, int width, int height,
-        Action checkBudget, Action<long> reserve, int maxPixels)
+        Action checkBudget, Action<long> reserve, int maxPixels, int channels = 4)
     {
         checkBudget();
         if (width is < 1 or > 8192 || height is < 1 or > 8192 || (long)width * height > maxPixels)
             throw Limit();
-        int rowBytes = checked(width * 4);
+        int rowBytes = checked(width * channels);
         int expected = checked(height * (1 + rowBytes));
-        reserve((long)rowBytes * height + 32_768 + 2L * rowBytes + 16_384);
-        var rgba = new byte[checked(rowBytes * height)];
+        int outputBytes = checked(width * height * 4);
+        reserve(outputBytes + 32_768L + 2L * rowBytes + 16_384);
+        var rgba = new byte[outputBytes];
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var decoder = new Decoder(png, rowBytes, expected, checkBudget, hash, rgba);
+        var decoder = new Decoder(png, rowBytes, expected, checkBudget, hash, rgba, channels);
         string digest = decoder.Verify();
         return new DecodedPng(rgba, digest);
     }
@@ -60,6 +61,7 @@ internal static class PngRgbaVerifier
         private readonly Action _checkBudget;
         private readonly IncrementalHash _hash;
         private readonly byte[]? _output;
+        private readonly int _channels;
         private int _outputOffset;
         private readonly int _expected;
         private readonly byte[] _history = new byte[32768];
@@ -77,7 +79,7 @@ internal static class PngRgbaVerifier
         private uint _adlerHigh;
 
         internal Decoder(ReadOnlySpan<byte> png, int rowBytes, int expected, Action checkBudget,
-            IncrementalHash hash, byte[]? output = null)
+            IncrementalHash hash, byte[]? output = null, int channels = 4)
         {
             _reader = new IdatReader(png, checkBudget);
             _row = new byte[rowBytes];
@@ -86,6 +88,7 @@ internal static class PngRgbaVerifier
             _checkBudget = checkBudget;
             _hash = hash;
             _output = output;
+            _channels = channels;
         }
 
         internal string Verify()
@@ -267,9 +270,9 @@ internal static class PngRgbaVerifier
                 var end = Math.Min(start + 1024, _row.Length);
                 for (var i = start; i < end; i++)
                 {
-                    var left = i < 4 ? 0 : _row[i - 4];
+                    var left = i < _channels ? 0 : _row[i - _channels];
                     var up = _previous[i];
-                    var corner = i < 4 ? 0 : _previous[i - 4];
+                    var corner = i < _channels ? 0 : _previous[i - _channels];
                     var predictor = _filter switch
                     {
                         0 => 0,
@@ -280,11 +283,29 @@ internal static class PngRgbaVerifier
                     };
                     _row[i] = unchecked((byte)(_row[i] + predictor));
                 }
-                _hash.AppendData(_row.AsSpan(start, end - start));
-                if (_output is not null)
-                    _row.AsSpan(start, end - start).CopyTo(_output.AsSpan(_outputOffset + start));
             }
-            _outputOffset += _row.Length;
+            if (_channels == 3)
+            {
+                // Keep both predictor rows in RGB. Expand only the completed row;
+                // the stream length, history and Adler checksum describe encoded bytes.
+                var target = _output!.AsSpan(_outputOffset, _row.Length / 3 * 4);
+                for (int i = 0, j = 0; i < _row.Length; i += 3, j += 4)
+                {
+                    if (j % 4096 == 0) Budget();
+                    target[j] = _row[i];
+                    target[j + 1] = _row[i + 1];
+                    target[j + 2] = _row[i + 2];
+                    target[j + 3] = 255;
+                }
+                _hash.AppendData(target);
+                _outputOffset += target.Length;
+            }
+            else
+            {
+                _hash.AppendData(_row);
+                if (_output is not null) _row.CopyTo(_output, _outputOffset);
+                _outputOffset += _row.Length;
+            }
             Budget();
             (_row, _previous) = (_previous, _row);
             _column = -1;

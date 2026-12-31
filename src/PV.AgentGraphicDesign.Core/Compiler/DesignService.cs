@@ -32,7 +32,8 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
 {
     private readonly IDesignSyntax _syntax = syntax ?? new JsonSyntax();
     private sealed record Inputs(Design Design, Theme Theme, Dictionary<string, LinkedPng> Images,
-        Dictionary<string, Artwork> Pins, ThemeException[] Exceptions, string ThemeRevision, string Revision);
+        Dictionary<string, Artwork> Pins, ThemeException[] Exceptions, string ThemeRevision, string Revision,
+        string NonThemeRevision);
 
     public static DesignRequest ReadRequest(string json) => JsonSerializer.Deserialize<DesignRequest>(json, JsonSyntax.Strict)
         ?? throw Invalid("Expected a design request.");
@@ -104,8 +105,9 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
             }
         }
         // The build identity covers the bundled font set. System fonts are never searched.
-        var identity = $"{typeof(DesignService).Module.ModuleVersionId}:{renderer.GetType().Module.ModuleVersionId}:{Hash(source)}:{themeRevision}:{assetHash}:{Hash(exceptions)}";
-        return new(design, theme, images, pins, waivers, themeRevision, Hash(Encoding.UTF8.GetBytes(identity + systemHash)));
+        var nonTheme = Fingerprint($"{typeof(DesignService).Module.ModuleVersionId}:{renderer.GetType().Module.ModuleVersionId}:{Hash(source)}:{assetHash}:{Hash(exceptions)}{systemHash}");
+        // Edits, waivers and interactive evaluations still depend on the complete theme.
+        return new(design, theme, images, pins, waivers, themeRevision, Fingerprint(nonTheme + themeRevision), nonTheme);
     }
 
     private static IEnumerable<Element> Elements(Element root) => root.Children.SelectMany(Elements).Prepend(root);

@@ -1,7 +1,7 @@
 # AGD Agent Authoring Guide
 
 The [experimental prereleases](https://github.com/pevyhlas/agentgraphicdesign/releases)
-target .NET 10 Linux x64. Current source builds report `1.0.0-experimental.3+<commit>`.
+target .NET 10 Linux x64. Current source builds report `1.0.0-experimental.4+<commit>`.
 See *Unreleased* in the [CHANGELOG](../CHANGELOG.md) and
 [still import](native-still-import.md).
 Start with `agd --version` and command help, or MCP initialization,
@@ -24,7 +24,8 @@ before experimental.3 lack project and capture actions; check the version first.
 | Task | Topic | First check |
 |---|---|---|
 | Change an existing family | `project` | Inspect its `.project.json`, then query impact. |
-| Diagnose a screenshot regression | `capture` | Compare equal-size RGBA8 captures before adjusting tolerances. |
+| Diagnose a screenshot regression | `capture` | Pair equal-size captures before adjusting tolerances. |
+| Review responsive pages | `web` | Match viewport, theme, scale and text zoom. Requires experimental.4. |
 | Start a screen or change one label | `compose`, `revise` | Inspect the target and use the returned design revision. |
 | Evaluate design intent | `theme-review`, `visual-review` | Test states and inspect the first finding. |
 | Edit artwork or linked frames | `sprites` | Inspect cel references before changing a shared cel. |
@@ -53,6 +54,7 @@ of `index.json`. For example, change only the hovered background:
 ```sh
 jq '.roles["card.hover"].background = "ink.muted"' night.theme.json > revised.json
 mv revised.json night.theme.json
+agd design impact ui.project.json --target card.hover | jq '.report.total'  # 2
 agd design diff ui.project.json --previous first --expected "$pin" | jq .report.counts
 agd design build ui.project.json --previous first --expected "$pin" -o next > next.receipt.json
 agd design build ui.project.json --target controls.shop.hover -o preview
@@ -60,10 +62,18 @@ agd design build ui.project.json -o cold > cold.receipt.json
 cmp cold/index.json next/index.json
 ```
 
-Check contrast before adoption: the light hover background above deliberately
-needs review. A build verifies production, while `design test` evaluates the
-theme. A theme file change invalidates every design using that file, even
-when one state looks identical. For MCP send `{"action":"build","source":"ui.project.json","previous":"first","expected":"<saved digest>","output":"next"}`
+On experimental.4 expect `changed: 2` and `unchanged: 2` from diff, then
+`changed: 2` and `reused: 2` from build. Experimental.3 rebuilds all four.
+File impact answers which outputs use the theme; pinned diff compares the
+effective bindings after overrides and color aliases resolve. A changed
+binding can still yield identical pixels. New producers rebuild on first use.
+Unused valid tokens leave PNGs reusable; invalid tokens still block expansion.
+
+Run `agd design test shop.design.json --states default,hover` again. The
+deliberately light hover background fails contrast. Restore the original
+theme with `jq .theme example.json > night.theme.json` and retest. Always
+inspect a design again after editing the theme to refresh the edit revision.
+For MCP send `{"action":"build","source":"ui.project.json","previous":"first","expected":"<saved digest>","output":"next"}`
 inside `request`. Read the report directly on MCP; the CLI wraps it in `report`.
 
 - `system:"common"` loads sibling `common.system.json`. Edit shared defaults
@@ -98,7 +108,8 @@ inside `request`. Read the report directly on MCP; the CLI wraps it in `report`.
 
 ### Compare runtime captures
 
-Supply top-left-origin, unscaled, noninterlaced RGBA8 PNGs. Use an approved
+Supply top-left-origin, unscaled, noninterlaced RGBA8 PNGs. Experimental.4
+also accepts opaque RGB8 screenshots. Use an approved
 runtime capture as reference. This example uses the two generations above:
 
 ```sh
@@ -120,6 +131,31 @@ left up to 512×512 of the selected region or first failing region.
 Use `--target shop.first` to choose the crop; all regions still count.
 Check the state, viewport and theme, correct the source and recapture.
 Readability, character and cohesion still require visual judgment.
+
+### Review a website
+
+Run `agd design guide web`. Capture the page with your existing browser tools.
+Pair each reference with a candidate at the same viewport, device pixel ratio,
+text zoom, theme, loaded fonts and interaction state. Disable animations and
+freeze variable content before capture. Compare phone, desktop, dark mode and
+enlarged text as separate pairs. AGD reads local files; it never opens a URL.
+
+```sh
+agd design capture actual.png --compare approved.png --preview > review.json
+jq '.report.cases[] | {target,severity,delta,correction}' review.json
+```
+
+In MCP, take `.request` from the web topic and send it as the `request` of
+`design`. With a 2× capture, a 100 CSS pixel span covers 200 image pixels.
+Use image coordinates for regions. RGB becomes opaque; a transparency key,
+palette or interlacing requires a fresh RGB8 or RGBA8 export. On a dimension
+mismatch, check wrapping and page height before recapturing. For long pages,
+capture matching sections within the [pixel limits](runtime-review.md#limits-and-host-evidence).
+
+Use the browser to check keyboard access, overflow, network requests and
+responsive image selection. For example, check that a hidden illustration
+isn't downloaded on a narrow phone. Use `assets build` for WebP variants,
+`web-icon` for SVG icons and `social-1200x630` for a share image canvas.
 
 The CLI and MCP `design` tool share one request vocabulary. Run `agd design guide`
 or send `{"request":{"action":"guide"}}` to see the installed examples.
@@ -268,7 +304,8 @@ No producer executes in AGD.
 
 The MCP SDK negotiates versions by default. When the Skills extension is
 advertised, `skills/list` offers `agd-compose`, `agd-revise`, `agd-theme-review`,
-`agd-visual-review`, `agd-sprites`, `agd-project` and `agd-capture`. `agd design guide` provides the same guidance offline.
+`agd-visual-review`, `agd-sprites`, `agd-project`, `agd-capture` and `agd-web`.
+`agd design guide index` lists available topics offline.
 
 ## Current Tools and Target
 

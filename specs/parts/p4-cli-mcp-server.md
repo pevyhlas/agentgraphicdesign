@@ -17,7 +17,8 @@ bounded steps (R-03, Q-03).
 ### Shared by both tools
 
 `design` exposes the [project and capture workflows](../../docs/agent-guide.md#production-workflows)
-through an offline topic index and packaged Skills. `DesignCommandTests` and
+through an offline topic index and packaged Skills. The `web` topic supplies
+a paired screenshot request and the corresponding CLI example. `DesignCommandTests` and
 `ProtocolTests` execute the same installed examples.
 
 - **P4.B-01 Registered surface matches the manifest**: every CLI command, MCP tool and MCP

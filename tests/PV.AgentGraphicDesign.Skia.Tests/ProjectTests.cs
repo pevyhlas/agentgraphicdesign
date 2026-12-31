@@ -111,6 +111,89 @@ public sealed class ProjectTests : IDisposable
     }
 
     [Fact]
+    public void HoverEditRebuildsOnlyItsScalesAndExpiresFullDesignGuard()
+    {
+        var source = FileAt("shop.design.json");
+        var theme = FileAt("night.theme.json");
+        var prior = Service.Run(new("inspect", source)).Report;
+        var pin = Build("first").Revision;
+        var config = JsonNode.Parse(File.ReadAllText(theme))!;
+        config["roles"]!["card.hover"]!["background"] = "ink.muted";
+        File.WriteAllText(theme, config.ToJsonString());
+        Assert.Equal(4, Service.Run(new("impact", Project, "night.theme.json")).Report.Total);
+        Assert.Equal(2, Service.Run(new("impact", Project, "card.hover")).Report.Total);
+        Assert.Throws<DocumentEngineException>(() => Service.Run(new("edit", source, Expected: prior.Revision,
+            Edits: [new("shop.recruit.title", new(Text: "Scout"))])));
+        var diff = Service.Run(new("diff", Project, Previous: FileAt("first"), Expected: pin)).Report;
+        Assert.Equal(["controls.shop.hover.1x", "controls.shop.hover.2x"], diff.Changed);
+        Assert.Equal(2, diff.Counts["unchanged"]);
+        var warm = Build("warm", pin);
+        Assert.Equal(diff.Changed, warm.Changed);
+        Assert.Equal(2, warm.Counts["reused"]);
+        Assert.Equal(Build("cold").Revision, warm.Revision);
+        foreach (var file in Directory.GetFiles(FileAt("cold")))
+            Assert.Equal(File.ReadAllBytes(file), File.ReadAllBytes(Path.Combine(FileAt("warm"), Path.GetFileName(file))));
+        Assert.NotEqual(File.ReadAllBytes(FileAt("first/controls.shop.hover.1x.png")),
+            File.ReadAllBytes(FileAt("warm/controls.shop.hover.1x.png")));
+    }
+
+    [Fact]
+    public void UnusedChangesStillInvalidateEditsAndInvalidTokensStillFail()
+    {
+        var source = FileAt("shop.design.json");
+        var prior = Service.Run(new("inspect", source)).Report;
+        var pin = Build("first").Revision;
+        var theme = FileAt("night.theme.json");
+        var config = JsonNode.Parse(File.ReadAllText(theme))!;
+        config["colors"]!["spare"] = "#112233";
+        File.WriteAllText(theme, config.ToJsonString());
+        Assert.Throws<DocumentEngineException>(() => Service.Run(new("edit", source, Expected: prior.Revision,
+            Edits: [new("shop.recruit.title", new(Text: "Scout"))])));
+        var warm = Build("warm", pin);
+        Assert.Equal(pin, warm.Revision);
+        Assert.Equal(4, warm.Counts["reused"]);
+        config["colors"]!["spare"] = "{spare}";
+        File.WriteAllText(theme, config.ToJsonString());
+        Assert.Contains("cyclic", Assert.Throws<DocumentEngineException>(() => Build("bad", pin)).Message);
+        Assert.False(Directory.Exists(FileAt("bad")));
+    }
+
+    [Theory]
+    [InlineData("alias", 2)]
+    [InlineData("override", 0)]
+    [InlineData("lineHeight", 4)]
+    [InlineData("radius", 2)]
+    [InlineData("spacing", 4)]
+    public void EffectiveInputsMatchFreshRendering(string change, int changed)
+    {
+        var theme = FileAt("night.theme.json");
+        var config = JsonNode.Parse(File.ReadAllText(theme))!;
+        var hover = config["roles"]!["card.hover"]!;
+        var colors = config["colors"]!;
+        colors["accent"] = "{surface.card}";
+        colors["highlight"] = "{accent}";
+        hover["background"] = "highlight";
+        config["spacing"]!["curve"] = 6;
+        hover["radius"] = "curve";
+        File.WriteAllText(theme, config.ToJsonString());
+        var pin = Build("first").Revision;
+        switch (change)
+        {
+            case "alias": colors["accent"] = "{ink.muted}"; break;
+            case "override": hover["gap"] = "space.lg"; break; // notice supplies its own gap
+            case "lineHeight": config["type"]!["type.body"]!["lineHeight"] = 1.5; break;
+            case "radius": config["spacing"]!["curve"] = 10; break;
+            case "spacing": config["spacing"]!["space.md"] = 20; break;
+        }
+        File.WriteAllText(theme, config.ToJsonString());
+        var result = Build("warm", pin);
+        Assert.Equal(changed, result.Changed.Length);
+        Assert.Equal(Build("cold").Revision, result.Revision);
+        foreach (var file in Directory.GetFiles(FileAt("cold")))
+            Assert.Equal(File.ReadAllBytes(file), File.ReadAllBytes(Path.Combine(FileAt("warm"), Path.GetFileName(file))));
+    }
+
+    [Fact]
     public void DamageRepairsButPairedIndexSubstitutionRefusesBeforePublication()
     {
         var pin = Build("first").Revision;

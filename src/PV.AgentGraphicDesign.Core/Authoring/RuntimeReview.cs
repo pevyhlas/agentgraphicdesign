@@ -21,7 +21,13 @@ public static class RuntimeReview
 {
     private const int MaxPixels = 4096 * 2160;
 
-    public static RgbaImage DecodeCapture(ReadOnlySpan<byte> png, CancellationToken ct = default)
+    public static RgbaImage DecodeCapture(ReadOnlySpan<byte> png, CancellationToken ct = default) =>
+        Decode(png, ct, allowOpaqueRgb: false);
+
+    internal static RgbaImage DecodeScreenshot(ReadOnlySpan<byte> png, CancellationToken ct) =>
+        Decode(png, ct, allowOpaqueRgb: true);
+
+    private static RgbaImage Decode(ReadOnlySpan<byte> png, CancellationToken ct, bool allowOpaqueRgb)
     {
         ct.ThrowIfCancellationRequested();
         if (png.Length > 40 * 1024 * 1024)
@@ -38,7 +44,8 @@ public static class RuntimeReview
             if (Stopwatch.GetElapsedTime(start) > TimeSpan.FromSeconds(15))
                 throw Limit();
         }
-        PngStructure.ValidateBounded(owned, width, height, ct, Check, 40 * 1024 * 1024, capture: true);
+        PngStructure.ValidateBounded(owned, width, height, ct, Check, 40 * 1024 * 1024,
+            capture: true, allowOpaqueRgb: allowOpaqueRgb);
         var decoded = PngRgbaVerifier.DecodeCapture(owned, width, height, Check);
         return new RgbaImage(width, height, decoded.Rgba);
     }

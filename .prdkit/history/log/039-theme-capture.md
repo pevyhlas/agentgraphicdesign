@@ -1,0 +1,1 @@
+- 2026-12-31 039-theme-capture: Reuse PNGs by theme bindings and compare RGB screenshots — R-14, Q-01–04 — implemented, consumer trials pending — #34

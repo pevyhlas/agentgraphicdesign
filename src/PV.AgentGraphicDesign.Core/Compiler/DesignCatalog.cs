@@ -24,6 +24,7 @@ public static class DesignCatalog
             {
                 sources = new[] { ".design.json", ".agd.json" },
                 output = "PNG, 1..4x, optional slice margins",
+                capture = "Equal-size noninterlaced RGB8 or RGBA8 PNG screenshots",
                 system = "card styles, colors, type, spacing, radii, states",
                 unsupported = "custom shaders, animated families, automatic art approval"
             }
@@ -39,6 +40,12 @@ public static class DesignCatalog
             theme = Json(Night.Replace("\"roles\":{", "\"roles\":{\"card.hover\":{\"background\":\"surface.canvas\",\"padding\":\"space.md\",\"gap\":\"space.sm\",\"radius\":\"space.sm\"},"))
         };
         if (topic == "capture") return new { instructions, input = Json(CaptureExample) };
+        if (topic == "web") return new
+        {
+            instructions,
+            request = new { action = "capture", source = "actual.png", compare = new[] { "approved.png" }, preview = true },
+            cli = "agd design capture actual.png --compare approved.png --preview"
+        };
         return new { instructions };
     }
 
@@ -79,7 +86,8 @@ public static class DesignCatalog
     {
         ["agd-project"] = "Build asset families from an existing project. Use design with action guide and target project for examples. Save project, system, design and theme as ui.project.json, common.system.json, shop.design.json and night.theme.json. Inspect ui.project.json; impact with target components.notice or a project-relative file path. Build with output first. Keep the returned revision independently. After edits diff with previous:first and expected:<revision>, then build with those fields and output second. Damaged PNGs fail diff; build into a fresh directory to repair. If the index changed, omit both fields for a cold build. A target such as controls.shop builds only that subset. Review all affected states.",
         ["agd-capture"] = "Measure runtime PNG changes. Send design {\"action\":\"capture\",\"source\":\"actual.png\",\"compare\":[\"approved.png\"],\"preview\":true}. Read cases and inspect the first failing crop. For named regions set input to " + CaptureExample +
-            " Use equal size captures. Match viewport, state and theme before changing tolerances. Recheck failures and judge readability separately.",
+            " Use equal-size noninterlaced RGB8 or RGBA8 PNGs. Match viewport, state and theme before changing tolerances. Recheck failures and judge readability separately.",
+        ["agd-web"] = "Compare supplied website screenshots with design action capture. Pair actual.png and approved.png at identical pixel dimensions, viewport, device scale, text zoom, fonts, theme and state. Use RGB8 or RGBA8 PNG; RGB is opaque. Check phone and desktop separately. Review cases and crop; fix the source and recapture before raising tolerance. Check accessibility and network requests separately. For a theme edit, use project impact on the role or token, then pinned diff for changed targets. Run design test for contrast. Keep assets build for WebP and web-icon for SVG.",
         ["agd-compose"] = "Compose a keyed design from a hierarchy and copy. Use design with request.action=create, source=shop.design.json, input=" + Example +
             " Choose row or column for equal tracks. Use inspect for keys and effective bindings. Define a shared card style in components, name it with use and select a variant. Query uses with target components.name before changing defaults.",
         ["agd-revise"] = """
@@ -87,7 +95,7 @@ public static class DesignCatalog
             {"action":"edit","source":"shop.design.json","expected":"<revision>","edits":[{"target":"shop.rescue.title","set":{"text":"Rescue party"}}],"preview":true}.
             Review changed bounds. On conflict re-read. Use preview instead of edit for an unsaved trial.
             """,
-        ["agd-theme-review"] = "Check a design against its theme. Use design with action check. Review missing evidence and role differences. Remove accidental title overrides with set.inherit=true. Use test with widths and themes before export.",
+        ["agd-theme-review"] = "Check a design against its theme. Use design with action check. Review missing evidence and role differences. Remove accidental title overrides with set.inherit=true. Use test with widths and themes before export. After a theme edit, inspect the design for effective properties and a fresh revision. Project impact lists possible users; diff with previous and its saved digest identifies targets to rebuild.",
         ["agd-visual-review"] = "Compare a design with reference screens. Run design action review with compare:[\"approved.design.json\"] and preview:true. Inspect named slots, compare layout and type, request a crop with target and judge hierarchy and illustration style. Keep the semantic source for further edits.",
         ["agd-sprites"] = "Use design guide for artwork and sprite examples. Create .art.json layers for a still or .sprite.json clips for motion. Reuse cel keys to link frames. Inspect, trial a replacement with preview, expected revision and input, then edit. Review onion at clip.frame. Export to a fresh directory, retain map.json and verify payload/artifact.json."
     };

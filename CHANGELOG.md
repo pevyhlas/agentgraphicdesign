@@ -6,8 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Unreleased
 
-Candidate builds report version `1.0.0-experimental.3` followed by `+<commit>`; quote the
+Candidate builds report version `1.0.0-experimental.4` followed by `+<commit>`; quote the
 full `agd --version` string when reporting a problem.
+
+### Changed
+
+- A theme edit rebuilds project PNGs according to each target's effective bindings.
+  Refresh the design revision after every theme edit. Rebuild once with the new
+  producer before measuring incremental reuse.
+- `design capture` accepts opaque RGB8 screenshots alongside RGBA8. Read
+  `agd design guide web` for viewport pairing and troubleshooting. Artifact
+  verification, import and motion sheets retain their RGBA8 requirements.
+
+## 1.0.0-experimental.3 — 2026-12-31
 
 ### Added
 
