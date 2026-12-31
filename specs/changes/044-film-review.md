@@ -50,10 +50,6 @@ cache state through explicit frame ranges.
 
 ## Tasks
 
-- [ ] T001 .8 ordered review, storyboard and reusable safe artwork; design; sequence controls
-- [ ] T002 .9 cuts, fades, compositing and movie; T001; decode oracle
-- [ ] T003 .10 independent camera moves, animated overlays, audio and selective iteration; T002; timeline controls
-- [ ] T004 installed trial, guides and evidence; T003; parity and efficiency
 
 ## Checks
 
@@ -66,19 +62,19 @@ adoption and doctor, CI and independent design and implementation reviews.
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
-| A1 | P1.2.B-02 | ordered storyboards, holes block production, duplicate, freeze, abrupt change and safe margin controls | 0 | NOT_RUN |
-| A2 | Q-01, Q-02 | independently decode 15 seconds (450 frames at 30 fps) with synchronous audio, verify cuts, fades, overlays and deterministic master | 0 | NOT_RUN |
-| A3 | Q-03, Q-04 | camera and independent overlay endpoints, exact cue samples, range vs cold, malformed, oversized, cancellation and confined paths | 0 | NOT_RUN |
-| A4 | P4.B-02 | installed CLI/MCP parity, guides and Skill, copied multi-size and promotional trials | 0 | NOT_RUN |
-| A5 | R-03 | compare manual and integrated commands, preparation, time and matching outputs | 0 | NOT_RUN |
+| A1 | P1.2.B-02 | FilmTests, gap refusal and 450-frame diagnostic log | 1 | PASS |
+| A2 | Q-01, Q-02 | independently decoded 450 frames, 720000 PCM samples, 451 identical master files plus AVI on clean rebuild | 1 | PASS |
+| A3 | Q-03, Q-04 | FilmTests, MCP confinement and 25 exact frames plus PCM through the impact | 1 | PASS |
+| A4 | P4.B-02 | installed 15c44bd, 11 matching CLI/MCP indexes, 120 promotional frames | 2 | PASS |
+| A5 | R-03 | five matched RGBA frames on black; six commands vs one, 0.058 vs 0.249 s | 1 | PASS |
 
 ## State
 
-**Step**: design
-**Waiting on**: independent review
-**Next**: T001 first to validate the input before production.
-Branch 044-film-review, no PR. Standing branch and PR authority; merge
-conditional on review and CI. No release or deployment. No holds or runtime attempts.
+**Step**: review
+**Waiting on**: independent implementation review and CI
+**Next**: conditional integration only. No release or deployment.
+The first package attempt caught stale version and resource inventories.
+Corrected in 15c44bd. See PR for evidence and separate external encode limits.
 Design round one requested camera motion, compiler seam, gap policy and exact
 duration; first correction also splits the film topic from semantic authoring.
 <!-- Keep remaining obligations here. Link evidence; don't transcribe the PR timeline. -->
