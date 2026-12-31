@@ -78,16 +78,16 @@ Independent design, code, architecture, safety, license, operations and verifica
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
-| A1 | R-14, Q-01, Q-02 | composition pixels, dimensions, encodings, metadata and repeat parity | 0 | NOT_RUN |
-| A2 | Q-02–04 | matrix cells, screenshot changes, invalid and oversized inputs and publication | 0 | NOT_RUN |
-| A3 | Q-03 | large batch, limits, confirmed project byte parity | 0 | NOT_RUN |
-| A4 | C-04 | installed CLI/MCP, guide and package checks | 0 | NOT_RUN |
+| A1 | R-14, Q-01, Q-02 | Linux 378731b repeat parity, eight responsive WebPs, three circular composites; focused quality and focus tests | 2 | PASS |
+| A2 | Q-02–04 | Four screenshot pairs; matrix zoom, hidden RGB, limits and publication fixtures after correcting hidden pixel input | 2 | PASS |
+| A3 | Q-03 | 295 unchanged files in one manifest, 512/513 limit, 510 reused with exact cold parity | 1 | PASS |
+| A4 | C-04 | 378731b: 3,782 Linux tests and 117 installed checks. Portability inventory corrected and rechecked locally | 2 | PASS |
 
 ## State
 
-**Step**: design
-**Waiting on**: nothing
-**Next**: Independent design review; 040-delivery-boards. No release authorization.
+**Step**: review
+**Waiting on**: final independent review and CI
+**Next**: Close for review of [PR 35](https://github.com/pevyhlas/agentgraphicdesign/pull/35). No release authorization.
 <!-- Keep remaining obligations here. Link evidence; don't transcribe the PR timeline. -->
 <!-- Set Step to specified for a spec-only PR that leaves delivery tasks open (workflows/change.md). -->
 <!-- For a T3 spec record newly delegating delivery: **Feature status**: pending -->

@@ -1,9 +1,11 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using PV.AgentGraphicDesign.Core.Assets;
 using PV.AgentGraphicDesign.Core.Authoring;
 using PV.AgentGraphicDesign.Core.Compiler;
 using PV.AgentGraphicDesign.Core.Motion;
 using PV.AgentGraphicDesign.Core.Rendering;
+using PV.AgentGraphicDesign.Core.Tests.Rendering;
 using PV.AgentGraphicDesign.Skia;
 using Xunit;
 
@@ -69,6 +71,41 @@ public sealed class DeliveryTests : IDisposable
     }
 
     [Fact]
+    public void FocusClipsAndCircleUsesOnlyTheInsetArea()
+    {
+        var recipe = Recipe("""
+            "outputs":{
+              "left":{"layers":[{"input":"front","fit":"cover","focus":[0,0]}],"canvas":[1,1],"widths":[1]},
+              "center":{"layers":[{"input":"front","fit":"cover"}],"canvas":[1,1],"widths":[1]},
+              "disc":{"layers":[{"input":"back","fit":"circle","padding":1}],"canvas":[6,6],"widths":[6]}}
+            """);
+        Assert.True(Run(recipe).Saved);
+        RgbaImage Image(string file) => RuntimeReview.DecodeCapture(File.ReadAllBytes(At("out/" + file + ".png")));
+        Assert.Equal(0, Image("left-1").Alpha(0, 0));
+        Assert.Equal(128, Image("center-1").Alpha(0, 0));
+        var disc = Image("disc-6");
+        Assert.Equal(0, disc.Alpha(0, 2));
+        Assert.Equal(255, disc.Alpha(1, 2));
+        Assert.Equal(255, disc.Alpha(4, 2));
+        Assert.Equal(0, disc.Alpha(5, 2));
+    }
+
+    [Theory]
+    [InlineData("jpeg")]
+    [InlineData("webp")]
+    public void LossyQualityReachesEncoder(string format)
+    {
+        var recipe = Recipe("""
+            "outputs":{"card":{"layers":[{"input":"front"}],"background":"#00ff00",
+              "format":"FORMAT","quality":5,"widths":[90]}}
+            """.Replace("FORMAT", format));
+        Assert.True(Run(recipe).Saved);
+        Assert.True(Run(recipe.Replace("quality\":5", "quality\":98"), "high").Saved);
+        var file = "/card-90." + format;
+        Assert.NotEqual(File.ReadAllBytes(At("out" + file)), File.ReadAllBytes(At("high" + file)));
+    }
+
+    [Fact]
     public void OriginalComparisonSeesHiddenRgbAndBlocksPublication()
     {
         // Independent straight RGBA fixtures: red 9 vs 8, alpha zero.
@@ -105,19 +142,50 @@ public sealed class DeliveryTests : IDisposable
     }
 
     [Fact]
-    public void ValidateEvenUnusedInputAndRefuseEscapeLinkCancellationAndDuplicates()
+    public void ValidateEvenUnusedInputAndRefuseEscapeCancellationAndDuplicates()
     {
         var recipe = Recipe(""" "outputs":{"mark":{"layers":[{"input":"back"}],"widths":[16]}} """);
         Assert.Throws<DocumentEngineException>(() => Run(recipe.Replace("front.png", "back.png")));
         Assert.Throws<DocumentEngineException>(() => Run(recipe.Replace("front.png", "../front.png")));
         Assert.Throws<JsonException>(() => Run(recipe.Replace("\"version\":1", "\"version\":1,\"version\":1")));
         Assert.Throws<OperationCanceledException>(() => Run(recipe, ct: new(true)));
-        if (OperatingSystem.IsLinux())
-        {
-            File.CreateSymbolicLink(At("link.png"), At("front.png"));
-            Assert.Throws<DocumentEngineException>(() => Run(recipe.Replace("front.png", "link.png")));
-        }
         Assert.False(Directory.Exists(At("out")));
+    }
+
+    [UnixInspectionFact]
+    public void RejectLinkedPlateEvenWithMatchingHash()
+    {
+        var recipe = Recipe(""" "outputs":{"mark":{"layers":[{"input":"back"}],"widths":[16]}} """);
+        File.CreateSymbolicLink(At("link.png"), At("front.png"));
+        Assert.Throws<DocumentEngineException>(() => Run(recipe.Replace("front.png", "link.png")));
+        Assert.False(Directory.Exists(At("out")));
+    }
+
+    [Fact]
+    public async Task LargeManifestCountsRepeatedSourcesAndSpriteMembersBeforeLoading()
+    {
+        var assets = Enumerable.Range(0, 512).Select(i => new { source = "icon.json", output = $"generated/{i}.svg" }).ToArray();
+        var engine = new DocumentEngine(renderer: new SkiaRenderer());
+        var pipeline = new AssetPipeline(engine, new VectorAssetProducer(engine));
+        var manifest = At("assets.json");
+        File.WriteAllText(manifest, JsonSerializer.Serialize(new
+        {
+            version = 1,
+            outputRoot = "generated",
+            assets,
+            sprites = new[] { new { sources = new[] { "missing.json" }, output = "generated/sprite.svg" } }
+        }));
+        Assert.Equal(EngineErrors.ResourceLimit,
+            (await Assert.ThrowsAsync<DocumentEngineException>(() => pipeline.RunAsync(manifest, false))).Code);
+        Assert.False(Directory.Exists(At("generated")));
+        var document = engine.CreateDocument("icon", 24, 24);
+        engine.AddNode(document, null, new() { Type = "rectangle", Name = "ink", Width = 24, Height = 24, Fill = "#000000" });
+        File.WriteAllText(At("icon.json"), engine.ToJson(document));
+        File.WriteAllText(manifest, JsonSerializer.Serialize(new { version = 1, outputRoot = "generated", assets }));
+        var result = await pipeline.RunAsync(manifest, false);
+        Assert.Equal(512, result.Files.Count);
+        Assert.True(result.Success);
+        Assert.True((await pipeline.RunAsync(manifest, true)).Success);
     }
 
     public void Dispose()

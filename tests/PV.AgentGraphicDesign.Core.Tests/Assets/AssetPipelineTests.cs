@@ -661,29 +661,6 @@ public sealed class AssetPipelineTests : IDisposable
     }
 
     [Fact]
-    public async Task LargeManifestCountsRepeatedSourcesAndSpriteMembersBeforeLoading()
-    {
-        var assets = Enumerable.Range(0, 512).Select(i => new { source = "icon.json", output = $"generated/{i}.svg" }).ToArray();
-        var pipeline = CreatePipeline(_engine);
-        var manifest = Manifest(JsonSerializer.Serialize(new
-        {
-            version = 1,
-            outputRoot = "generated",
-            assets,
-            sprites = new[] { new { sources = new[] { "missing.json" }, output = "generated/sprite.svg" } }
-        }));
-        Assert.Equal(EngineErrors.ResourceLimit,
-            (await Assert.ThrowsAsync<DocumentEngineException>(() => pipeline.RunAsync(manifest, false))).Code);
-        Assert.False(Directory.Exists(Full("generated")));
-        Save("icon.json", Document("icon"));
-        manifest = Manifest(JsonSerializer.Serialize(new { version = 1, outputRoot = "generated", assets }));
-        var result = await pipeline.RunAsync(manifest, false);
-        Assert.Equal(512, result.Files.Count);
-        Assert.True(result.Success);
-        Assert.True((await pipeline.RunAsync(manifest, true)).Success);
-    }
-
-    [Fact]
     public async Task ManifestAndBatchInputLimits_AreEnforcedBeforeLoading()
     {
         var manifest = Manifest(new string(' ', AssetPipeline.MaxManifestBytes + 1));
