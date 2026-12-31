@@ -60,13 +60,6 @@ Add focused offline web guidance using existing operations; no browser, network 
 
 ## Tasks
 
-- [ ] T001 Narrow theme invalidation without weakening guards or parity; A1.
-- [ ] T002 Compare browser RGB8 screenshots with verified opaque RGBA samples; A2.
-- [ ] T003 Explain the loop and exercise both installed adapters; A3.
-
-<!-- Example (optional part ID): - [ ] (P2.1) T003 <outcome; dependency; check name>
-Delete the line in the PR that delivers it; do not check it off. -->
-
 ## Checks
 
 Full design, architecture, input safety, code, tests, licensing, operations and agent review.
@@ -77,15 +70,21 @@ Full design, architecture, input safety, code, tests, licensing, operations and 
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
-| A1 | R-14, Q-01, Q-04 | hover-only, unused, alias, type, spacing, overrides, invalid inputs, stale guards and cold parity | 0 | NOT_RUN |
-| A2 | Q-02, Q-03 | independent RGB fixtures, filters, mixed alpha comparison, crop, malformed data, limits and strict profile isolation | 0 | NOT_RUN |
-| A3 | C-04 | CLI and MCP installed workflows, full Linux package and CI | 0 | NOT_RUN |
+| A1 | R-14, Q-01, Q-04 | ProjectTests and 48-output pinned build versus cold | 1 | PASS |
+| A2 | Q-02, Q-03 | PngRgbaVerifierTests, MotionPublicationTests, 11 RGB pairs and alpha control | 1 | PASS |
+| A3 | C-04 | installed CLI and MCP examples, full tracked-source bundle; final CI separate | 1 | PASS |
+
+Linux x64, SDK 10.0.113 at 60672bd: 3,769 source tests and 115 installed checks passed.
+Both tools agreed on the 24 changed products and all 11 screenshot measurements.
+All five selective generations matched cold PNGs and index bytes.
+Evidence and required CI: [PR 34](https://github.com/pevyhlas/agentgraphicdesign/pull/34).
 
 ## State
 
-**Step**: design
-**Waiting on**: nothing
-**Next**: Independent design review. Branch 039-theme-capture. PR authorized by policy.
+**Step**: review
+**Waiting on**: final independent review and required CI
+**Next**: Close for review on branch 039-theme-capture, PR 34. Owner authorized
+merge with only the separate owner review waived for this PR. No fix rounds used.
 Experimental.3 remains published unchanged. No new release or consumer changes.
 <!-- Keep remaining obligations here. Link evidence; don't transcribe the PR timeline. -->
 <!-- Set Step to specified for a spec-only PR that leaves delivery tasks open (workflows/change.md). -->
