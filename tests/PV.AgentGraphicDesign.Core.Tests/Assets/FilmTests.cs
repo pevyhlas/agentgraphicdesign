@@ -123,6 +123,19 @@ public sealed class FilmTests : IDisposable
         Assert.Equal(6400, pcm.Length);
         Assert.Equal(0x1234, BitConverter.ToInt16(pcm));
         Assert.Equal(pcm, File.ReadAllBytes(At("full/audio.wav"))[(44 + 12800)..]);
+        Run("slice", """{"mode":"avi","start":4,"count":2}""");
+        var movie = File.ReadAllBytes(At("slice/movie.avi"));
+        Assert.Equal(2, BitConverter.ToInt32(movie, 56));
+        var index = movie.Length - 64;
+        var baseOffset = movie.AsSpan().IndexOf("movi"u8);
+        for (int i = 0; i < 4; i++)
+        {
+            var entry = index + 16 * i;
+            var chunk = baseOffset + BitConverter.ToInt32(movie, entry + 8);
+            Assert.True(movie.AsSpan(chunk, 4).SequenceEqual(i % 2 == 0 ? "00dc"u8 : "01wb"u8));
+            Assert.Equal(BitConverter.ToInt32(movie, entry + 12), BitConverter.ToInt32(movie, chunk + 4));
+            if (i % 2 == 1) Assert.True(movie.AsSpan(chunk + 8, 3200).SequenceEqual(pcm.AsSpan(i / 2 * 3200, 3200)));
+        }
         var duplicate = _film["audio"]![0]!.DeepClone();
         duplicate["key"] = "other";
         _film["audio"]!.AsArray().Add(duplicate);
@@ -130,6 +143,33 @@ public sealed class FilmTests : IDisposable
         _film["audio"] = null;
         shot["camera"]!["to"]!["x"] = 17;
         Assert.Throws<DocumentEngineException>(() => Run("bad"));
+        Assert.False(Directory.Exists(At("bad")));
+    }
+
+    [Fact]
+    public void ProductionValidatesTheSelectedRangeAndUsesInclusiveFadeEndpoints()
+    {
+        var shot = _film["shots"]![0]!;
+        shot["frames"]!.AsObject().Remove("0");
+        var white = shot["frames"]!["3"]!;
+        shot["frames"]!["1"] = white.DeepClone();
+        shot["frames"]!["2"] = white.DeepClone();
+        shot["fadeOut"] = 3;
+        const string slice = """{"mode":"frames","start":1,"count":3}""";
+        Run("ok", slice);
+        byte Value(int i) => RuntimeReview.DecodeScreenshot(File.ReadAllBytes(At($"ok/frame-000{i}.png")), default).Pixels.Span[0];
+        Assert.Equal(255, Value(1));
+        Assert.InRange(Value(2), (byte)126, (byte)128);
+        Assert.Equal(0, Value(3));
+        Assert.Throws<DocumentEngineException>(() => Run("bad", """{"mode":"avi","start":3,"count":4}"""));
+        shot["fadeIn"] = 2;
+        Assert.Throws<DocumentEngineException>(() => Run("bad", slice));
+        shot["fadeIn"] = 0;
+        shot["frames"]!["2"] = Pin("small.png", PaintEngine.Png(2, 2, new byte[16], default));
+        Assert.Throws<DocumentEngineException>(() => Run("bad", slice));
+        Assert.Throws<DocumentEngineException>(() => Run("bad"));
+        shot["frames"]!["2"]!["sha256"] = "invalid";
+        Assert.Throws<DocumentEngineException>(() => Run("bad", slice));
         Assert.False(Directory.Exists(At("bad")));
     }
 

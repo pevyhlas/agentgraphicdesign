@@ -830,7 +830,7 @@ public partial class ProtocolTests : IDisposable
             JsonNode.Parse(capabilities.GetProperty("platform").GetRawText())!.ToJsonString());
         Assert.False(capabilities.TryGetProperty("supportedPlatform", out _));
         Assert.False(capabilities.TryGetProperty("currentPlatformMatches", out _));
-        Assert.StartsWith("1.0.0-experimental.7", capabilities.GetProperty("version").GetString());
+        Assert.StartsWith("1.0.0-experimental.10+", capabilities.GetProperty("version").GetString());
         Assert.Equal(1, capabilities.GetProperty("formats").GetProperty("matrix").GetInt32());
         Assert.Equal(1, capabilities.GetProperty("formats").GetProperty("film").GetInt32());
         Assert.Equal(1, capabilities.GetProperty("formats").GetProperty("workflow").GetInt32());

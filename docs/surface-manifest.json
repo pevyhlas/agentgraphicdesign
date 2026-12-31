@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "version": "1.0.0-experimental.7",
+  "version": "1.0.0-experimental.10",
   "description": "Registration inventory tested against CLI Program.cs, MCP tool attributes, and MCP resource attributes",
   "cliBranches": ["assets", "path", "pixels", "tokens"],
   "cliCommands": [
@@ -97,7 +97,7 @@
     { "name": "export_pixel_asset", "method": "ExportPixelAsset", "title": "Export Pixel Asset" },
     { "name": "check_pixel_export", "method": "CheckPixelExport", "title": "Check Pixel Export" }
   ],
-  "skillResources": ["skill://agd-matrix/SKILL.md", "skill://agd-workflow/SKILL.md", "skill://agd-delivery/SKILL.md", "skill://agd-project/SKILL.md", "skill://agd-capture/SKILL.md", "skill://agd-web/SKILL.md", "skill://agd-compose/SKILL.md", "skill://agd-revise/SKILL.md", "skill://agd-theme-review/SKILL.md", "skill://agd-visual-review/SKILL.md", "skill://agd-sprites/SKILL.md"],
+  "skillResources": ["skill://agd-film/SKILL.md", "skill://agd-matrix/SKILL.md", "skill://agd-workflow/SKILL.md", "skill://agd-delivery/SKILL.md", "skill://agd-project/SKILL.md", "skill://agd-capture/SKILL.md", "skill://agd-web/SKILL.md", "skill://agd-compose/SKILL.md", "skill://agd-revise/SKILL.md", "skill://agd-theme-review/SKILL.md", "skill://agd-visual-review/SKILL.md", "skill://agd-sprites/SKILL.md"],
   "mcpResources": [
     { "uri": "agd://schema", "name": "agd-schema", "method": "Schema", "mimeType": "application/schema+json", "source": "schemas/agd-document.schema.json" },
     { "uri": "agd://format", "name": "agd-format", "method": "Format", "mimeType": "text/markdown", "source": "docs/format.md" },
