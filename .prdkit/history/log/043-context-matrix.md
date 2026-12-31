@@ -1,0 +1,1 @@
+- 2026-12-31 043-context-matrix: Review pinned captures by size, theme and state — P1.2.B-02, P4.B-02 — Linux and offline browser verified — #38
