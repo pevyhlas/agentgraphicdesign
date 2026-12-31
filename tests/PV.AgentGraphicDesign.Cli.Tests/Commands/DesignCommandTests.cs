@@ -28,6 +28,12 @@ public sealed class DesignCommandTests : CommandTestBase
         var fail = RunCommand("design", "capture", actual, "--compare", "first/controls.shop.hover.1x.png", "--input", rules, "--preview");
         Assert.Equal(1, fail.ExitCode);
         Assert.NotEmpty(JsonSerializer.Deserialize<JsonElement>(fail.Output).GetProperty("thumbnail").GetBytesFromBase64());
+        var damaged = Path.Combine(TestDir, "first", "controls.shop.hover.1x.png");
+        File.WriteAllBytes(damaged, [1]);
+        var diff = RunCommand("design", "diff", file, "--previous", "first", "--expected", pin);
+        Assert.Equal(1, diff.ExitCode);
+        Assert.Equal(1, JsonSerializer.Deserialize<JsonElement>(diff.Output).GetProperty("report").GetProperty("counts").GetProperty("damaged").GetInt32());
+        Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(damaged));
     }
 
     [Fact]

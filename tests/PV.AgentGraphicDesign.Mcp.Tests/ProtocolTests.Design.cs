@@ -74,6 +74,12 @@ public partial class ProtocolTests
         });
         Assert.True(result.GetProperty("isError").GetBoolean());
         Assert.Equal("image", result.GetProperty("content")[1].GetProperty("type").GetString());
+        var missing = Path.Combine(_testDir, "first", "controls.shop.hover.1x.png");
+        File.Delete(missing);
+        var broken = await Run(new { action = "diff", source, previous = "first", expected });
+        Assert.True(broken.GetProperty("isError").GetBoolean());
+        Assert.Equal(1, broken.GetProperty("structuredContent").GetProperty("data").GetProperty("counts").GetProperty("damaged").GetInt32());
+        Assert.False(File.Exists(missing));
     }
 
     [Fact]

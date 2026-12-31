@@ -46,7 +46,7 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
     private static T Read<T>(byte[] bytes) where T : class =>
         JsonSerializer.Deserialize<T>(bytes, JsonSyntax.Strict) ?? throw Invalid($"Missing {typeof(T).Name}.");
 
-    private Inputs Load(string path, byte[] source, CancellationToken ct, string? alternate = null)
+    private Inputs Load(string path, byte[] source, CancellationToken ct, string? alternate = null, AssetPathPolicy? paths = null)
     {
         var dir = Path.GetDirectoryName(path)!;
         var systemHash = "";
@@ -55,6 +55,7 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
             if (!JsonSyntax.Key().IsMatch(name)) throw Invalid("Invalid system name.");
             var file = Resolve(Path.Combine(dir, name + ".system.json"));
             AssetPaths.Inspect(file, false, true, PlatformCapability.AssetPipeline, ct);
+            (paths ?? new AssetPathPolicy()).Check(file, ct);
             var data = AtomicDocumentFile.ReadAllBytesBounded(file, 65536, ct);
             systemHash = ":" + Hash(data);
             return data;
@@ -62,14 +63,16 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
         if (alternate != null) design = design with { Theme = alternate };
         if (!JsonSyntax.Key().IsMatch(design.Theme)) throw Invalid("Invalid theme key.");
         var themePath = Resolve(Path.Combine(dir, design.Theme + ".theme.json"));
-        var bytes = design.Theme == "night" && !File.Exists(themePath)
+        var themeExists = paths == null ? File.Exists(themePath) : Probe(themePath, ct, paths, required: design.Theme != "night");
+        var bytes = design.Theme == "night" && !themeExists
             ? Encoding.UTF8.GetBytes(DesignCatalog.Night) : AtomicDocumentFile.ReadAllBytesBounded(themePath, 65536, ct);
         var theme = Read<Theme>(bytes);
         foreach (var key in theme.Colors.Keys.Concat(theme.Spacing.Keys).Concat(theme.Type.Keys).Concat(theme.Roles.Keys))
             JsonSyntax.Name(key, "theme");
         var themeRevision = Hash(bytes);
         var exceptionPath = Resolve(path + ".exceptions.json");
-        byte[] exceptions = File.Exists(exceptionPath) ? AtomicDocumentFile.ReadAllBytesBounded(exceptionPath, 16384, ct) : "[]"u8.ToArray();
+        var hasExceptions = paths == null ? File.Exists(exceptionPath) : Probe(exceptionPath, ct, paths, required: false);
+        byte[] exceptions = hasExceptions ? AtomicDocumentFile.ReadAllBytesBounded(exceptionPath, 16384, ct) : "[]"u8.ToArray();
         var waivers = Read<ThemeException[]>(exceptions);
         if (waivers.Length > 32 || waivers.Any(e => e == null || string.IsNullOrWhiteSpace(e.Reason) || e.Reason.Length > 256))
             throw Invalid("Expected up to 32 scoped exceptions with reasons.");
@@ -79,7 +82,9 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
         var assets = Elements(design.Root).Where(e => e.Kind == ElementKind.Image).Select(e => e.Value!).Distinct().ToArray();
         if (assets.Length > 0)
         {
-            var manifest = AtomicDocumentFile.ReadAllBytesBounded(Resolve(Path.Combine(dir, "design.assets.json")), 65536, ct);
+            var manifestPath = Resolve(Path.Combine(dir, "design.assets.json"));
+            if (paths != null) Probe(manifestPath, ct, paths);
+            var manifest = AtomicDocumentFile.ReadAllBytesBounded(manifestPath, 65536, ct);
             pins = Read<Dictionary<string, Artwork>>(manifest);
             assetHash = Hash(manifest);
             long pixels = 0;
@@ -90,9 +95,10 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
                     pin.Width <= 0 || pin.Height <= 0 || pin.Border < 0 || 2L * pin.Border >= Math.Min(pin.Width, pin.Height) ||
                     (pixels += (long)pin.Width * pin.Height) > 8388608)
                     throw Invalid($"Missing or invalid asset pin for {key}.");
-                var file = Resolve(Path.Combine(dir, pin.File));
+                var file = Resolve(AssetPaths.Resolve(dir, pin.File));
+                if (paths != null) Probe(file, ct, paths);
                 if ((size += new FileInfo(file).Length) > 6291456) throw Invalid("Asset byte budget exceeded.");
-                var png = LinkedPng.Load(dir, pin.File, pin.Sha256, ct);
+                var png = LinkedPng.Load(dir, pin.File, pin.Sha256, ct, paths ?? new AssetPathPolicy());
                 if (png.Width != pin.Width || png.Height != pin.Height) throw Invalid($"Dimension mismatch for {key}.");
                 images.Add(key, png);
             }
@@ -161,7 +167,7 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
     {
         var action = request.Action;
         if (request.Source.EndsWith(".project.json", StringComparison.Ordinal))
-            return Project(request, ct);
+            return Project(request, ct, new AssetPathPolicy());
         if (request.Previous != null) throw Invalid("previous requires a project build or diff.");
         if (action == "capture") return Capture(request, ct);
         if (request.Source.EndsWith(".sprite.json", StringComparison.Ordinal) ||

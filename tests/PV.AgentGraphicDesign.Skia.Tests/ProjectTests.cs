@@ -26,6 +26,46 @@ public sealed class ProjectTests : IDisposable
     }
 
     [Fact]
+    public void GuardedSourceRemainsEditableAfterReservedDestinationRefusal()
+    {
+        var source = FileAt("shop.design.json");
+        var revision = Service.Run(new("inspect", source)).Report.Revision;
+        Assert.Throws<DocumentEngineException>(() => Build("shop.design.json.lock/"));
+        Assert.False(Directory.Exists(source + ".lock"));
+        Assert.True(Service.Run(new("edit", source, Expected: revision,
+            Edits: [new("shop.recruit.title", new(Text: "Scout"))])).Report.Saved);
+    }
+
+    [Theory]
+    [InlineData("future-shape", "normal", "unknown native node")]
+    [InlineData("rectangle", "future-mode", "STYLE007")]
+    public void RefuseUnsupportedNativeContent(string type, string blend, string expected)
+    {
+        File.WriteAllText(Project, """{"version":1,"families":{"badges":{"subjects":{"a":"copy.agd.json"},"variants":{"base":{}},"scales":[1]}}}""");
+        File.WriteAllText(FileAt("copy.agd.json"), """
+            {"version":1,"id":"00000000-0000-0000-0000-000000000001","name":"future","revn":1,
+             "canvas":{"width":100,"height":100},"root":{"type":"frame","width":100,"height":100,
+             "id":"00000000-0000-0000-0000-000000000002","children":[{"type":"TYPE","order":"a0",
+             "id":"00000000-0000-0000-0000-000000000003","width":10,"height":10,"style":{"blendMode":"MODE"}}]}}
+            """.Replace("TYPE", type).Replace("MODE", blend));
+        var error = Assert.Throws<DocumentEngineException>(() => Build("bad"));
+        Assert.Contains("badges.a.base.1x", error.Message);
+        Assert.Contains(expected, error.Message);
+        Assert.False(Directory.Exists(FileAt("bad")));
+    }
+
+    [Fact]
+    public void RefuseClippedTextBeforePublishing()
+    {
+        File.WriteAllText(Project, """{"version":1,"families":{"buttons":{"subjects":{"a":"shop.design.json"},"variants":{"idle":{}},"scales":[1]}}}""");
+        File.WriteAllText(FileAt("shop.design.json"), """{"version":1,"theme":"night","canvas":[100,4],"text":"label","value":"Play"}""");
+        var error = Assert.Throws<DocumentEngineException>(() => Build("bad"));
+        Assert.Contains("buttons.a.idle.1x: label", error.Message);
+        Assert.Matches("ink|overflow", error.Message);
+        Assert.False(Directory.Exists(FileAt("bad")));
+    }
+
+    [Fact]
     public void SystemEditsInvalidateOnlySemanticFamilyAndStaleDesignEdits()
     {
         var source = FileAt("shop.design.json");

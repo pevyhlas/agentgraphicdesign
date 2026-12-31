@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using PV.AgentGraphicDesign.Core.Assets;
 using PV.AgentGraphicDesign.Core.Authoring;
 using PV.AgentGraphicDesign.Core.Language;
 using PV.AgentGraphicDesign.Core.Motion;
@@ -20,11 +21,12 @@ public sealed partial class DesignService
         if (request.Compare is not [string reference] || request.Output != null || request.Edits != null ||
             request.Expected != null || request.Widths != null || request.States != null || request.Themes != null)
             throw Invalid("Use capture actual.png --compare reference.png with optional input, target and preview.");
+        var paths = new AssetPathPolicy();
         RgbaImage Decode(string file)
         {
             if (!file.EndsWith(".png", StringComparison.Ordinal)) throw Invalid("Expected .png captures.");
             var path = Resolve(file);
-            Probe(path, ct);
+            Probe(path, ct, paths);
             return RuntimeReview.DecodeCapture(AtomicDocumentFile.ReadAllBytesBounded(path, 40 * 1024 * 1024, ct), ct);
         }
         var actual = Decode(request.Source);

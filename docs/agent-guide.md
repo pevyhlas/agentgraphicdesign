@@ -70,7 +70,8 @@ inside `request`. Read the report directly on MCP; the CLI wraps it in `report`.
   there, then inspect again. Local and shared definitions cannot share a name.
   Keep local instance overrides in the design. Impact accepts exact dependencies
   such as `ink.primary`, `common.system.json`, `components.notice`, pinned PNG
-  paths or their dot-separated prefixes. Keys are case-sensitive.
+  paths or their dot-separated prefixes. Keys are case-sensitive. Use the
+  project-relative path with `/` for nested files, e.g. `ui/common.system.json`.
 - A family combines `subjects` (name → relative source), named `variants`
   and integer `scales` (1–4). Semantic variants accept `theme` and `state`.
   For upgrades use e.g. `"level2":{"sources":{"shop":"larger.agd.json"}}`
@@ -79,10 +80,16 @@ inside `request`. Read the report directly on MCP; the CLI wraps it in `report`.
   leave a positive center. Runtime names are `family.subject.variant.2x.png`.
 - Use `--target controls.shop` for a subset in a **new** directory. Its
   index covers that subset only. Diff reports added, removed, changed,
-  unchanged and damaged entries. Damaged PNGs rebuild. If the index changed,
+  unchanged and damaged entries. A missing or altered PNG for an otherwise
+  unchanged target fails diff (CLI exit 1, MCP `isError`); read the `damaged`
+  rows and rebuild into a fresh directory to repair. If the index changed,
   build cold by omitting both previous and expected. Never derive the trusted
   digest from the suspect directory. Keep source and previous generations
   quiescent during the command. No hidden cache or automatic deletion.
+- Reserve `.lock` names for edits. If expansion refuses a target, fix the
+  named source first: check text bounds and bundled glyphs with `design check`,
+  or replace unknown native nodes and clear native validation warnings.
+  These checks also apply before reuse.
 - Limits: 256 KiB project, 64 KiB system, 128 families, 512 unique outputs,
   8,388,608 pixels per output and 33,554,432 selected pixels. A build uses
   bundled fonts. Keep `assets build` for existing manifests and non-PNG formats.

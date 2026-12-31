@@ -2,7 +2,9 @@ using System.Text;
 using System.Text.Json;
 using PV.AgentGraphicDesign.Core.Assets;
 using PV.AgentGraphicDesign.Core.Documents;
+using PV.AgentGraphicDesign.Core.Documents.Nodes;
 using PV.AgentGraphicDesign.Core.Language;
+using PV.AgentGraphicDesign.Core.Paths;
 using PV.AgentGraphicDesign.Core.Persistence;
 using PV.AgentGraphicDesign.Core.Platform;
 using PV.AgentGraphicDesign.Core.Rendering;
@@ -33,10 +35,14 @@ public sealed partial class DesignService
 
     private static string Fingerprint(string text) => Hash(Encoding.UTF8.GetBytes(text));
 
-    private static bool Probe(string file, CancellationToken ct, bool directory = false, bool required = true) =>
-        AssetPaths.Inspect(file, directory, required, PlatformCapability.AssetPipeline, ct);
+    private static bool Probe(string file, CancellationToken ct, AssetPathPolicy paths, bool directory = false, bool required = true)
+    {
+        var exists = AssetPaths.Inspect(file, directory, required, PlatformCapability.AssetPipeline, ct);
+        paths.Check(file, ct);
+        return exists;
+    }
 
-    private DesignResult Project(DesignRequest request, CancellationToken ct)
+    internal DesignResult Project(DesignRequest request, CancellationToken ct, AssetPathPolicy paths)
     {
         var build = request.Action == "build";
         var impact = request.Action == "impact";
@@ -50,7 +56,7 @@ public sealed partial class DesignService
             throw Invalid("Use inspect, impact --target KEY, build -o NEW or diff. Supply previous and its independently retained expected index digest together.");
 
         var path = Resolve(request.Source);
-        Probe(path, ct);
+        Probe(path, ct, paths);
         var root = Path.GetDirectoryName(path)!;
         var bytes = AtomicDocumentFile.ReadAllBytesBounded(path, 262144, ct);
         var catalog = Read<Catalog>(bytes);
@@ -59,9 +65,9 @@ public sealed partial class DesignService
         var old = new Dictionary<string, Product>(StringComparer.Ordinal);
         if (previous != null)
         {
-            Probe(previous, ct, true);
+            Probe(previous, ct, paths, true);
             var file = Resolve(Path.Combine(previous, "index.json"));
-            Probe(file, ct);
+            Probe(file, ct, paths);
             var index = AtomicDocumentFile.ReadAllBytesBounded(file, 524288, ct);
             if (Hash(index) != request.Expected) throw Invalid("Previous index changed. Restore the verified generation or build cold.");
             var inventory = Read<Inventory>(index);
@@ -73,20 +79,26 @@ public sealed partial class DesignService
                     throw Invalid("Invalid previous build entry.");
         }
 
-        var destination = request.Output == null ? null : Resolve(request.Output);
+        var destination = request.Output == null ? null : Path.TrimEndingDirectorySeparator(Resolve(request.Output));
         if (destination != null)
         {
-            if (Probe(destination, ct, true, false) || previous != null && AssetPaths.Overlaps(previous, destination))
+            if (destination.EndsWith(".lock", StringComparison.OrdinalIgnoreCase))
+                throw Invalid("A .lock path is reserved for guarded writes.");
+            if (Probe(destination, ct, paths, true, false) || previous != null && AssetPaths.Overlaps(previous, destination))
                 throw Invalid("Use a fresh output directory separate from the previous build.");
-            Probe(Path.GetDirectoryName(destination)!, ct, true);
+            var parent = Path.GetDirectoryName(destination)!;
+            Probe(parent, ct, paths, true);
+            paths.CheckOutputAliases(parent, destination, ct);
+            paths.PreparePublication(destination, ct);
         }
-        var jobs = Expand(catalog, root, impact ? null : request.Target, ct);
+        var jobs = Expand(catalog, root, impact ? null : request.Target, ct, paths);
         if (impact) jobs.RemoveAll(j => !j.Uses.Any(key => Includes(key, request.Target)));
         if (jobs.Count == 0 && !impact && !diff) throw Invalid("No matching targets. Inspect the project first.");
         var rows = new List<object>();
         var counts = new Dictionary<string, int>();
         var products = new List<Product>();
         var changed = new List<string>();
+        var findings = new List<Finding>();
         var stage = destination == null ? null : Resolve(Path.Combine(Path.GetDirectoryName(destination)!, ".agd-" + Guid.NewGuid().ToString("N")));
         var revision = Fingerprint(Hash(bytes) + string.Concat(jobs.Select(j => j.Product.Key)));
         void Count(string status) => counts[status] = counts.GetValueOrDefault(status) + 1;
@@ -111,7 +123,7 @@ public sealed partial class DesignService
                         {
                             var file = Resolve(Path.Combine(previous!, product.File));
                             status = "damaged";
-                            if (Probe(file, ct, required: false) && new FileInfo(file).Length == prior.Bytes)
+                            if (Probe(file, ct, paths, required: false) && new FileInfo(file).Length == prior.Bytes)
                             {
                                 var data = AtomicDocumentFile.ReadAllBytesBounded(file, prior.Bytes, ct);
                                 if (Hash(data) == prior.Sha256)
@@ -123,6 +135,8 @@ public sealed partial class DesignService
                         }
                     }
                     if (png == null) changed.Add(product.Target);
+                    if (diff && status == "damaged")
+                        findings.Add(new(product.Target, "project.damaged", "verified PNG", "missing or altered", product.File));
                 }
                 if (stage != null)
                 {
@@ -165,12 +179,16 @@ public sealed partial class DesignService
                 if (index.Length > 524288) throw Invalid("Build index too large.");
                 WriteChecked(Path.Combine(stage, "index.json"), index, ct);
                 revision = Hash(index);
+                paths.Invalidate();
+                paths.Check(destination!, ct, outputAliases: true);
+                foreach (var item in products) Probe(Path.Combine(stage, item.File), ct, paths);
+                Probe(Path.Combine(stage, "index.json"), ct, paths);
                 ct.ThrowIfCancellationRequested();
                 Directory.Move(stage, destination!);
             }
         }
         finally { if (stage != null && Directory.Exists(stage)) Directory.Delete(stage, true); }
-        return new(new(revision, "", "pass", rows.Count, rows.Count, [], counts, build, [], [.. changed], [], [], [], 0,
+        return new(new(revision, "", Verdict(findings), rows.Count, rows.Count, [.. findings], counts, build, [], [.. changed], [], [], [], 0,
             null, request.Output, [.. rows]), null);
     }
 
@@ -181,7 +199,10 @@ public sealed partial class DesignService
             throw Invalid("Staged output mismatch.");
     }
 
-    private List<Job> Expand(Catalog catalog, string root, string? filter, CancellationToken ct)
+    private static bool HasUnknown(Node node) =>
+        node is UnknownNode || node is IContainerNode container && container.Children.Any(HasUnknown);
+
+    private List<Job> Expand(Catalog catalog, string root, string? filter, CancellationToken ct, AssetPathPolicy paths)
     {
         var jobs = new List<Job>();
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -210,6 +231,9 @@ public sealed partial class DesignService
                         variant.Theme != null || variant.State != null))
                         throw Invalid("Use .design.json for theme or state variants, or standalone .agd.json.");
                     var path = AssetPaths.Resolve(root, source);
+                    string Relative(string full) => PlatformPaths.RelativePath(root, full).Replace(Path.DirectorySeparatorChar, '/');
+                    string Sibling(string file) => Relative(AssetPaths.Resolve(Path.GetDirectoryName(path)!, file));
+                    source = Relative(path);
                     Document? doc = null;
                     int count = 0;
                     string[] uses = [];
@@ -223,12 +247,12 @@ public sealed partial class DesignService
                         if (!Includes(target, filter)) continue;
                         if (doc == null)
                         {
-                            Probe(Resolve(path), ct);
+                            Probe(Resolve(path), ct, paths);
                             var data = AtomicDocumentFile.ReadAllBytesBounded(path, semantic ? 262144 : AtomicLimit, ct);
                             if ((inputBytes += data.Length) > 67108864) throw Invalid("Project source budget exceeded.");
                             if (semantic)
                             {
-                                var inputs = Load(path, data, ct, variant.Theme);
+                                var inputs = Load(path, data, ct, variant.Theme, paths);
                                 var design = inputs.Design;
                                 if (variant.State is { } state)
                                 {
@@ -236,19 +260,20 @@ public sealed partial class DesignService
                                     design = design with { Root = Apply(design.Root) };
                                 }
                                 var result = compiler.Compile(design, inputs.Theme, inputs.Images, ct);
-                                if (result.Findings.Any(f => f.Rule == "state")) throw Invalid($"{target}: undeclared state.");
+                                if (result.Findings.FirstOrDefault(f => f.Rule is "state" or "ink" or "overflow" or "glyph" or "font" or "font.weight") is { } loss)
+                                    throw Invalid($"{target}: {loss.Target} {loss.Rule}: expected {loss.Expected}, got {loss.Actual}.");
                                 doc = result.Document;
                                 identity = inputs.Revision;
                                 var deps = result.Map.SelectMany(m => m.Uses).ToHashSet(StringComparer.Ordinal);
                                 deps.Add(source);
-                                deps.Add(design.Theme + ".theme.json");
+                                deps.Add(Sibling(design.Theme + ".theme.json"));
                                 deps.Add(source + ".exceptions.json");
-                                if (design.SystemName != null) deps.Add(design.SystemName + ".system.json");
+                                if (design.SystemName != null) deps.Add(Sibling(design.SystemName + ".system.json"));
                                 foreach (var asset in inputs.Images.Keys)
                                 {
-                                    deps.Add("design.assets.json");
+                                    deps.Add(Sibling("design.assets.json"));
                                     deps.Add("assets." + asset);
-                                    deps.Add(inputs.Pins[asset].File);
+                                    deps.Add(Sibling(inputs.Pins[asset].File));
                                 }
                                 if (deps.Count > 512) throw Invalid("Too many dependencies in one design.");
                                 uses = [.. deps.Order(StringComparer.Ordinal)];
@@ -257,7 +282,10 @@ public sealed partial class DesignService
                             {
                                 doc = DocumentSerializer.TryDeserialize(data).Document ?? throw Invalid($"Invalid native source {source}.");
                                 var validation = DocumentValidator.Validate(doc);
-                                if (!validation.IsValid) throw Invalid(validation.Errors[0].Message);
+                                if (!validation.IsValid) throw Invalid($"{target}: {validation.Errors[0].Message}");
+                                if (validation.Warnings.FirstOrDefault() is { } warning)
+                                    throw Invalid($"{target}: {warning.Code}: {warning.Message}");
+                                if (HasUnknown(doc.Root)) throw Invalid($"{target}: unknown native node; use supported shapes.");
                                 uses = [source];
                                 identity = Hash(data);
                             }
