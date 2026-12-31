@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using PV.AgentGraphicDesign.Core.Compiler;
+using PV.AgentGraphicDesign.Core.Authoring;
 using PV.AgentGraphicDesign.Core.Motion;
 using PV.AgentGraphicDesign.Core.Rendering;
 using PV.AgentGraphicDesign.Skia;
@@ -79,6 +80,57 @@ public sealed class FilmTests : IDisposable
         Assert.Throws<DocumentEngineException>(() => Run("gap", frames));
         Assert.False(Directory.Exists(At("gap")));
         Assert.Empty(Directory.GetDirectories(_root, ".agd-*"));
+    }
+
+    [Fact]
+    public void CameraAndTitleMoveIndependentlyAndRangesKeepAbsoluteTiming()
+    {
+        var pixels = new byte[4096];
+        for (int i = 0; i < 1024; i++)
+        {
+            pixels[i * 4 + (i % 32 < 16 ? 0 : 1)] = 255;
+            pixels[i * 4 + 3] = 255;
+        }
+        var shot = _film["shots"]![1]!;
+        shot["still"] = Pin("split.png", PaintEngine.Png(32, 32, pixels, default));
+        shot["camera"] = JsonNode.Parse("""
+            {"from":{"x":0,"y":0,"width":16,"height":16},"to":{"x":16,"y":0,"width":16,"height":16}}
+            """);
+        _film["overlays"]![0]!["to"] = JsonNode.Parse("""{"x":22,"y":22,"opacity":255}""");
+        _film["audio"] = new JsonArray(new JsonObject
+        {
+            ["key"] = "ping",
+            ["start"] = 4,
+            ["sound"] = Pin("cue.wav", Convert.FromHexString("524946462600000057415645666D7420100000000100010080BB0000007701000200100064617461020000003412"))
+        });
+        Run("full", """{"mode":"frames"}""");
+        Run("part", """{"mode":"frames","start":4,"count":2}""");
+        byte[] Frame(int i)
+        {
+            var file = $"frame-000{i}.png";
+            var master = File.ReadAllBytes(At("full/" + file));
+            Assert.Equal(master, File.ReadAllBytes(At("part/" + file)));
+            return RuntimeReview.DecodeScreenshot(master, default).Pixels.ToArray();
+        }
+        var first = Frame(4);
+        var last = Frame(5);
+        Assert.Equal(new byte[] { 255, 0, 0, 255 }, first[..4]);
+        Assert.Equal(new byte[] { 0, 255, 0, 255 }, last[..4]);
+        Assert.Equal(255, first[4 * (32 * 4 + 4) + 2]);
+        Assert.Equal(0, last[4 * (32 * 4 + 4) + 2]);
+        Assert.Equal(255, last[4 * (32 * 24 + 24) + 2]);
+        var pcm = File.ReadAllBytes(At("part/audio.wav"))[44..];
+        Assert.Equal(6400, pcm.Length);
+        Assert.Equal(0x1234, BitConverter.ToInt16(pcm));
+        Assert.Equal(pcm, File.ReadAllBytes(At("full/audio.wav"))[(44 + 12800)..]);
+        var duplicate = _film["audio"]![0]!.DeepClone();
+        duplicate["key"] = "other";
+        _film["audio"]!.AsArray().Add(duplicate);
+        Assert.Throws<DocumentEngineException>(() => Run("bad", """{"mode":"avi"}"""));
+        _film["audio"] = null;
+        shot["camera"]!["to"]!["x"] = 17;
+        Assert.Throws<DocumentEngineException>(() => Run("bad"));
+        Assert.False(Directory.Exists(At("bad")));
     }
 
     [Fact]

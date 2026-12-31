@@ -6,10 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Unreleased
 
-Candidate builds report version `1.0.0-experimental.7` followed by `+<commit>`; quote the
+Candidate builds report version `1.0.0-experimental.10` followed by `+<commit>`; quote the
 full `agd --version` string when reporting a problem.
 
 ### Changed
+
+- Experimental.8–.10: [review and cut a film](docs/agent-guide.md#review-and-cut-a-film)
+  with `design film` and `agd-film`. Compare ordered frames, make storyboards,
+  add safe title layers, fades, camera moves and timed sound. Export a PNG/WAV
+  master or a Motion JPEG AVI, including selected ranges.
 
 - Experimental.7: [compare pinned screenshot matrices](docs/agent-guide.md#review-capture-matrices)
   with `design matrix` and the `agd-matrix` Skill. Review missing contexts,

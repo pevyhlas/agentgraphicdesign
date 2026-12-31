@@ -11,7 +11,7 @@ public sealed partial class DesignService
 {
     private DesignResult ProduceFilm(FilmPlan plan, FilmOptions options, string output,
         Func<FilmPin, RgbaImage?> load, Dictionary<FilmOverlay, RgbaImage> overlays,
-        IPresentationRenderer renderer, string revision, AssetPathPolicy paths, CancellationToken ct)
+        byte[]? wave, IPresentationRenderer renderer, string revision, AssetPathPolicy paths, CancellationToken ct)
     {
         var film = plan.Source;
         var frames = plan.Frames;
@@ -30,7 +30,7 @@ public sealed partial class DesignService
         {
             var path = Resolve(AssetPaths.Resolve(stage, "movie.avi"));
             using (var stream = movie ? new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite) : null)
-            using (var avi = stream == null ? null : new MotionJpeg(stream, film.Width, film.Height, film.Fps, frames.Length))
+            using (var avi = stream == null ? null : new MotionJpeg(stream, film.Width, film.Height, film.Fps, frames.Length, wave))
             {
                 RgbaImage? previous = null;
                 foreach (var frame in frames)
@@ -65,10 +65,20 @@ public sealed partial class DesignService
                     hashes.Add("movie.avi", Convert.ToHexStringLower(hash.GetHashAndReset()));
                 }
             }
+            if (!movie && wave != null) Write(stage, "audio.wav", wave);
             var index = JsonSerializer.SerializeToUtf8Bytes(new
             {
-                version = 1, source = revision, options.Mode, film.Width, film.Height, film.Fps,
-                start = frames[0].Frame, count = frames.Length, warning = movie ? warning : null, files = hashes
+                version = 1,
+                source = revision,
+                options.Mode,
+                film.Width,
+                film.Height,
+                film.Fps,
+                start = frames[0].Frame,
+                count = frames.Length,
+                audioSamples = wave == null ? 0 : (wave.Length - 44) / 2,
+                warning = movie ? warning : null,
+                files = hashes
             }, JsonSyntax.Strict);
             Write(stage, "index.json", index);
             return hashes.Keys;
