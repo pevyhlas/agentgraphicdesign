@@ -14,7 +14,7 @@ public sealed class DesignCommand(IRenderer renderer) : Command<DesignCommand.Se
     public sealed class Settings : CommandSettings
     {
         [CommandArgument(0, "<ACTION>")]
-        [Description("guide, schema, create, inspect, uses, preview, onion, edit, check, review, test or export")]
+        [Description("guide [TOPIC], schema, create, inspect, uses, preview, onion, edit, check, review, test, export, impact, build, diff or capture")]
         public required string Action { get; init; }
         [CommandArgument(1, "[SOURCE]")] public string? Source { get; init; }
         [CommandOption("--target <KEY>")] public string? Target { get; init; }
@@ -27,21 +27,23 @@ public sealed class DesignCommand(IRenderer renderer) : Command<DesignCommand.Se
         [CommandOption("--themes <CSV>")] public string? Themes { get; init; }
         [CommandOption("--states <CSV>")] public string? States { get; init; }
         [CommandOption("--compare <CSV>")] public string? Compare { get; init; }
+        [CommandOption("--previous <DIR>")] public string? Previous { get; init; }
     }
 
     protected override int Execute(CommandContext context, Settings settings, CancellationToken ct)
     {
-        if (settings.Action is "guide" or "schema")
-        {
-            Console.WriteLine(JsonSerializer.Serialize(settings.Action == "guide" ? DesignCatalog.Guide : Core.Language.DesignSchema.Create()));
-            return 0;
-        }
         try
         {
-            if (settings.Source == null) throw new JsonException("A .design.json, .sprite.json or .art.json source is required.");
+            if (settings.Action is "guide" or "schema")
+            {
+                Console.WriteLine(JsonSerializer.Serialize(settings.Action == "guide" ? DesignCatalog.Topic(settings.Source) : Core.Language.DesignSchema.Create()));
+                return 0;
+            }
+            if (settings.Source == null) throw new JsonException("Supply a source. See agd design guide index.");
             var args = new Dictionary<string, object> { ["action"] = settings.Action, ["source"] = settings.Source, ["preview"] = settings.Preview };
             if (settings.Target != null) args.Add("target", settings.Target);
             if (settings.Expected != null) args.Add("expected", settings.Expected);
+            if (settings.Previous != null) args.Add("previous", settings.Previous);
             if (settings.Output != null) args.Add("output", settings.Output);
             if (settings.Input != null) args.Add("input", JsonSerializer.Deserialize<JsonElement>(settings.Input));
             if (settings.Edits != null) args.Add("edits", JsonSerializer.Deserialize<JsonElement>(settings.Edits));
@@ -53,7 +55,7 @@ public sealed class DesignCommand(IRenderer renderer) : Command<DesignCommand.Se
             var request = DesignService.ReadRequest(JsonSerializer.Serialize(args));
             var result = new DesignService(fonts, renderer, sheets: new SkiaContactSheetRenderer(renderer)).Run(request, ct);
             Console.WriteLine(JsonSerializer.Serialize(result, JsonSerializerOptions.Web));
-            return settings.Action is "check" or "test" or "review" && result.Report.Verdict != "pass" ? 1 : 0;
+            return settings.Action is "check" or "test" or "review" or "capture" or "diff" && result.Report.Verdict != "pass" ? 1 : 0;
         }
         catch (Exception ex) when (ex is JsonException or DocumentEngineException or FormatException or OverflowException or IOException or UnauthorizedAccessException)
         {

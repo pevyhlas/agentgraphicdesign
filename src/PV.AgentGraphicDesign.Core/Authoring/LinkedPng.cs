@@ -56,7 +56,10 @@ public sealed class LinkedPng
     }
 
     public static LinkedPng Load(string projectDirectory, string relativePath, string expectedSha256,
-        CancellationToken ct = default)
+        CancellationToken ct = default) => Load(projectDirectory, relativePath, expectedSha256, ct, new AssetPathPolicy());
+
+    internal static LinkedPng Load(string projectDirectory, string relativePath, string expectedSha256,
+        CancellationToken ct, AssetPathPolicy paths)
     {
         ct.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(projectDirectory) || string.IsNullOrWhiteSpace(relativePath)
@@ -70,7 +73,7 @@ public sealed class LinkedPng
         {
             var path = AssetPaths.Resolve(PlatformPaths.FullPath(projectDirectory), relativePath);
             AssetPaths.Inspect(path, false, true, PlatformCapability.AssetPipeline, ct);
-            new AssetPathPolicy().Check(path, ct);
+            paths.Check(path, ct);
             using var input = File.OpenRead(path);
             long length = input.Length;
             if (length > SvgResourcePolicy.MaxDecodedImageBytes)

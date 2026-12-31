@@ -1,0 +1,167 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using PV.AgentGraphicDesign.Core;
+using PV.AgentGraphicDesign.Core.Compiler;
+using PV.AgentGraphicDesign.Core.Rendering;
+using Xunit;
+
+namespace PV.AgentGraphicDesign.Skia.Tests;
+
+public sealed class ProjectTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("agd-family-").FullName;
+    private readonly SkiaTextMeasurer _fonts = new(new FontPolicy { SystemFonts = false });
+    private string FileAt(string file) => Path.Combine(_root, file);
+    private string Project => FileAt("ui.project.json");
+    private DesignService Service => new(_fonts, new SkiaRenderer());
+    private DesignReport Build(string output, string? pin = null) =>
+        Service.Run(new("build", Project, Expected: pin, Previous: pin == null ? null : FileAt("first"), Output: FileAt(output))).Report;
+
+    public ProjectTests()
+    {
+        var guide = JsonSerializer.SerializeToElement(DesignCatalog.Topic("project"));
+        foreach (var (key, name) in new[] { ("project", "ui.project.json"), ("design", "shop.design.json"), ("system", "common.system.json"), ("theme", "night.theme.json") })
+            File.WriteAllText(FileAt(name), guide.GetProperty(key).GetRawText());
+    }
+
+    [Fact]
+    public void GuardedSourceRemainsEditableAfterReservedDestinationRefusal()
+    {
+        var source = FileAt("shop.design.json");
+        var revision = Service.Run(new("inspect", source)).Report.Revision;
+        Assert.Throws<DocumentEngineException>(() => Build("shop.design.json.lock/"));
+        Assert.False(Directory.Exists(source + ".lock"));
+        Assert.True(Service.Run(new("edit", source, Expected: revision,
+            Edits: [new("shop.recruit.title", new(Text: "Scout"))])).Report.Saved);
+    }
+
+    [Theory]
+    [InlineData("shop.design.json.exceptions.json")]
+    [InlineData("night.theme.json/")]
+    [InlineData("NIGHT.THEME.JSON")]
+    public void FreshOutputCannotOccupyAnOptionalInput(string output)
+    {
+        if (output.StartsWith("night", StringComparison.OrdinalIgnoreCase))
+        {
+            File.Delete(FileAt("night.theme.json"));
+            // The bundled fallback provides only the default state.
+            var catalog = JsonNode.Parse(File.ReadAllText(Project))!;
+            catalog["families"]!["controls"]!["variants"]!.AsObject().Remove("hover");
+            File.WriteAllText(Project, catalog.ToJsonString());
+        }
+        var before = Service.Run(new("inspect", Project)).Report;
+        Assert.Contains("Reserve", Assert.Throws<DocumentEngineException>(() => Build(output)).Message);
+        Assert.False(Directory.Exists(FileAt(output)));
+        Assert.Equal(before.Revision, Service.Run(new("inspect", Project)).Report.Revision);
+        Assert.True(Build("exports").Saved);
+    }
+
+    [Theory]
+    [InlineData("future-shape", "normal", "unknown native node")]
+    [InlineData("rectangle", "future-mode", "STYLE007")]
+    public void RefuseUnsupportedNativeContent(string type, string blend, string expected)
+    {
+        File.WriteAllText(Project, """{"version":1,"families":{"badges":{"subjects":{"a":"copy.agd.json"},"variants":{"base":{}},"scales":[1]}}}""");
+        File.WriteAllText(FileAt("copy.agd.json"), """
+            {"version":1,"id":"00000000-0000-0000-0000-000000000001","name":"future","revn":1,
+             "canvas":{"width":100,"height":100},"root":{"type":"frame","width":100,"height":100,
+             "id":"00000000-0000-0000-0000-000000000002","children":[{"type":"TYPE","order":"a0",
+             "id":"00000000-0000-0000-0000-000000000003","width":10,"height":10,"style":{"blendMode":"MODE"}}]}}
+            """.Replace("TYPE", type).Replace("MODE", blend));
+        var error = Assert.Throws<DocumentEngineException>(() => Build("bad"));
+        Assert.Contains("badges.a.base.1x", error.Message);
+        Assert.Contains(expected, error.Message);
+        Assert.False(Directory.Exists(FileAt("bad")));
+    }
+
+    [Fact]
+    public void RefuseClippedTextBeforePublishing()
+    {
+        File.WriteAllText(Project, """{"version":1,"families":{"buttons":{"subjects":{"a":"shop.design.json"},"variants":{"idle":{}},"scales":[1]}}}""");
+        File.WriteAllText(FileAt("shop.design.json"), """{"version":1,"theme":"night","canvas":[100,4],"text":"label","value":"Play"}""");
+        var error = Assert.Throws<DocumentEngineException>(() => Build("bad"));
+        Assert.Contains("buttons.a.idle.1x: label", error.Message);
+        Assert.Matches("ink|overflow", error.Message);
+        Assert.False(Directory.Exists(FileAt("bad")));
+    }
+
+    [Fact]
+    public void SystemEditsInvalidateOnlySemanticFamilyAndStaleDesignEdits()
+    {
+        var source = FileAt("shop.design.json");
+        var report = Service.Run(new("inspect", source)).Report;
+        Assert.Contains("common.system.json#/components/notice/defaults/gap", JsonSerializer.Serialize(report.Map));
+        Service.Run(new("export", source, Output: FileAt("copy.agd.json")));
+        var project = JsonNode.Parse(File.ReadAllText(Project))!;
+        project["families"]!["badges"] = JsonNode.Parse("""{"subjects":{"a":"copy.agd.json"},"variants":{"level1":{}},"scales":[1]}""");
+        File.WriteAllText(Project, project.ToJsonString());
+        Assert.Equal(4, Service.Run(new("impact", Project, "components.notice")).Report.Total);
+        Assert.Equal(0, Service.Run(new("impact", Project, "components.Notice")).Report.Total);
+        var first = Build("first");
+        File.WriteAllText(FileAt("common.system.json"), DesignCatalog.SystemExample.Replace("space.sm", "space.md"));
+        Assert.Throws<DocumentEngineException>(() => Service.Run(new("edit", source, Expected: report.Revision,
+            Edits: [new("shop.recruit.title", new(Text: "Scout"))])));
+        var warm = Build("warm", first.Revision);
+        Assert.Equal(4, warm.Counts["changed"]);
+        Assert.Equal(1, warm.Counts["reused"]);
+        Assert.Equal(Build("cold").Revision, warm.Revision);
+        foreach (var file in Directory.GetFiles(FileAt("warm")))
+            Assert.Equal(File.ReadAllBytes(file), File.ReadAllBytes(Path.Combine(FileAt("cold"), Path.GetFileName(file))));
+    }
+
+    [Fact]
+    public void DamageRepairsButPairedIndexSubstitutionRefusesBeforePublication()
+    {
+        var pin = Build("first").Revision;
+        var index = FileAt("first/index.json");
+        var inventory = JsonNode.Parse(File.ReadAllText(index))!;
+        var entry = inventory["products"]![0]!;
+        Assert.Equal(16, entry["slice"]![0]!.GetValue<int>());
+        Assert.Equal(32, inventory["products"]![1]!["slice"]![0]!.GetValue<int>());
+        var other = File.ReadAllBytes(FileAt("first/controls.shop.idle.1x.png"));
+        File.WriteAllBytes(FileAt("first/" + entry["file"]!.GetValue<string>()), other);
+        var diff = new DesignRequest("diff", Project, Previous: FileAt("first"), Expected: pin);
+        Assert.Equal(1, Service.Run(diff).Report.Counts["damaged"]);
+        Assert.Equal(pin, Build("repaired", pin).Revision);
+        entry["sha256"] = Convert.ToHexStringLower(SHA256.HashData(other));
+        File.WriteAllText(index, inventory.ToJsonString());
+        Assert.Throws<DocumentEngineException>(() => Service.Run(diff));
+        Assert.Throws<DocumentEngineException>(() => Build("bad", pin));
+        Assert.False(Directory.Exists(FileAt("bad")));
+    }
+
+    [Theory]
+    [InlineData("[1,2]", "[1,1]")]
+    [InlineData("[1,2]", "[1,5]")]
+    [InlineData("[16,16,16,16]", "[960,0,0,0]")]
+    [InlineData("shop.design.json", "../shop.design.json")]
+    [InlineData("hover\"", "missing\"")]
+    public void RefuseBadExpansion(string from, string to)
+    {
+        File.WriteAllText(Project, DesignCatalog.Project.Replace(from, to));
+        Assert.Throws<DocumentEngineException>(() => Build("bad"));
+        Assert.False(Directory.Exists(FileAt("bad")));
+    }
+
+    [Fact]
+    public void CaptureHonorsRegionalToleranceAndRejectsOutOfBounds()
+    {
+        Build("first");
+        var request = new DesignRequest("capture", FileAt("first/controls.shop.idle.1x.png"),
+            Compare: [FileAt("first/controls.shop.hover.1x.png")], Input: JsonSerializer.Deserialize<JsonElement>(DesignCatalog.CaptureExample));
+        Assert.Equal("fail", Service.Run(request).Report.Verdict);
+        var relaxed = DesignCatalog.CaptureExample.Replace("\"tolerance\":0", "\"tolerance\":255");
+        Assert.Equal("pass", Service.Run(request with { Input = JsonSerializer.Deserialize<JsonElement>(relaxed) }).Report.Verdict);
+        Assert.Throws<DocumentEngineException>(() => Service.Run(request with
+        {
+            Input = JsonSerializer.Deserialize<JsonElement>(relaxed.Replace("280", "960"))
+        }));
+    }
+
+    public void Dispose()
+    {
+        _fonts.Dispose();
+        Directory.Delete(_root, true);
+    }
+}

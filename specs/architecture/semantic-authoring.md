@@ -2,6 +2,15 @@
 
 ## Production iteration
 
+R-14: [project production](../../docs/agent-guide.md#build-a-project) combines
+project-owned shared component files, themes and independent native sources.
+P1.1 resolves named systems via a supplied byte reader. P1.2 expands family
+targets and binds dependency identities to producer settings; P1 renders with
+bundled fonts. Only an independently pinned earlier generation permits reuse.
+CLI and MCP share this service. A cold generation is the parity oracle.
+The [capture operation](../../docs/agent-guide.md#compare-runtime-captures)
+measures supplied runtime evidence independently of the source language.
+
 Owner, 31 December 2026: “p0 will be executed outside of here, lets continue with P1, P2 and P3 - lets do all of those and then do another release”.
 Design-local named components expand into typed card trees with explicit slots and instance
 overrides. Definition edits report affected instances. Local values win over variants and

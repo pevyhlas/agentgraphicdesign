@@ -2,8 +2,49 @@ namespace PV.AgentGraphicDesign.Core.Compiler;
 
 public static class DesignCatalog
 {
+    public const string Project = """
+        {"version":1,"families":{"controls":{"subjects":{"shop":"shop.design.json"},
+        "variants":{"idle":{},"hover":{"state":"hover"}},"scales":[1,2],"slice":[16,16,16,16]}}}
+        """;
+    public const string SystemExample = """
+        {"version":1,"components":{"notice":{"defaults":{"gap":"space.sm"}}}}
+        """;
+    public const string CaptureExample = """
+        {"regions":{"shop.first":{"rect":{"x":32,"y":32,"width":280,"height":330},"allow":0}},"tolerance":0}
+        """;
+    public static object Topic(string? topic)
+    {
+        static System.Text.Json.Nodes.JsonNode Json(string text) => System.Text.Json.Nodes.JsonNode.Parse(text)!;
+        if (topic == null) return Guide;
+        if (topic == "index") return new
+        {
+            start = "Read one topic: agd design guide TOPIC or design {action:'guide',target:'TOPIC'}. Inspect project assets before creating new ones.",
+            topics = Skills.Keys.Select(k => k[4..]),
+            capabilities = new
+            {
+                sources = new[] { ".design.json", ".agd.json" },
+                output = "PNG, 1..4x, optional slice margins",
+                system = "card styles, colors, type, spacing, radii, states",
+                unsupported = "custom shaders, animated families, automatic art approval"
+            }
+        };
+        if (!Skills.TryGetValue("agd-" + topic, out var instructions))
+            throw new System.Text.Json.JsonException("Unknown topic. Read agd design guide index.");
+        if (topic == "project") return new
+        {
+            instructions,
+            project = Json(Project),
+            system = Json(SystemExample),
+            design = Json(Example.Replace("\"theme\":", "\"system\":\"common\",\"theme\":").Replace("\"card\":", "\"use\":\"notice\",\"card\":")),
+            theme = Json(Night.Replace("\"roles\":{", "\"roles\":{\"card.hover\":{\"background\":\"surface.canvas\",\"padding\":\"space.md\",\"gap\":\"space.sm\",\"radius\":\"space.sm\"},"))
+        };
+        if (topic == "capture") return new { instructions, input = Json(CaptureExample) };
+        return new { instructions };
+    }
+
     public static object Guide => new
     {
+        index = Topic("index"),
         skills = Skills,
         example = System.Text.Json.Nodes.JsonNode.Parse(Example),
         sprite = System.Text.Json.Nodes.JsonNode.Parse(Motion.MotionService.Example),
@@ -36,6 +77,9 @@ public static class DesignCatalog
         """;
     public static readonly IReadOnlyDictionary<string, string> Skills = new Dictionary<string, string>
     {
+        ["agd-project"] = "Build asset families from an existing project. Use design with action guide and target project for examples. Save project, system, design and theme as ui.project.json, common.system.json, shop.design.json and night.theme.json. Inspect ui.project.json; impact with target components.notice or a project-relative file path. Build with output first. Keep the returned revision independently. After edits diff with previous:first and expected:<revision>, then build with those fields and output second. Damaged PNGs fail diff; build into a fresh directory to repair. If the index changed, omit both fields for a cold build. A target such as controls.shop builds only that subset. Review all affected states.",
+        ["agd-capture"] = "Measure runtime PNG changes. Send design {\"action\":\"capture\",\"source\":\"actual.png\",\"compare\":[\"approved.png\"],\"preview\":true}. Read cases and inspect the first failing crop. For named regions set input to " + CaptureExample +
+            " Use equal size captures. Match viewport, state and theme before changing tolerances. Recheck failures and judge readability separately.",
         ["agd-compose"] = "Compose a keyed design from a hierarchy and copy. Use design with request.action=create, source=shop.design.json, input=" + Example +
             " Choose row or column for equal tracks. Use inspect for keys and effective bindings. Define a shared card style in components, name it with use and select a variant. Query uses with target components.name before changing defaults.",
         ["agd-revise"] = """
