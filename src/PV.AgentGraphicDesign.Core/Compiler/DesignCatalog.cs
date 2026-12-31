@@ -20,8 +20,13 @@ public static class DesignCatalog
         {
             start = "Read one topic: agd design guide TOPIC or design {action:'guide',target:'TOPIC'}. Inspect project assets before creating new ones.",
             topics = Skills.Keys.Select(k => k[4..]),
-            capabilities = new { sources = new[] { ".design.json", ".agd.json" }, output = "PNG, 1..4x, optional slice margins",
-                system = "card styles, colors, type, spacing, radii, states", unsupported = "custom shaders, animated families, automatic art approval" }
+            capabilities = new
+            {
+                sources = new[] { ".design.json", ".agd.json" },
+                output = "PNG, 1..4x, optional slice margins",
+                system = "card styles, colors, type, spacing, radii, states",
+                unsupported = "custom shaders, animated families, automatic art approval"
+            }
         };
         if (!Skills.TryGetValue("agd-" + topic, out var instructions))
             throw new System.Text.Json.JsonException("Unknown topic. Read agd design guide index.");

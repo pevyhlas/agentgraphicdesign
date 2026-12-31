@@ -8,7 +8,6 @@ public sealed class DesignCommandTests : CommandTestBase
     [Fact]
     public void InstalledProjectGuideBuildsAcrossProcessesAndMeasuresRuntimeChanges()
     {
-        if (!OperatingSystem.IsLinux()) return;
         JsonElement Run(params string[] args)
         {
             var result = RunCommand(["design", .. args]);

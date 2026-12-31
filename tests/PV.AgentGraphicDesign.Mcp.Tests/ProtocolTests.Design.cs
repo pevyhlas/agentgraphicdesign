@@ -53,7 +53,6 @@ public partial class ProtocolTests
     [Fact]
     public async Task DesignProjectGuideRunsInConfinedWorkspace()
     {
-        if (!OperatingSystem.IsLinux()) return;
         await StartServerAsync();
         await InitializeAsync();
         Task<JsonElement> Run(object request) => CallToolAsync("design", new { request });

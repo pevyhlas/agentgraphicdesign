@@ -137,8 +137,17 @@ public sealed partial class DesignService
                     products.Add(product);
                 }
                 Count(status);
-                rows.Add(new { product.Target, product.File, product.Width, product.Height, product.Slice, product.Sha256, status,
-                    uses = !build && !diff ? job.Uses : null });
+                rows.Add(new
+                {
+                    product.Target,
+                    product.File,
+                    product.Width,
+                    product.Height,
+                    product.Slice,
+                    product.Sha256,
+                    status,
+                    uses = !build && !diff ? job.Uses : null
+                });
             }
             if (diff)
                 foreach (var removed in old.Keys.Where(key => Includes(key, request.Target)).Order(StringComparer.Ordinal))
@@ -258,9 +267,19 @@ public sealed partial class DesignService
                         var slice = family.Slice?.Select(n => n * scale).ToArray();
                         if (slice != null && (slice[0] + slice[2] >= size.Width || slice[1] + slice[3] >= size.Height))
                             throw Invalid($"{target}: slice must leave a positive center.");
-                        var stamp = new { core = typeof(DesignService).Module.ModuleVersionId, renderer = renderer.GetType().AssemblyQualifiedName,
-                            engine = renderer.GetType().Module.ModuleVersionId, runtime = System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier,
-                            source, identity, variant.State, variant.Theme, scale, slice };
+                        var stamp = new
+                        {
+                            core = typeof(DesignService).Module.ModuleVersionId,
+                            renderer = renderer.GetType().AssemblyQualifiedName,
+                            engine = renderer.GetType().Module.ModuleVersionId,
+                            runtime = System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier,
+                            source,
+                            identity,
+                            variant.State,
+                            variant.Theme,
+                            scale,
+                            slice
+                        };
                         var digest = Hash(JsonSerializer.SerializeToUtf8Bytes(stamp));
                         jobs.Add(new(new(target, file, digest, size.Width, size.Height, slice, null), doc, scale, uses));
                     }

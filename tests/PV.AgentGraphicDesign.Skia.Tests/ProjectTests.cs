@@ -28,7 +28,6 @@ public sealed class ProjectTests : IDisposable
     [Fact]
     public void SystemEditsInvalidateOnlySemanticFamilyAndStaleDesignEdits()
     {
-        if (!OperatingSystem.IsLinux()) return;
         var source = FileAt("shop.design.json");
         var report = Service.Run(new("inspect", source)).Report;
         Assert.Contains("common.system.json#/components/notice/defaults/gap", JsonSerializer.Serialize(report.Map));
@@ -53,7 +52,6 @@ public sealed class ProjectTests : IDisposable
     [Fact]
     public void DamageRepairsButPairedIndexSubstitutionRefusesBeforePublication()
     {
-        if (!OperatingSystem.IsLinux()) return;
         var pin = Build("first").Revision;
         var index = FileAt("first/index.json");
         var inventory = JsonNode.Parse(File.ReadAllText(index))!;
@@ -80,7 +78,6 @@ public sealed class ProjectTests : IDisposable
     [InlineData("hover\"", "missing\"")]
     public void RefuseBadExpansion(string from, string to)
     {
-        if (!OperatingSystem.IsLinux()) return;
         File.WriteAllText(Project, DesignCatalog.Project.Replace(from, to));
         Assert.Throws<DocumentEngineException>(() => Build("bad"));
         Assert.False(Directory.Exists(FileAt("bad")));
@@ -89,7 +86,6 @@ public sealed class ProjectTests : IDisposable
     [Fact]
     public void CaptureHonorsRegionalToleranceAndRejectsOutOfBounds()
     {
-        if (!OperatingSystem.IsLinux()) return;
         Build("first");
         var request = new DesignRequest("capture", FileAt("first/controls.shop.idle.1x.png"),
             Compare: [FileAt("first/controls.shop.hover.1x.png")], Input: JsonSerializer.Deserialize<JsonElement>(DesignCatalog.CaptureExample));
