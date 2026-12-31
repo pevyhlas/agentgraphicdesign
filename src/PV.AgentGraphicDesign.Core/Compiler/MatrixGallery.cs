@@ -50,10 +50,10 @@ public sealed partial class DesignService
                 if (reading.Advisories.Length > 0) html.Append($"<p>{Text(string.Join(" · ", reading.Advisories))}</p>");
             }
             html.Append("<div class=\"strip\">");
-            void Show(string label, string file, int w, int h, bool overlays = false, int scale = 1)
+            void Show(string label, string file, int w, int h, bool overlays = false, int scale = 1, string? panel = null)
             {
                 html.Append(Invariant($"<figure><figcaption><a href=\"{file}\">{label}</a> · {w} × {h}</figcaption><div class=\"scroll\"><div class=\"canvas\">"));
-                html.Append(Invariant($"<img class=\"zoom\" loading=\"lazy\" src=\"{file}\" alt=\"{label}\" width=\"{w * scale}\" height=\"{h * scale}\">"));
+                html.Append(Invariant($"<img class=\"zoom\" loading=\"lazy\" src=\"{panel ?? file}\" alt=\"{label}\" width=\"{w * scale}\" height=\"{h * scale}\">"));
                 if (overlays)
                 {
                     var x = scale == 1 ? 0 : row.Crop!.Value.X;
@@ -66,8 +66,8 @@ public sealed partial class DesignService
                 }
                 html.Append("</div></div></figure>");
             }
-            if (row.Reference is { } a) Show("Reference", a.File, a.Width, a.Height);
-            if (row.Actual is { } b) Show("Actual", b.File, b.Width, b.Height, true);
+            if (row.Reference is { } a) Show("Reference", a.File, a.Width, a.Height, panel: a.Panel);
+            if (row.Actual is { } b) Show("Actual", b.File, b.Width, b.Height, true, panel: b.Panel);
             if (row.Detail != null && row.Crop is { } c)
                 Show(Invariant($"Actual detail at {c.X}, {c.Y} · 4×"), row.Detail, c.Width, c.Height, true, 4);
             html.Append("</div></article>");

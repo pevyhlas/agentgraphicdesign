@@ -128,6 +128,60 @@ public sealed class MatrixTests : IDisposable
     }
 
     [Theory]
+    [InlineData("missing")]
+    [InlineData("dimensions")]
+    public void ConfirmedStyleViolationSurvivesIncompleteImageEvidence(string status)
+    {
+        if (status == "missing") _input["reference"]!.AsObject().Clear();
+        else Draw("reference", 0, 31);
+        Pin("actual")["style"]!["gap"] = 3;
+        var report = Run("mixed");
+        Assert.Equal("fail", report.Verdict);
+        Assert.Equal(1, report.Counts[status]);
+        Assert.Contains(report.Findings, f => f.Rule == "matrix." + status && f.Incomplete);
+        Assert.Contains(report.Findings, f => f.Rule == "matrix.style.gap" && !f.Incomplete && f.Actual == "3");
+        var index = Index("mixed");
+        Assert.Equal("fail", index["verdict"]!.ToString());
+        Assert.Equal(2, index["findings"]!.AsArray().Count);
+        Assert.Contains("style", index["cases"]![0]!["next"]!.ToString());
+    }
+
+    [Theory]
+    [InlineData("x")]
+    [InlineData("y")]
+    [InlineData("width")]
+    [InlineData("height")]
+    public void ExplicitRegionRequiresEveryField(string field)
+    {
+        var region = JsonNode.Parse("""{"x":0,"y":0,"width":32,"height":32}""")!.AsObject();
+        Subject["sizes"]!["p32"]!["region"] = region;
+        Assert.Equal("pass", Run().Verdict);
+        region.Remove(field);
+        Assert.Throws<JsonException>(() => Run("bad"));
+        Assert.False(Directory.Exists(At("bad")));
+    }
+
+    [Fact]
+    public void OrientationTaggedFilesKeepOriginalLinksAndUnrotatedPanels()
+    {
+        // A 3 by 2 image with a red pixel at the top left and EXIF orientation 6.
+        var raw = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAYAAACddGYaAAAAGmVYSWZNTQAqAAAACAABARIAAwAAAAEABgAAAAAAANZnS2kAAAAQSURBVHicY/jPwPCfARsAAC7rAf+nvHtlAAAAAElFTkSuQmCC");
+        var stripped = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAYAAACddGYaAAAAEElEQVR4nGP4z8DwnwEbAAAu6wH/p7x7ZQAAAABJRU5ErkJggg==");
+        Subject["sizes"]!["p32"] = JsonNode.Parse("""{"width":3,"height":2}""");
+        File.WriteAllBytes(At("after/cue.png"), raw);
+        File.WriteAllBytes(At("before/cue.png"), stripped);
+        Pin("actual")["sha256"] = Sha(raw);
+        Pin("reference")["sha256"] = Sha(stripped);
+        Assert.Equal("pass", Run("oriented").Verdict);
+        var current = Index("oriented")["cases"]![0]!["actual"]!;
+        Assert.Equal(raw, File.ReadAllBytes(At("oriented/" + current["file"])));
+        Assert.Equal(stripped, File.ReadAllBytes(At("oriented/" + current["panel"])));
+        var html = File.ReadAllText(At("oriented/index.html"));
+        Assert.Contains($"src=\"{current["panel"]}\"", html);
+        Assert.Contains($"href=\"{current["file"]}\"", html);
+    }
+
+    [Theory]
     [InlineData("after", "../after")]
     [InlineData("cue.png", "/cue.png")]
     [InlineData("cue.png", "sub/../cue.png")]

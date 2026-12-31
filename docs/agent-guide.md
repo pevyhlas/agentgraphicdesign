@@ -62,6 +62,7 @@ when the latest producer dropped a variant.
 - For transparent artwork, add `analyze` with 1–4 distinct opaque CSS
   grounds (up to 128 characters each). Optionally set a size's `region`
   to `{x,y,width,height}` inside the image, in top-left pixel coordinates.
+  Supply all four integers, including any zero coordinates.
   This scopes analysis only. Each percentage counts foreground pixels
   (alpha ≥128) below 3:1 after blending against that ground. Empty and full
   masks have no contrast evidence. Use the transparent cue separately for
@@ -76,13 +77,18 @@ details. Pink marks changed samples. Amber marks the union of weak pixels
 across grounds. Scroll the native-size panels; browser zoom and display
 scaling affect physical size. Details show up to 160 × 160 pixels around
 the first difference, otherwise the first weak pixel or region origin.
-Original captures are byte copies. Rendered details are visual aids.
+Original capture links are byte copies. For PNGs with EXIF metadata the
+gallery displays a separate `panel` without EXIF to keep stored coordinates
+aligned with masks. The panel counts toward the output budget.
+Rendered details are visual aids.
 `index.json` includes the manifest digest, cases and gallery file digests.
 `report.revision` hashes that index, which depends on whether output was requested.
 
 CLI exits 0 on pass, 1 for a completed negative review (MCP error with
 report). Pixel or style differences fail. Missing required evidence gives
-`incomplete` when there is no failure. Both retain requested diagnostics.
+`incomplete` when there is no failure. Case counts describe the primary
+status. Check `findings` for independent style violations even if the
+reference is missing or the wrong size. Both retain requested diagnostics.
 Unknown keys, stale hashes, malformed inputs, unsafe paths and exceeded
 limits refuse the operation (CLI 2) without publishing. A gallery is never
 an accepted baseline. Existing delivery gates still apply.

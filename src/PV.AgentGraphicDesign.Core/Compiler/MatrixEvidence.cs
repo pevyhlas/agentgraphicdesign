@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using PV.AgentGraphicDesign.Core.Authoring;
 using PV.AgentGraphicDesign.Core.Language;
@@ -65,6 +66,29 @@ public sealed partial class DesignService
         return new(area, left, right, contrast, [.. notes]);
     }
 
+    // Called only on already validated, decoded bytes. All accepted metadata precedes IDAT.
+    // Drop whole EXIF chunks in a separate panel so viewers cannot rotate the raw-coordinate overlay.
+    private static byte[]? StoredOrientationPanel(byte[] png)
+    {
+        int start = 0;
+        using var panel = new MemoryStream();
+        for (int offset = 8; offset < png.Length;)
+        {
+            int next = offset + 12 + BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(offset));
+            var type = png.AsSpan(offset + 4, 4);
+            if (type.SequenceEqual("IDAT"u8)) break;
+            if (type.SequenceEqual("eXIf"u8))
+            {
+                panel.Write(png.AsSpan(start, offset - start));
+                start = next;
+            }
+            offset = next;
+        }
+        if (start == 0) return null;
+        panel.Write(png.AsSpan(start));
+        return panel.ToArray();
+    }
+
     private MatrixRow ReviewPair(Cell cell, int batch, string id, MatrixPin? left, MatrixPin? right,
         byte[]? a, byte[]? b, Action<string, byte[]>? save, CancellationToken ct)
     {
@@ -77,7 +101,13 @@ public sealed partial class DesignService
             if (image == null) return null;
             var file = id + suffix + ".png";
             save?.Invoke(file, bytes!);
-            return new(file, pin!.Sha256, image.Width, image.Height);
+            string? panel = null;
+            if (save != null && StoredOrientationPanel(bytes!) is { } view)
+            {
+                panel = id + suffix + "-panel.png";
+                save(panel, view);
+            }
+            return new(file, pin!.Sha256, image.Width, image.Height, panel);
         }
         var reference = Save("-before", prior, left, a);
         var actual = Save("-after", current, right, b);
@@ -86,8 +116,13 @@ public sealed partial class DesignService
         Readability? reading = null;
         PixelRect? crop = null;
         string? detail = null, difference = null, weak = null;
-        MatrixRow Result(string status, string next) => new(cell.Target, status, cell.Source, batch, size,
-            reference, actual, delta, styles, reading, crop, detail, difference, weak, next);
+        MatrixRow Result(string status, string next)
+        {
+            if (status is "changed" or "missing" or "dimensions" && styles.Any(s => s.Result == "different"))
+                next += " Correct the reported style differences.";
+            return new(cell.Target, status, cell.Source, batch, size,
+                reference, actual, delta, styles, reading, crop, detail, difference, weak, next);
+        }
         if (prior == null || current == null)
             return Result("missing", "Supply the pinned " + (prior == null && current == null ? "reference and actual" :
                 prior == null ? "reference" : "actual") + " capture.");
@@ -95,7 +130,7 @@ public sealed partial class DesignService
             return Result("dimensions", "Recapture both sides at the declared pixel size and scale.");
 
         var full = new PixelRect(0, 0, size.Width, size.Height);
-        var area = size.Region ?? full;
+        var area = cell.Area;
         delta = RuntimeReview.Compare(prior, current, [full], 0, ct)[0];
         string Image(string suffix, RgbaImage image)
         {

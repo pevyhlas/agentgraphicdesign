@@ -12,8 +12,8 @@ namespace PV.AgentGraphicDesign.Core.Compiler;
 
 public sealed partial class DesignService
 {
-    private sealed record Cell(string Target, MatrixSize Size, string? Source, string[] Grounds, MatrixStyle? Rules);
-    private sealed record CaptureFile(string File, string Sha256, int Width, int Height);
+    private sealed record Cell(string Target, MatrixSize Size, PixelRect Area, string? Source, string[] Grounds, MatrixStyle? Rules);
+    private sealed record CaptureFile(string File, string Sha256, int Width, int Height, string? Panel);
     private sealed record MatrixRow(string Target, string Status, string? Source, int Batch, MatrixSize Size,
         CaptureFile? Reference, CaptureFile? Actual, RegionReview? Delta, StyleCheck[] Styles,
         Readability? Reading, PixelRect? Crop, string? Detail, string? Difference, string? Weak, string Next);
@@ -57,17 +57,18 @@ public sealed partial class DesignService
                 if (size == null || size.Width is < 1 or > 8192 || size.Height is < 1 or > 8192 ||
                     (long)size.Width * size.Height > 4096 * 2160)
                     throw Invalid("Expected bounded capture dimensions in physical pixels.");
-                var area = size.Region ?? new PixelRect(0, 0, size.Width, size.Height);
+                var area = size.Region ?? new MatrixRegion(0, 0, size.Width, size.Height);
                 if (area.X < 0 || area.Y < 0 || area.Width <= 0 || area.Height <= 0 ||
                     area.Width > size.Width - area.X || area.Height > size.Height - area.Y)
                     throw Invalid("Use a nonempty region within the declared size.");
+                var rect = new PixelRect(area.X, area.Y, area.Width, area.Height);
                 foreach (var theme in subject.Themes)
                     foreach (var state in subject.States)
                     {
                         var target = JsonSyntax.Name($"{name}.{key}.{theme}.{state}", "matrix");
                         if (grounds.Length > 0 && (analysis += 2L * area.Width * area.Height * (1 + grounds.Length)) > 16777216)
                             throw new DocumentEngineException(EngineErrors.ResourceLimit, "Matrix analysis exceeds 16,777,216 weighted pixels.");
-                        cells.Add(target, new(target, size, subject.Source, grounds, rules));
+                        cells.Add(target, new(target, size, rect, subject.Source, grounds, rules));
                     }
             }
         }
@@ -112,7 +113,9 @@ public sealed partial class DesignService
         var files = new Dictionary<string, byte[]>();
         void Add(string name, byte[] data)
         {
-            if (data.Length > AssetPipeline.MaxAssetBytes || (output += data.Length) > AssetPipeline.MaxOutputBytes)
+            if (data.Length > AssetPipeline.MaxAssetBytes)
+                throw AssetManifest.Limit($"matrix file {name} bytes", AssetPipeline.MaxAssetBytes);
+            if ((output += data.Length) > AssetPipeline.MaxOutputBytes)
                 throw AssetManifest.Limit("matrix output bytes", AssetPipeline.MaxOutputBytes);
             files.Add(name, data);
         }
@@ -160,9 +163,12 @@ public sealed partial class DesignService
             var id = FormattableString.Invariant($"case-{rows.Count + 1:D3}");
             var row = ReviewPair(cell, batch, id, left, right, a, b, destination == null ? null : Add, ct);
             rows.Add(row);
-            if (row.Status != "match")
+            if (row.Status is not ("match" or "style" or "incomplete"))
                 findings.Add(new(key, "matrix." + row.Status, row.Next, row.Status, cell.Source ?? key,
-                    row.Status is "missing" or "dimensions" or "incomplete"));
+                    row.Status is "missing" or "dimensions"));
+            foreach (var check in row.Styles.Where(s => s.Result != "match"))
+                findings.Add(new(key, "matrix.style." + check.Field, check.Expected, check.Actual ?? "missing",
+                    cell.Source ?? key, check.Result == "missing"));
         }
         rows = [.. rows.OrderBy(r => r.Status == "match" ? 2 : r.Status == "missing" ? 0 : 1)];
         var verdict = Verdict(findings);
@@ -180,6 +186,7 @@ public sealed partial class DesignService
             manifestSha256 = Hash(bytes),
             verdict,
             counts,
+            findings,
             cases = rows,
             files = files.ToDictionary(f => f.Key, f => Hash(f.Value))
         }, JsonSyntax.Strict);
