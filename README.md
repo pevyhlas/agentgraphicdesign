@@ -32,7 +32,10 @@ For 3D assets and renders, use [AgentBlender](https://github.com/pevyhlas/agentb
 
 ## Quickstart
 
-Working on existing assets? In experimental.6 source builds, start with
+Reviewing a change? In experimental.7 source builds, use `agd design guide matrix`
+to [compare screenshots by size, theme and state](docs/agent-guide.md#review-capture-matrices).
+
+Working on existing assets? Start with
 `agd design guide workflow` to [find a source from its runtime name and
 preview a selected change](docs/agent-guide.md#trace-and-stage-assets).
 

@@ -9,7 +9,8 @@ internal static class RasterLegibility
     internal sealed record Measures(int ForegroundPixels, int TotalPixels, int Islands, int Holes,
         int? SinglePixelRuns, int? SinglePixelGaps, Contrast[] Grounds, string? Unavailable);
 
-    internal static Measures Measure(RgbaImage image, string[] grounds, CancellationToken ct)
+    internal static Measures Measure(RgbaImage image, string[] grounds, CancellationToken ct,
+        Action<int>? belowThreshold = null)
     {
         int width = image.Width, height = image.Height, area = width * height;
         if (area > 4194304 || grounds.Length is < 1 or > 4)
@@ -41,7 +42,11 @@ internal static class RasterLegibility
                     if (mask[y * width + x] == 0) continue;
                     var p = image.Pixel(x, y);
                     var ratio = WcagContrast.Ratio(new SrgbColor(p.R / 255d, p.G / 255d, p.B / 255d, p.A / 255d), paper);
-                    if (ratio < 3) low++;
+                    if (ratio < 3)
+                    {
+                        low++;
+                        belowThreshold?.Invoke(y * width + x);
+                    }
                     min = Math.Min(min, ratio);
                 }
             }

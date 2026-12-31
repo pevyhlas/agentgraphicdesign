@@ -1,7 +1,7 @@
 # AGD Agent Authoring Guide
 
 The [experimental prereleases](https://github.com/pevyhlas/agentgraphicdesign/releases)
-target .NET 10 Linux x64. Current source builds report `1.0.0-experimental.6+<commit>`.
+target .NET 10 Linux x64. Current source builds report `1.0.0-experimental.7+<commit>`.
 See *Unreleased* in the [CHANGELOG](../CHANGELOG.md) and
 [still import](native-still-import.md).
 Start with `agd --version` and command help, or MCP initialization,
@@ -15,9 +15,97 @@ renderer, see the [standalone still producer](../examples/producer-neutral/READM
 
 The MCP server serves this guide as `agd://agent-guide`, the format reference as `agd://format`, and the JSON Schema as `agd://schema`, so an MCP client can read them without a checkout.
 
+## Review capture matrices
+
+Use `review.matrix` builds for a project that already captures PNGs.
+Declare the expected combinations separately from the available files.
+For example, save `before/cue.png` and `after/cue.png` at 32 × 32 physical
+pixels, then supply their independently recorded lowercase SHA-256 values:
+
+```sh
+agd design guide matrix | jq --arg a "$BASE_PIN" --arg b "$CURRENT_PIN" \
+  '.matrix | .reference[].sha256 = $a | .actual[].sha256 = $b' > ui.matrix.json
+agd design matrix ui.matrix.json -o evidence
+```
+
+In MCP, read `agd-matrix` or request `{"action":"guide","target":"matrix"}`
+on `design`. Use its `request` with a fresh `output` directory. Omit
+`output` or `-o` for a report without files. Capture both sides with the
+same scale, framing, fonts and state. AGD does not launch a browser or game.
+
+**Matrix v1.** Strict UTF-8 JSON with `version:1`, `subjects`, `reference`
+and `actual`. Each subject has `sizes` (a map of names to integer `width`
+and `height`), `themes` and `states` (nonempty arrays of unique names).
+Each combination creates one `subject.size.theme.state` key. Use up to
+64 ASCII letters, digits, underscores or hyphens per segment, starting with
+a letter or underscore, 256 characters total. Case matters. Optional `source`
+is a label up to 160 characters for tracing a result.
+
+Each side maps exact keys to `{file,sha256,style?}`. Use relative `.png`
+paths under the manifest directory or optional relative `referenceRoot`
+and `actualRoot` directories. Use `/` and no links or dot components.
+A compatible producer's `subjects` and `captures` maps can supply these
+fields. Pin each side separately. Use the project's expected subjects even
+when the latest producer dropped a variant.
+
+- Comparison covers every decoded RGBA sample, including hidden RGB.
+  No resizing, tolerance or cross-state matching. `changed` lists cases
+  with pixel changes. A wrong size or absent pin or file is incomplete.
+- A subject can set `rules` with any of `gap` (0–8192 px), `font` (exact
+  family, up to 80 characters), `fontSize` (1–8192 px), `weight` (1–1000)
+  and `color` (opaque CSS color, compared as normalized sRGB bytes).
+  Put the corresponding observed values in each pin's `style`. The guide's
+  example assumes a measured gap of 4 px. Supply actual observations or
+  remove the rule and example styles. Actual values are checked against
+  the rules; reference values are context. These are project observations,
+  never inferred from screenshot pixels.
+- For transparent artwork, add `analyze` with 1–4 distinct opaque CSS
+  grounds (up to 128 characters each). Optionally set a size's `region`
+  to `{x,y,width,height}` inside the image, in top-left pixel coordinates.
+  Supply all four integers, including any zero coordinates.
+  This scopes analysis only. Each percentage counts foreground pixels
+  (alpha ≥128) below 3:1 after blending against that ground. Empty and full
+  masks have no contrast evidence. Use the transparent cue separately for
+  opaque screens. Thin runs, single-pixel gaps and low contrast are labelled
+  new, persistent, resolved or uncompared. These are visual prompts. They
+  do not certify accessibility or change the verdict.
+
+**Reading results.** Inspect missing cases and changes first. Check `cases`
+for the affected fields, measurements, batch and next action. With output,
+open `index.html` offline. Toggle overlays on actual images and their 4×
+details. Pink marks changed samples. Amber marks the union of weak pixels
+across grounds. Scroll the native-size panels; browser zoom and display
+scaling affect physical size. Details show up to 160 × 160 pixels around
+the first difference, otherwise the first weak pixel or region origin.
+Original capture links are byte copies. For PNGs with EXIF metadata the
+gallery displays a separate `panel` without EXIF to keep stored coordinates
+aligned with masks. The panel counts toward the output budget.
+Rendered details are visual aids.
+`index.json` includes the manifest digest, cases and gallery file digests.
+`report.revision` hashes that index, which depends on whether output was requested.
+
+CLI exits 0 on pass, 1 for a completed negative review (MCP error with
+report). Pixel or style differences fail. Missing required evidence gives
+`incomplete` when there is no failure. Case counts describe the primary
+status. Check `findings` for independent style violations even if the
+reference is missing or the wrong size. Both retain requested diagnostics.
+Unknown keys, stale hashes, malformed inputs, unsafe paths and exceeded
+limits refuse the operation (CLI 2) without publishing. A gallery is never
+an accepted baseline. Existing delivery gates still apply.
+
+**Limits.** Manifest 256 KiB; 1–128 cases. Noninterlaced RGB8 or RGBA8
+screenshots under the capture profile, up to 8192 per axis, 8,847,360
+pixels and 40 MiB each. Process in ordinal key order in up to four automatic
+batches of 32 cases or 33,554,432 decoded pixels each, counting both sides.
+One pair is decoded at a time. Analysis allows 4,194,304 pixels per region
+and 16,777,216 summed region pixels weighted by (1 + ground count) for
+both sides. Inputs count each use toward 64 MiB total. Output allows 32 MiB
+per file, 64 MiB total, 1 MiB each for HTML and index; the compact report
+is capped at 512 KiB. Split larger projects by subject.
+
 ## Trace and stage assets
 
-On experimental.6, read `agd design guide workflow` or the `agd-workflow`
+Read `agd design guide workflow` or the `agd-workflow`
 Skill. Look for an existing requirements file, workflow and manifest first.
 The following example assumes `mark.agd.json` exists in a new project:
 
@@ -32,7 +120,7 @@ agd design stage ui.workflow.json --target group:icons -o review
 ```
 
 Commit requirements alongside your project. Supply `{"version":1,"tool":"agd"}`
-and optionally `package` (e.g. `1.0.0-experimental.6`), `revision` (40 lowercase
+and optionally `package` (e.g. `1.0.0-experimental.7`), `revision` (40 lowercase
 hex digits) and `requires` (up to 32 distinct capability names). Use independent
 pins, strict UTF-8 JSON up to 16 KiB, unique fields, and 1–80 ASCII letters,
 digits, dots, underscores or hyphens per name or package. Read `report.cases[0]`
@@ -406,7 +494,7 @@ No producer executes in AGD.
 
 The MCP SDK negotiates versions by default. When the Skills extension is
 advertised, `skills/list` offers `agd-compose`, `agd-revise`, `agd-theme-review`,
-`agd-visual-review`, `agd-sprites`, `agd-project`, `agd-capture`, `agd-web`, `agd-delivery` and `agd-workflow`.
+`agd-visual-review`, `agd-sprites`, `agd-project`, `agd-capture`, `agd-web`, `agd-delivery`, `agd-workflow` and `agd-matrix`.
 `agd design guide index` lists available topics offline.
 
 ## Current Tools and Target

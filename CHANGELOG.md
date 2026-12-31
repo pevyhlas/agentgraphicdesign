@@ -6,10 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Unreleased
 
-Candidate builds report version `1.0.0-experimental.6` followed by `+<commit>`; quote the
+Candidate builds report version `1.0.0-experimental.7` followed by `+<commit>`; quote the
 full `agd --version` string when reporting a problem.
 
 ### Changed
+
+- Experimental.7: [compare pinned screenshot matrices](docs/agent-guide.md#review-capture-matrices)
+  with `design matrix` and the `agd-matrix` Skill. Review missing contexts,
+  exact pixel differences, foreground legibility and project style rules
+  together in an optional offline gallery. Completed failures retain evidence.
 
 - Experimental.6: [check build requirements, trace runtime paths and stage
   selected previews](docs/agent-guide.md#trace-and-stage-assets). Prepare

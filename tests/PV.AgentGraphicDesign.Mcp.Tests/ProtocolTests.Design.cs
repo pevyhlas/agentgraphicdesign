@@ -10,6 +10,43 @@ namespace PV.AgentGraphicDesign.Mcp.Tests;
 public partial class ProtocolTests
 {
     [Fact]
+    public async Task MatrixPublishesCompletedNegativeEvidenceInsideRootOnly()
+    {
+        await StartServerAsync();
+        await InitializeAsync();
+        Task<JsonElement> Run(object request) => CallToolAsync("design", new { request });
+        var guide = ParseToolResult(await Run(new { action = "guide", target = "matrix" }));
+        const string source = "kit.matrix.json";
+        const string action = "matrix";
+        var manifest = guide.GetProperty("matrix").GetRawText()
+            .Replace("BASE_PIN", new string('a', 64)).Replace("CURRENT_PIN", new string('b', 64));
+        File.WriteAllText(Path.Combine(_testDir, source), manifest);
+        AssertWireError(await Run(new { action, source = "../kit.matrix.json" }), "PATH_ESCAPE");
+        AssertWireError(await Run(new { action, source, output = "sub/../review" }), "PATH_ESCAPE");
+        var result = await Run(new { action, source, output = "review" });
+        Assert.True(result.GetProperty("isError").GetBoolean());
+        Assert.Contains("cue.p32.night.idle", result.GetRawText());
+        Assert.True(File.Exists(Path.Combine(_testDir, "review", "index.html")));
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGPgZGBgAAAAKQAKuJp7QQAAAABJRU5ErkJggg==");
+        Directory.CreateDirectory(Path.Combine(_testDir, "after"));
+        File.WriteAllBytes(Path.Combine(_testDir, "after", "cue.png"), png);
+        var mixed = System.Text.Json.Nodes.JsonNode.Parse(manifest)!;
+        mixed["subjects"]!["cue"]!["sizes"]!["p32"] = System.Text.Json.Nodes.JsonNode.Parse("""{"width":1,"height":1}""");
+        var pin = mixed["actual"]!["cue.p32.night.idle"]!;
+        pin["sha256"] = Convert.ToHexStringLower(SHA256.HashData(png));
+        pin["style"]!["gap"] = 3;
+        File.WriteAllText(Path.Combine(_testDir, source), mixed.ToJsonString());
+        var failure = await Run(new { action, source, output = "mixed" });
+        AssertWireError(failure, "DESIGN_FAIL");
+        Assert.Contains("matrix.style.gap", failure.GetRawText());
+        Assert.Contains("matrix.missing", failure.GetRawText());
+        Assert.True(File.Exists(Path.Combine(_testDir, "mixed", "index.json")));
+        File.WriteAllText(Path.Combine(_testDir, source), manifest.Replace("cue.png", "../cue.png"));
+        Assert.True((await Run(new { action, source, output = "unsafe" })).GetProperty("isError").GetBoolean());
+        Assert.False(Directory.Exists(Path.Combine(_testDir, "unsafe")));
+    }
+
+    [Fact]
     public async Task WorkflowGuideSetupTraceAndConfinement()
     {
         await StartServerAsync();
