@@ -14,7 +14,7 @@ public sealed class DesignCommand(IRenderer renderer) : Command<DesignCommand.Se
     public sealed class Settings : CommandSettings
     {
         [CommandArgument(0, "<ACTION>")]
-        [Description("guide [TOPIC], schema, setup, trace, stage, link, create, inspect, uses, preview, onion, edit, check, review, test, export, impact, build, diff, capture or matrix")]
+        [Description("guide [TOPIC], schema, setup, trace, stage, link, create, inspect, uses, preview, onion, edit, check, review, test, export, impact, build, diff, capture, matrix or film")]
         public required string Action { get; init; }
         [CommandArgument(1, "[SOURCE]")] public string? Source { get; init; }
         [CommandOption("--target <KEY>")] public string? Target { get; init; }
@@ -55,7 +55,7 @@ public sealed class DesignCommand(IRenderer renderer) : Command<DesignCommand.Se
             var request = DesignService.ReadRequest(JsonSerializer.Serialize(args));
             var result = new DesignService(fonts, renderer, sheets: new SkiaContactSheetRenderer(renderer)).Run(request, ct);
             Console.WriteLine(JsonSerializer.Serialize(result, JsonSerializerOptions.Web));
-            return (settings.Action is "setup" or "check" or "test" or "review" or "capture" or "diff" or "matrix" ||
+            return (settings.Action is "setup" or "check" or "test" or "review" or "capture" or "diff" or "matrix" or "film" ||
                 settings.Source.EndsWith(".delivery.json", StringComparison.Ordinal)) && result.Report.Verdict != "pass" ? 1 : 0;
         }
         catch (Exception ex) when (ex is JsonException or DocumentEngineException or FormatException or OverflowException or IOException or UnauthorizedAccessException)

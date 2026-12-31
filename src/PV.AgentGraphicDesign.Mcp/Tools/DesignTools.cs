@@ -37,7 +37,7 @@ public sealed class DesignTools(PathConfinement paths, IRenderer renderer)
             var input = DesignService.ReadRequest(request.GetRawText());
             using var fonts = new SkiaTextMeasurer(new FontPolicy { SystemFonts = false });
             var result = new DesignService(fonts, renderer, Resolve, sheets: new SkiaContactSheetRenderer(renderer), reuse: BundledFonts).Run(input, ct);
-            var response = (input.Action is "setup" or "check" or "test" or "review" or "capture" or "diff" or "matrix" ||
+            var response = (input.Action is "setup" or "check" or "test" or "review" or "capture" or "diff" or "matrix" or "film" ||
                 input.Source.EndsWith(".delivery.json", StringComparison.Ordinal)) && result.Report.Verdict != "pass"
                 ? ToolResult.CompletedFailure("DESIGN_" + result.Report.Verdict.ToUpperInvariant(), "Design gate did not pass.", result.Report)
                 : ToolResult.Success(result.Report);
