@@ -16,6 +16,10 @@ bounded steps (R-03, Q-03).
 
 ### Shared by both tools
 
+P4.B-02: `design matrix` reports contextual regressions and missing cases.
+An explicit fresh output saves a diagnostic gallery even on a completed
+negative verdict. Invalid inputs never publish. Discover via `agd-matrix`.
+
 `design` exposes [project checks and selected asset previews](../../docs/agent-guide.md#trace-and-stage-assets)
 under P4.B-02. `setup` checks the executing installation. Pin mismatch returns
 a completed failing assessment. `trace` reads declarations, `stage` writes
