@@ -199,7 +199,11 @@ public sealed class FilmTests : IDisposable
         Assert.Equal(0x7e, wav[^2]);
         Run("before", slice);
         Assert.All(File.ReadAllBytes(At("before/audio.wav"))[44..], b => Assert.Equal(0, b));
-        cue["start"] = 5;
+        // Extend the same valid WAV by exactly one PCM16 sample.
+        Array.Resize(ref pulse, pulse.Length + 2);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(pulse.AsSpan(4), pulse.Length - 8);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(pulse.AsSpan(40), pulse.Length - 44);
+        cue["sound"] = Pin("long.wav", pulse);
         foreach (var options in new[] { frames, slice })
         {
             var error = Assert.Throws<DocumentEngineException>(() => Run("overrun", options));
