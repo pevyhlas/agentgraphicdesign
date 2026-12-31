@@ -2,7 +2,9 @@ namespace PV.AgentGraphicDesign.Core.Language;
 
 internal sealed record Film(int Version, int Width, int Height, int Fps, FilmShot[] Shots,
     int[] Moments, FilmOverlay[]? Overlays = null, int Safe = 0, int Freeze = 12, int ChangePercent = 80,
-    FilmCue[]? Audio = null, bool Mix = false, Dictionary<string, FilmTemplate>? Templates = null);
+    FilmCue[]? Audio = null, bool Mix = false, Dictionary<string, FilmTemplate>? Templates = null,
+    FilmCaption[]? Captions = null);
+internal sealed record FilmCaption(int Start, int Length, string Text);
 internal sealed record FilmPin(string File, string Sha256);
 internal sealed record FilmShot(string Key, int Length, FilmPin? Still = null, Dictionary<string, FilmPin>? Frames = null,
     int? FadeIn = null, int? FadeOut = null, FilmCamera? Camera = null, FilmWipe? Wipe = null, string? Template = null);
@@ -12,7 +14,8 @@ internal sealed record FilmKey<T>(int Frame, T Value) where T : class;
 internal sealed record FilmCamera(MatrixRegion From, MatrixRegion To, FilmKey<MatrixRegion>[]? Via = null,
     string Curve = "linear");
 internal sealed record FilmOptions(string Mode = "review", int Start = 0, int? Count = null);
-internal sealed record FilmOverlay(string Key, FilmPin Image, int Start, int Length, int X, int Y, int Width, int Height,
+internal sealed record FilmOverlay(string Key, int Start, int Length, int X, int Y, int Width, int Height,
+    FilmPin? Image = null, Dictionary<string, FilmPin>? Frames = null,
     byte Opacity = 255, FilmPosition? To = null, FilmKey<FilmPosition>[]? Via = null, string Curve = "linear");
 internal sealed record FilmPosition(int X, int Y, byte Opacity);
 internal sealed record FilmCue(string Key, int Start, FilmPin Sound, int Gain = 1000, int FadeIn = 0, int FadeOut = 0);

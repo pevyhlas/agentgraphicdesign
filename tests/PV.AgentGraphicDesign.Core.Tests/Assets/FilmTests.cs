@@ -48,6 +48,55 @@ public sealed class FilmTests : IDisposable
     }
 
     [Fact]
+    public void AnimatedArtworkInvalidatesOnlyChangedExposures()
+    {
+        var artwork = _film["overlays"]![0]!.AsObject();
+        var pins = _film["shots"]![0]!["frames"]!;
+        artwork.Remove("image");
+        var frames = new JsonObject { ["0"] = pins["0"]!.DeepClone(), ["1"] = pins["3"]!.DeepClone() };
+        artwork["frames"] = frames;
+        const string mode = """{"mode":"frames"}""";
+        var first = Run("first", mode);
+        byte Pixel(int i) => RuntimeReview.DecodeScreenshot(File.ReadAllBytes(At($"first/frame-000{i}.png")), default)
+            .Pixels.Span[4 * (4 * 32 + 4)];
+        Assert.Equal(0, Pixel(4));
+        Assert.Equal(255, Pixel(5));
+        frames["1"] = pins["0"]!.DeepClone();
+        var warm = Run("warm", mode, previous: "first", expected: first.Revision);
+        Assert.Equal(5, warm.Counts["reused"]);
+        Assert.Equal(Run("cold", mode).Revision, warm.Revision);
+        frames["1"] = Pin("small.png", PaintEngine.Png(1, 1, new byte[4], default));
+        Assert.Throws<DocumentEngineException>(() => Run("bad", """{"mode":"frames","count":1}"""));
+        frames.Remove("1");
+        Assert.Throws<DocumentEngineException>(() => Run());
+        frames["01"] = pins["3"]!.DeepClone();
+        Assert.Throws<DocumentEngineException>(() => Run());
+    }
+
+    [Fact]
+    public void CaptionsClipBothEndsAndRebaseOnTheSelectedRange()
+    {
+        _film["captions"] = JsonNode.Parse("""[{"start":0,"length":3,"text":"First"},{"start":3,"length":3,"text":"Café"}]""");
+        Run("review");
+        Assert.Contains("captions", File.ReadAllText(At("review/index.json")));
+        foreach (var mode in new[] { "frames", "avi" })
+        {
+            Run(mode, $$$"""{"mode":"{{{mode}}}","start":2,"count":3}""");
+            Assert.Equal("WEBVTT\n\n00:00:00.000 --> 00:00:00.033\nFirst\n\n00:00:00.033 --> 00:00:00.100\nCafé\n\n",
+                File.ReadAllText(At(mode + "/captions.vtt")));
+        }
+        var second = _film["captions"]![1]!;
+        second["start"] = 2;
+        Assert.Throws<DocumentEngineException>(() => Run());
+        second["start"] = 3;
+        foreach (var text in new[] { " ", "two\nlines", "<b>cue", "a & b", "-->", new string('x', 241) })
+        {
+            second["text"] = text;
+            Assert.Throws<DocumentEngineException>(() => Run());
+        }
+    }
+
+    [Fact]
     public void TemplatesAreBoundOnceByExactNameAndValidatedForEveryUse()
     {
         _film["templates"] = JsonNode.Parse("""{"Open":{"fadeIn":2}}""");
@@ -137,8 +186,8 @@ public sealed class FilmTests : IDisposable
         var box = new MatrixRegion(0, 0, 10, 10);
         var camera = new FilmCamera(box, box, [new(4, box with { X = 16 })], "smoothstep");
         var shot = new FilmShot("pan", 7, Camera: camera);
-        var layer = new FilmOverlay("label", new("x", "pin"), 10, 7, 0, 0, 2, 2, 0,
-            new(0, 0, 0), [new(4, new(16, 8, 200))], "easeOut");
+        var layer = new FilmOverlay("label", 10, 7, 0, 0, 2, 2, Opacity: 0,
+            To: new(0, 0, 0), Via: [new(4, new(16, 8, 200))], Curve: "easeOut");
         FilmFrame Frame(int i) => new(i + 10, shot, i, null);
         Assert.Equal([0, 3, 8, 14, 16, 8, 0], Enumerable.Range(0, 7).Select(i => Frame(i).Crop(32, 32).X));
         Assert.Equal(new FilmPosition(7, 4, 88), Frame(1).Position(layer));

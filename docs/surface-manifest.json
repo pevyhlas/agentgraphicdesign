@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "version": "1.0.0-experimental.10",
+  "version": "1.0.0-experimental.13",
   "description": "Registration inventory tested against CLI Program.cs, MCP tool attributes, and MCP resource attributes",
   "cliBranches": ["assets", "path", "pixels", "tokens"],
   "cliCommands": [

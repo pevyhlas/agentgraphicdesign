@@ -159,6 +159,7 @@ internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Mo
             film.Moments.Distinct().Count() != film.Moments.Length)
             throw Invalid("Select 1..32 distinct absolute frames for the storyboard.");
         if (film.Overlays?.Length > 32) throw AssetManifest.Limit("overlays", 32);
+        int references = 0;
         foreach (var overlay in film.Overlays ?? [])
         {
             if (overlay == null || overlay.Start < 0 || overlay.Length < 1 || overlay.Start > frames.Count - overlay.Length ||
@@ -166,6 +167,12 @@ internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Mo
                 overlay.X > film.Width - film.Safe - overlay.Width || overlay.Y > film.Height - film.Safe - overlay.Height)
                 throw Invalid("Keep overlay intervals within the film and rectangles inside the safe margin.");
             Name(overlay.Key);
+            if ((overlay.Image == null) == (overlay.Frames == null))
+                throw Invalid($"{overlay.Key}: use one image or a complete sequence of frames.");
+            if ((references += overlay.Frames?.Count ?? 1) > 1800) throw AssetManifest.Limit("overlay images", 1800);
+            if (overlay.Frames is { } sequence && (sequence.Count != overlay.Length ||
+                Enumerable.Range(0, overlay.Length).Any(i => sequence.GetValueOrDefault(i.ToString(CultureInfo.InvariantCulture)) == null)))
+                throw Invalid($"{overlay.Key}: use one pinned overlay frame per local number starting at zero.");
             Keys(overlay.Via, overlay.Curve, overlay.Length);
             bool Outside(FilmPosition end) => end.X < film.Safe || end.Y < film.Safe ||
                 end.X > film.Width - film.Safe - overlay.Width || end.Y > film.Height - film.Safe - overlay.Height;
@@ -173,6 +180,7 @@ internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Mo
                 overlay.Length < 2 || Outside(overlay.To) || overlay.Via?.Any(k => Outside(k.Value)) == true)
                 throw Invalid($"{overlay.Key}: use at least two frames and keep motion within the safe margin.");
         }
+        FilmText.Validate(film.Captions, frames.Count);
         if (film.Audio?.Length > 32) throw AssetManifest.Limit("audio cues", 32);
         foreach (var cue in film.Audio ?? [])
         {

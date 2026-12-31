@@ -10,7 +10,7 @@ namespace PV.AgentGraphicDesign.Core.Compiler;
 public sealed partial class DesignService
 {
     private DesignResult ProduceFilm(FilmPlan plan, FilmOptions options, string output,
-        Func<FilmPin, RgbaImage?> load, Dictionary<FilmOverlay, RgbaImage> overlays,
+        Func<FilmPin, RgbaImage?> load, Dictionary<FilmOverlay, RgbaImage[]> overlays,
         byte[]? wave, IPresentationRenderer renderer, string revision, Func<string, string, byte[]?> reuse,
         AssetPathPolicy paths, CancellationToken ct)
     {
@@ -83,6 +83,7 @@ public sealed partial class DesignService
                 }
             }
             if (!movie && wave != null) Write(stage, "audio.wav", wave);
+            if (film.Captions is { Length: > 0 }) Write(stage, "captions.vtt", FilmText.WebVtt(plan));
             var index = JsonSerializer.SerializeToUtf8Bytes(new MasterIndex(1, revision, options.Mode,
                 film.Width, film.Height, film.Fps, frames[0].Frame, frames.Length, wave == null ? 0 : (wave.Length - 44) / 2,
                 hashes, movie ? null : fingerprints, movie ? warning : null), JsonSyntax.Strict);

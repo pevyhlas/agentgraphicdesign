@@ -1,7 +1,7 @@
 # AGD Agent Authoring Guide
 
 The [experimental prereleases](https://github.com/pevyhlas/agentgraphicdesign/releases)
-target .NET 10 Linux x64. Current builds report `1.0.0-experimental.10` with
+target .NET 10 Linux x64. Current builds report `1.0.0-experimental.13` with
 `+<commit>` when revision metadata is available.
 See *Unreleased* in the [CHANGELOG](../CHANGELOG.md) and
 [still import](native-still-import.md).
@@ -20,6 +20,7 @@ The MCP server serves this guide as `agd://agent-guide`, the format reference as
 
 Start with `agd design guide film` or MCP `design` with `{"action":"guide","target":"film"}`.
 The installed `agd-film` Skill and `film.render` capability identify this workflow.
+Require `film.edit` for the experimental.11–.13 additions below.
 Save the returned `film` object as `edit.film.json`. Supply your own PNGs
 beside it and replace each placeholder with a trusted lowercase file SHA-256.
 All filenames are relative to the manifest. Use separate fresh output folders.
@@ -77,13 +78,62 @@ intended action before changing these advisory thresholds.
 - Optional `audio` lists unique keyed cues with absolute `start` and pinned
   `sound`. Use canonical 44-byte WAV headers, mono 48 kHz signed 16-bit PCM,
   no extra chunks. Cues start at `start * (48000 / fps)` samples. Gaps are
-  silent. Overlapping cues and overrun are errors. No automatic mixing.
+  silent. Overlapping cues are errors by default. Overrun always fails.
 - `frames` writes full-size PNGs with absolute numbers and, when scored,
   `audio.wav`. `avi` writes a Motion JPEG movie at quality 90 (lossy)
   with optional PCM. Both index output hashes and the source digest.
   Use `start` and `count` for iteration; timing stays absolute. Only selected
-  base frames are decoded. All overlay and sound pins are required. Always
+  base frames and any required wipe predecessor are decoded. All overlay and sound pins are required. Always
   render the complete film to establish full coverage.
+
+### Editing a master
+
+The guide's `editing` object shows individual fields. Put `templates` on the film.
+For example `{"reveal":{"fadeIn":8}}` lets several shots use `"template":"reveal"`
+in place of local camera and fade settings. Use every definition and match case.
+Templates can contain `camera`, `fadeIn` and `fadeOut`. All settings must fit
+each use. A shot's incoming `"wipe":{"direction":"right","length":8}` reveals
+it from the left over the preceding shot's final base, with current overlays
+above both. Use `left` to travel the other way. Allow at least two frames.
+Keep both adjoining edges unfaded and finish the wipe before fading out.
+
+On `camera` or a moving overlay use `curve` (`linear`, `smoothstep`, quadratic
+`easeIn` or `easeOut`) and optional `via`. Each segment restarts the curve.
+For example, move a layer from opacity 0 to opacity 0 with
+`"via":[{"frame":8,"value":{"x":48,"y":560,"opacity":255}}]` to show it
+at frame 8. Use a source rectangle as `value` for a camera. Supply up to
+16 strictly increasing interior local frames. Round ties up. For animated
+artwork replace the overlay's `image` with `frames` using the shot pin format.
+Supply every local frame at the same dimensions.
+
+Set `"mix":true` on the film to overlap cues. Set cue `gain` in thousandths
+(0–2000, default 1000), `fadeIn` and `fadeOut` in nonoverlapping whole frames
+(default 0). Linear ramps include the silent and full sample endpoints.
+Each scaled sample rounds to nearest, ties away from zero. The sum must
+fit PCM16 across the full timeline, even for a slice. Lower gain on clipping.
+For timed text use e.g. `"captions":[{"start":0,"length":30,"text":"The gate opens."}]`.
+List ordered disjoint intervals with 1–240 UTF-16 units of plain text each
+(one line; omit controls, `<`, `>` and `&`). Review lists them in `index.json`.
+Both modes write a separate UTF-8 `captions.vtt` when captions are present,
+clipped and relative to the output, rounded to the nearest millisecond.
+
+For iterative PNG builds retain the successful master report's `revision`
+independently. Use a trusted prior generation from the same installation:
+
+```sh
+agd design film edit.film.json --input '{"mode":"frames"}' --previous master --expected "$revision" -o next
+```
+
+MCP takes `previous` and `expected` on the request. The index hash must match.
+Every current source check still runs. For each matching resolved view at the
+same absolute frame, AGD verifies and copies the prior PNG. Read `counts.reused`.
+Audio and captions always regenerate. A stale index or corrupted reused PNG
+stops publication. Omit both options to render cold, including after an upgrade.
+Trust the original renderer and saved digest; never take the digest from an
+untrusted generation. Allow an extra 512 KiB index and 1 GiB of prior PNG reads.
+
+Additional limits: 32 templates, 1800 overlay image pins, 24 million cue
+samples before summation and 128 captions.
 
 Limits: 512 KiB manifest; 64 shots; 1800 frames; 32 overlays; 32 cues;
 120 seconds with sound; output up to 1920 per side and 2,073,600 pixels;
@@ -200,7 +250,7 @@ agd design stage ui.workflow.json --target group:icons -o review
 ```
 
 Commit requirements alongside your project. Supply `{"version":1,"tool":"agd"}`
-and optionally `package` (e.g. `1.0.0-experimental.10`), `revision` (40 lowercase
+and optionally `package` (e.g. `1.0.0-experimental.13`), `revision` (40 lowercase
 hex digits) and `requires` (up to 32 distinct capability names). Use independent
 pins, strict UTF-8 JSON up to 16 KiB, unique fields, and 1–80 ASCII letters,
 digits, dots, underscores or hyphens per name or package. Read `report.cases[0]`

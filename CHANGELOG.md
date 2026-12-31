@@ -6,10 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Unreleased
 
-Candidate builds report version `1.0.0-experimental.10` followed by `+<commit>`; quote the
+Candidate builds report version `1.0.0-experimental.13` followed by `+<commit>`; quote the
 full `agd --version` string when reporting a problem.
 
 ### Changed
+
+- Experimental.11–.13: [edit a master](docs/agent-guide.md#editing-a-master)
+  with motion keys, eased transitions, reusable shot settings, PCM mixing,
+  animated artwork, WebVTT captions and verified incremental PNG export.
 
 - Experimental.8–.10: [review and cut a film](docs/agent-guide.md#review-and-cut-a-film)
   with `design film` and `agd-film`. Compare ordered frames, make storyboards,
