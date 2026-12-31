@@ -196,7 +196,7 @@ public partial class ProtocolTests : IDisposable
         var resources = response.RootElement.GetProperty("result").GetProperty("resources").EnumerateArray()
             .ToDictionary(resource => resource.GetProperty("uri").GetString()!, StringComparer.Ordinal);
         Assert.Equal(["agd://agent-guide", "agd://format", "agd://schema", "skill://agd-capture/SKILL.md",
-            "skill://agd-compose/SKILL.md", "skill://agd-delivery/SKILL.md", "skill://agd-matrix/SKILL.md", "skill://agd-project/SKILL.md",
+            "skill://agd-compose/SKILL.md", "skill://agd-delivery/SKILL.md", "skill://agd-film/SKILL.md", "skill://agd-matrix/SKILL.md", "skill://agd-project/SKILL.md",
             "skill://agd-revise/SKILL.md", "skill://agd-sprites/SKILL.md", "skill://agd-theme-review/SKILL.md", "skill://agd-visual-review/SKILL.md",
             "skill://agd-web/SKILL.md", "skill://agd-workflow/SKILL.md"],
             resources.Keys.Order(StringComparer.Ordinal));
@@ -830,8 +830,9 @@ public partial class ProtocolTests : IDisposable
             JsonNode.Parse(capabilities.GetProperty("platform").GetRawText())!.ToJsonString());
         Assert.False(capabilities.TryGetProperty("supportedPlatform", out _));
         Assert.False(capabilities.TryGetProperty("currentPlatformMatches", out _));
-        Assert.StartsWith("1.0.0-experimental.7", capabilities.GetProperty("version").GetString());
+        Assert.Equal("1.0.0-experimental.10", capabilities.GetProperty("version").GetString()!.Split('+')[0]);
         Assert.Equal(1, capabilities.GetProperty("formats").GetProperty("matrix").GetInt32());
+        Assert.Equal(1, capabilities.GetProperty("formats").GetProperty("film").GetInt32());
         Assert.Equal(1, capabilities.GetProperty("formats").GetProperty("workflow").GetInt32());
         foreach (var format in new[] { "vector", "nativePixels", "providedArtifact", "semanticDesign", "artwork", "sprite", "project", "designSystem", "delivery" })
             Assert.Equal(1, capabilities.GetProperty("formats").GetProperty(format).GetInt32());

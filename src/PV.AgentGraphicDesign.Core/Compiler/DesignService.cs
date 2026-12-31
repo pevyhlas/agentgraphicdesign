@@ -169,6 +169,7 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
     public DesignResult Run(DesignRequest request, CancellationToken ct = default)
     {
         var action = request.Action;
+        if (action == "film") return FilmReview(request, ct);
         if (action == "matrix") return Matrix(request, ct);
         if (action is "setup" or "link" or "trace" or "stage")
             return Workflow(request, ct);

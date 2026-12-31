@@ -1,7 +1,8 @@
 # AGD Agent Authoring Guide
 
 The [experimental prereleases](https://github.com/pevyhlas/agentgraphicdesign/releases)
-target .NET 10 Linux x64. Current source builds report `1.0.0-experimental.7+<commit>`.
+target .NET 10 Linux x64. Current builds report `1.0.0-experimental.10` with
+`+<commit>` when revision metadata is available.
 See *Unreleased* in the [CHANGELOG](../CHANGELOG.md) and
 [still import](native-still-import.md).
 Start with `agd --version` and command help, or MCP initialization,
@@ -14,6 +15,85 @@ contrast and seams](contrast-seams-and-color-variants.md). For an independent
 renderer, see the [standalone still producer](../examples/producer-neutral/README.md).
 
 The MCP server serves this guide as `agd://agent-guide`, the format reference as `agd://format`, and the JSON Schema as `agd://schema`, so an MCP client can read them without a checkout.
+
+## Review and cut a film
+
+Start with `agd design guide film` or MCP `design` with `{"action":"guide","target":"film"}`.
+The installed `agd-film` Skill and `film.render` capability identify this workflow.
+Save the returned `film` object as `edit.film.json`. Supply your own PNGs
+beside it and replace each placeholder with a trusted lowercase file SHA-256.
+All filenames are relative to the manifest. Use separate fresh output folders.
+
+```sh
+agd design film edit.film.json -o review
+agd design film edit.film.json --input '{"mode":"frames"}' -o master
+agd design film edit.film.json --input '{"mode":"avi","start":5,"count":15}' -o preview
+```
+
+For MCP send the same `action`, `source`, `output` and optional `input` as
+an object in `request`. Without output, review returns counts and a sample
+of up to 32 flagged frames. Open `review/index.html` for the whole ordered
+log with exact times in seconds (frame/fps), or `board.png` for the selected
+moments. The board approximates the final composition at thumbnail size.
+Inspect the full master before approval.
+
+### Timing and sources
+
+Film v1 takes a `width`, `height`, integer `fps` (1–60 dividing 48000),
+`shots` in playback order and 1–32 distinct `moments` in absolute, zero-based
+frames. Each shot has a unique simple `key` and a positive `length`.
+Use `still` for an intentional hold or `frames` for a map from local frame
+numbers (`"0"`, `"1"`, …) to `{file,sha256}` pins. Use matching dimensions
+within a sequence. Supply non-interlaced RGBA8 PNGs in stored orientation,
+including an explicit alpha channel for opaque artwork. Prepare files before pinning.
+Keep the producer rate: five frames at 30 fps occupy 5/30 seconds.
+Missing captures give an incomplete review (exit 1) with diagnostics.
+Production refuses any gap inside the requested range. Changed pins,
+invalid input or an interrupted write leave no published folder.
+
+Comparisons use consecutive decoded source RGBA samples including hidden
+RGB before camera, fades or artwork. Identical frames are `duplicate`,
+then `freeze` from the twelfth consecutive identical frame (`freeze`: 2–1800).
+A difference affecting at least `changePercent` of pixels (1–100, default 80)
+is `abrupt`. Holds, gaps and shot boundaries reset comparison. Check the
+intended action before changing these advisory thresholds.
+
+### Composition and sync
+
+- Cut by starting a new shot. `fadeIn` and `fadeOut` are disjoint lengths
+  in frames (zero or at least two), including both black and full endpoints.
+  The fades affect the shot below overlays. Optional `camera` moves between
+  `from` and `to` rectangles (`x,y,width,height` in source pixels), over
+  at least two frames. Keep both inside the source. Edges interpolate to
+  nearest pixels. The cropped image fits the black canvas with preserved aspect.
+- Export a reusable title card or transparent caption from your design.
+  Add the guide's `overlay` to `overlays`. Each layer names a unique `key`,
+  pinned `image`, absolute `start`, `length` and destination `x,y,width,height`.
+  The image stretches into this box, so use its aspect ratio. Set the film's
+  `safe` inset in output pixels (default 0). Optional `to` gives final `x,y,opacity`
+  over at least two frames. Positions and byte opacity (default 255) interpolate
+  linearly between inclusive endpoints. Layers paint in order using premultiplied
+  source-over and linear sampling with mipmaps. Presentation can change pixels.
+- Optional `audio` lists unique keyed cues with absolute `start` and pinned
+  `sound`. Use canonical 44-byte WAV headers, mono 48 kHz signed 16-bit PCM,
+  no extra chunks. Cues start at `start * (48000 / fps)` samples. Gaps are
+  silent. Overlapping cues and overrun are errors. No automatic mixing.
+- `frames` writes full-size PNGs with absolute numbers and, when scored,
+  `audio.wav`. `avi` writes a Motion JPEG movie at quality 90 (lossy)
+  with optional PCM. Both index output hashes and the source digest.
+  Use `start` and `count` for iteration; timing stays absolute. Only selected
+  base frames are decoded. All overlay and sound pins are required. Always
+  render the complete film to establish full coverage.
+
+Limits: 512 KiB manifest; 64 shots; 1800 frames; 32 overlays; 32 cues;
+120 seconds with sound; output up to 1920 per side and 2,073,600 pixels;
+input up to 4096 per side and 8,847,360 pixels. One operation reads up to
+1 GiB of pinned inputs (32 MiB per read), decodes 1.2 billion base pixels and 16,777,216
+overlay pixels, and charges up to four billion drawing pixels for canvases,
+sources and destination rectangles. Production writes up to 1 GiB.
+Budget separately for reading the manifest and reading back staged outputs
+for verification and hashing (up to another 1 GiB in production).
+Split large projects into ranges. The project owns capture, rights and acceptance.
 
 ## Review capture matrices
 
@@ -120,7 +200,7 @@ agd design stage ui.workflow.json --target group:icons -o review
 ```
 
 Commit requirements alongside your project. Supply `{"version":1,"tool":"agd"}`
-and optionally `package` (e.g. `1.0.0-experimental.7`), `revision` (40 lowercase
+and optionally `package` (e.g. `1.0.0-experimental.10`), `revision` (40 lowercase
 hex digits) and `requires` (up to 32 distinct capability names). Use independent
 pins, strict UTF-8 JSON up to 16 KiB, unique fields, and 1–80 ASCII letters,
 digits, dots, underscores or hyphens per name or package. Read `report.cases[0]`
@@ -494,7 +574,7 @@ No producer executes in AGD.
 
 The MCP SDK negotiates versions by default. When the Skills extension is
 advertised, `skills/list` offers `agd-compose`, `agd-revise`, `agd-theme-review`,
-`agd-visual-review`, `agd-sprites`, `agd-project`, `agd-capture`, `agd-web`, `agd-delivery`, `agd-workflow` and `agd-matrix`.
+`agd-visual-review`, `agd-sprites`, `agd-project`, `agd-capture`, `agd-web`, `agd-delivery`, `agd-workflow`, `agd-matrix` and `agd-film`.
 `agd design guide index` lists available topics offline.
 
 ## Current Tools and Target

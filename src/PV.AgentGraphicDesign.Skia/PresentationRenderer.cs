@@ -43,7 +43,11 @@ public sealed partial class SkiaRenderer
             using var image = premul.Snapshot();
             var target = SKRect.Create((float)plate.X, (float)plate.Y, (float)plate.Width, (float)plate.Height);
             var sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
-            if (plate.Zoom == 1) canvas.DrawImage(image, target, sampling);
+            if (plate.Zoom == 1)
+            {
+                using var opacity = plate.Opacity == 255 ? null : new SKPaint { Color = SKColors.White.WithAlpha(plate.Opacity) };
+                canvas.DrawImage(image, target, sampling, opacity);
+            }
             else
             {
                 using var tile = Surface((int)plate.Width / plate.Zoom, (int)plate.Height / plate.Zoom);

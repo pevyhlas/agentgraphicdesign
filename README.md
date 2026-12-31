@@ -32,7 +32,10 @@ For 3D assets and renders, use [AgentBlender](https://github.com/pevyhlas/agentb
 
 ## Quickstart
 
-Reviewing a change? In experimental.7 source builds, use `agd design guide matrix`
+Making a short film? In experimental.10 source builds, use `agd design guide film`
+to [review footage and export a cut](docs/agent-guide.md#review-and-cut-a-film).
+
+Reviewing a change? Use `agd design guide matrix`
 to [compare screenshots by size, theme and state](docs/agent-guide.md#review-capture-matrices).
 
 Working on existing assets? Start with

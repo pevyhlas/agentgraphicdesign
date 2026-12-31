@@ -10,6 +10,30 @@ namespace PV.AgentGraphicDesign.Mcp.Tests;
 public partial class ProtocolTests
 {
     [Fact]
+    public async Task FilmRefusesMissingProductionAndConfinesOutputs()
+    {
+        await StartServerAsync();
+        await InitializeAsync();
+        Task<JsonElement> Run(object request) => CallToolAsync("design", new { request });
+        var guide = ParseToolResult(await Run(new { action = "guide", target = "film" }));
+        const string source = "kit.film.json";
+        const string action = "film";
+        var manifest = guide.GetProperty("film").GetRawText();
+        foreach (var key in new[] { "TITLE_PIN", "A_PIN", "B_PIN" }) manifest = manifest.Replace(key, new string('a', 64));
+        File.WriteAllText(Path.Combine(_testDir, source), manifest);
+        AssertWireError(await Run(new { action, source, output = "../movie" }), "PATH_ESCAPE");
+        AssertWireError(await Run(new { action, source, output = "review" }), "DESIGN_INCOMPLETE");
+        Assert.True(File.Exists(Path.Combine(_testDir, "review", "board.png")));
+        var refusal = await Run(new { action, source, output = "movie", input = new { mode = "avi" } });
+        Assert.True(refusal.GetProperty("isError").GetBoolean());
+        File.WriteAllText(Path.Combine(_testDir, source), """
+            {"version":1,"width":1920,"height":1081,"fps":30,"shots":[{"key":"Test","length":1,"frames":{}}],"moments":[0]}
+            """);
+        AssertWireError(await Run(new { action, source, output = "movie" }), "RESOURCE_LIMIT");
+        Assert.False(Directory.Exists(Path.Combine(_testDir, "movie")));
+    }
+
+    [Fact]
     public async Task MatrixPublishesCompletedNegativeEvidenceInsideRootOnly()
     {
         await StartServerAsync();
