@@ -115,7 +115,7 @@ public sealed class SkiaContactSheetRenderer : IContactSheetRenderer
         canvas.DrawImage(tile, destination, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None));
     }
 
-    private static void DrawLabel(
+    internal static void DrawLabel(
         SKCanvas canvas,
         TextShapingService shaping,
         string label,

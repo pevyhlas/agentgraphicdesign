@@ -63,7 +63,8 @@ internal sealed record AssetEntry(string[] Sources, string Output, bool Sprite, 
 
 internal sealed record AssetManifest(string OutputRoot, IReadOnlyList<AssetEntry> Entries)
 {
-    internal const int MaxDocuments = 256;
+    internal const int MaxDocuments = 512;
+    private const int MaxSpriteMembers = 256;
 
     internal static AssetManifest Parse(ReadOnlyMemory<byte> data)
     {
@@ -89,7 +90,7 @@ internal sealed record AssetManifest(string OutputRoot, IReadOnlyList<AssetEntry
                 {
                     var sprite = kind == "sprites";
                     CheckObject(entry, sprite ? "sources" : "source", "output", "options");
-                    var sources = sprite ? Strings(entry.GetProperty("sources"), MaxDocuments, "sprite sources")
+                    var sources = sprite ? Strings(entry.GetProperty("sources"), MaxSpriteMembers, "sprite sources")
                         : [String(entry.GetProperty("source"))];
                     if (sources.Length == 0)
                         throw Invalid("A sprite requires at least one source");

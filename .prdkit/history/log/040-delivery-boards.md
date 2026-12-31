@@ -1,0 +1,1 @@
+- 2026-12-31 040-delivery-boards: Responsive artwork, comparison boards and larger manifests — R-14 — Linux installed trials and 512-output parity passed — #35

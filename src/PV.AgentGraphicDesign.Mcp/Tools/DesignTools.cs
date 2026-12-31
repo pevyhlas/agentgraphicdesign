@@ -14,7 +14,7 @@ public sealed class DesignTools(PathConfinement paths, IRenderer renderer)
 {
     private static readonly DesignReuse BundledFonts = new();
     [McpServerTool(Name = "design", Title = "Semantic Design")]
-    [Description("Start with guide and target index. Use inspect/impact/build/diff on .project.json, capture for PNG regression. Use schema, create, inspect, uses, preview, review, edit, check, test or export on .design.json. For .art.json and .sprite.json use create/inspect/edit/preview/export or onion on clip.frame. Inspect before edit; provide expected revision.")]
+    [Description("Start with guide and target index. Use check/export on .delivery.json for responsive images and comparisons, inspect/impact/build/diff on .project.json, capture for PNG regression. Use schema, create, inspect, uses, preview, review, edit, check, test or export on .design.json. For .art.json and .sprite.json use create/inspect/edit/preview/export or onion on clip.frame. Inspect before edit; provide expected revision.")]
     public CallToolResult Design([Description("Object with action, source, optional target, expected, previous, edits, preview, output, input, compare, widths, themes or states.")] JsonElement request, CancellationToken ct = default)
     {
         string Resolve(string path)
@@ -37,7 +37,8 @@ public sealed class DesignTools(PathConfinement paths, IRenderer renderer)
             var input = DesignService.ReadRequest(request.GetRawText());
             using var fonts = new SkiaTextMeasurer(new FontPolicy { SystemFonts = false });
             var result = new DesignService(fonts, renderer, Resolve, sheets: new SkiaContactSheetRenderer(renderer), reuse: BundledFonts).Run(input, ct);
-            var response = input.Action is "check" or "test" or "review" or "capture" or "diff" && result.Report.Verdict != "pass"
+            var response = (input.Action is "check" or "test" or "review" or "capture" or "diff" ||
+                input.Source.EndsWith(".delivery.json", StringComparison.Ordinal)) && result.Report.Verdict != "pass"
                 ? ToolResult.CompletedFailure("DESIGN_" + result.Report.Verdict.ToUpperInvariant(), "Design gate did not pass.", result.Report)
                 : ToolResult.Success(result.Report);
             if (result.Thumbnail != null) response.Content.Add(ImageContentBlock.FromBytes(result.Thumbnail, "image/png"));

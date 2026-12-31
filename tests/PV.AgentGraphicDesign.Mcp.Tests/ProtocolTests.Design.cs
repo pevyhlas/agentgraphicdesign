@@ -9,6 +9,58 @@ namespace PV.AgentGraphicDesign.Mcp.Tests;
 public partial class ProtocolTests
 {
     [Fact]
+    public async Task DesignDeliveryDriftAndResourceLimitsBlockPublication()
+    {
+        await StartServerAsync();
+        await InitializeAsync();
+        const string source = "check.delivery.json";
+        var a = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGPgZGBgAAAAKQAKuJp7QQAAAABJRU5ErkJggg==");
+        var b = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGPgYGBgAAAAJQAJdWWCkwAAAABJRU5ErkJggg==");
+        File.WriteAllBytes(Path.Combine(_testDir, "a.png"), a);
+        File.WriteAllBytes(Path.Combine(_testDir, "b.png"), b);
+        async Task Failure(int size, params string[] expected)
+        {
+            var recipe = new
+            {
+                version = 1,
+                inputs = new
+                {
+                    a = new { file = "a.png", sha256 = Convert.ToHexStringLower(SHA256.HashData(a)) },
+                    b = new { file = "b.png", sha256 = Convert.ToHexStringLower(SHA256.HashData(b)) }
+                },
+                comparisons = new { hover = new { reference = "a", actual = "b" } },
+                outputs = new { icon = new { layers = new[] { new { input = "a" } }, widths = new[] { size } } }
+            };
+            File.WriteAllText(Path.Combine(_testDir, source), JsonSerializer.Serialize(recipe));
+            var result = await CallToolAsync("design", new { request = new { action = "export", source, output = "site" } });
+            Assert.True(result.GetProperty("isError").GetBoolean());
+            Assert.False(Directory.Exists(Path.Combine(_testDir, "site")));
+            foreach (var text in expected) Assert.Contains(text, result.GetRawText());
+        }
+        await Failure(32, "changedPixels", "hover");
+        await Failure(4096, "RESOURCE_LIMIT");
+    }
+
+    [Fact]
+    public async Task DesignDeliveryGuideIsConfinedAndStable()
+    {
+        await StartServerAsync();
+        await InitializeAsync();
+        Task<JsonElement> Run(object request) => CallToolAsync("design", new { request });
+        var guide = ParseToolResult(await Run(new { action = "guide", target = "delivery" }));
+        const string source = "site.delivery.json";
+        var bytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP8z8Dwn4GBgQEADQUCAOAHawIAAAAASUVORK5CYII=");
+        File.WriteAllBytes(Path.Combine(_testDir, "mark.png"), bytes);
+        File.WriteAllText(Path.Combine(_testDir, source), guide.GetProperty("recipe").GetRawText()
+            .Replace("PIN", Convert.ToHexStringLower(SHA256.HashData(bytes))));
+        var check = ParseToolResult(await Run(new { action = "check", source }));
+        Assert.True((await Run(new { action = "export", source, output = "../escape" })).GetProperty("isError").GetBoolean());
+        var export = ParseToolResult(await Run(new { action = "export", source, output = "site" }));
+        Assert.Equal(check.GetProperty("revision").GetString(), export.GetProperty("revision").GetString());
+        Assert.True(File.Exists(Path.Combine(_testDir, "site", "board.png")));
+    }
+
+    [Fact]
     public async Task DiscoverAndVerifyPackagedSkillsWithoutInitialize()
     {
         await StartServerAsync();
