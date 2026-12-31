@@ -1,7 +1,7 @@
 # AGD Agent Authoring Guide
 
 The [experimental prereleases](https://github.com/pevyhlas/agentgraphicdesign/releases)
-target .NET 10 Linux x64. Current source builds report `1.0.0-experimental.4+<commit>`.
+target .NET 10 Linux x64. Current source builds report `1.0.0-experimental.5+<commit>`.
 See *Unreleased* in the [CHANGELOG](../CHANGELOG.md) and
 [still import](native-still-import.md).
 Start with `agd --version` and command help, or MCP initialization,
@@ -27,6 +27,7 @@ before experimental.3 lack project and capture actions; check the version first.
 | Diagnose a screenshot regression | `capture` | Pair equal-size captures before adjusting tolerances. |
 | Review responsive pages | `web` | Match viewport, theme, scale and text zoom. Requires experimental.4. |
 | Compose PNG layers, build responsive images or compare sets | `delivery` | [Verify the source and pin its bytes](delivery.md). Requires experimental.4. |
+| Inspect delivered PNGs at several sizes | `delivery` | Use `gallery` and `analyze` for [offline review](delivery.md#inspect-final-pngs-offline-experimental5). Requires experimental.5. |
 | Start a screen or change one label | `compose`, `revise` | Inspect the target and use the returned design revision. |
 | Evaluate design intent | `theme-review`, `visual-review` | Test states and inspect the first finding. |
 | Edit artwork or linked frames | `sprites` | Inspect cel references before changing a shared cel. |
@@ -63,7 +64,7 @@ agd design build ui.project.json -o cold > cold.receipt.json
 cmp cold/index.json next/index.json
 ```
 
-On experimental.4 expect `changed: 2` and `unchanged: 2` from diff, then
+From experimental.4 expect `changed: 2` and `unchanged: 2` from diff, then
 `changed: 2` and `reused: 2` from build. Experimental.3 rebuilds all four.
 File impact answers which outputs use the theme; pinned diff compares the
 effective bindings after overrides and color aliases resolve. A changed
@@ -83,6 +84,9 @@ inside `request`. Read the report directly on MCP; the CLI wraps it in `report`.
   such as `ink.primary`, `common.system.json`, `components.notice`, pinned PNG
   paths or their dot-separated prefixes. Keys are case-sensitive. Use the
   project-relative path with `/` for nested files, e.g. `ui/common.system.json`.
+  Starting with experimental.5, changing another image's pin or a shared default
+  hidden by an override can leave a product reusable. Run pinned `diff` to see
+  which products change. Inspect again before editing any affected design.
 - A family combines `subjects` (name → relative source), named `variants`
   and integer `scales` (1–4). Semantic variants accept `theme` and `state`.
   For upgrades use e.g. `"level2":{"sources":{"shop":"larger.agd.json"}}`

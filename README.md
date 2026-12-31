@@ -25,6 +25,8 @@ Use `agd design guide index` on experimental.3 or later for
 [project families and incremental builds](docs/agent-guide.md#build-a-project)
 and [runtime screenshot checks](docs/agent-guide.md#compare-runtime-captures).
 Development builds of experimental.4 add `agd design guide web` for browser captures.
+Use `agd design guide delivery` for [responsive exports](docs/delivery.md).
+Experimental.5 adds offline galleries, PNG legibility checks and finer project reuse.
 
 For 3D assets and renders, use [AgentBlender](https://github.com/pevyhlas/agentblender).
 

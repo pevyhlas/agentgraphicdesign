@@ -1,0 +1,1 @@
+- 2026-12-31 041-delivery-review: Offline galleries, raster legibility and selective shared design reuse — R-14 — Linux cold parity and Chromium offline checks passed — #36

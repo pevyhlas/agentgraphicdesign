@@ -111,6 +111,66 @@ public sealed class ProjectTests : IDisposable
     }
 
     [Fact]
+    public void CompiledOverridesAndSelectedPinsDetermineReuseWhileGuardsSeeWholeFiles()
+    {
+        var source = FileAt("shop.design.json");
+        var shop = JsonNode.Parse(File.ReadAllText(source))!;
+        shop["children"]![0]!["icon"] = "mark.red";
+        File.WriteAllText(source, shop.ToJsonString());
+        var other = shop.DeepClone();
+        foreach (var card in other["children"]!.AsArray()) card!["gap"] = "space.sm";
+        other["children"]![0]!["icon"] = "mark.blue";
+        File.WriteAllText(FileAt("other.design.json"), other.ToJsonString());
+        var catalog = JsonNode.Parse(File.ReadAllText(Project))!;
+        catalog["families"]!["controls"]!["subjects"]!["other"] = "other.design.json";
+        File.WriteAllText(Project, catalog.ToJsonString());
+        var pins = new JsonObject();
+        const string red = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFklEQVR4nGP8z8DwnwEPYMInOXwUAAASWwIOH0pJXQAAAABJRU5ErkJggg==";
+        const string blue = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFklEQVR4nGNkYPj/nwEPYMInOXwUAAAQXQIOZWZ6QQAAAABJRU5ErkJggg==";
+        const string green = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFUlEQVR4nGNkaGD4z4AHMOGTHD4KAI9TAY/hiV3+AAAAAElFTkSuQmCC";
+        void SetPin(string key, string png)
+        {
+            var data = Convert.FromBase64String(png);
+            File.WriteAllBytes(FileAt(key + ".png"), data);
+            pins[key] = new JsonObject
+            {
+                ["file"] = key + ".png",
+                ["width"] = 8,
+                ["height"] = 8,
+                ["provenance"] = "test",
+                ["sha256"] = Convert.ToHexStringLower(SHA256.HashData(data))
+            };
+            File.WriteAllText(FileAt("design.assets.json"), pins.ToJsonString());
+        }
+        SetPin("mark.red", red);
+        SetPin("mark.blue", blue);
+        var pin = Build("first").Revision;
+        var before = Service.Run(new("inspect", source)).Report.Revision;
+        void Check(string name, string subject)
+        {
+            var warm = Build(name, pin);
+            Assert.Equal(4, warm.Counts["changed"]);
+            Assert.Equal(4, warm.Counts["reused"]);
+            Assert.All(warm.Changed, target => Assert.StartsWith($"controls.{subject}.", target));
+            Assert.Equal(Build(name + "-cold").Revision, warm.Revision);
+            foreach (var file in Directory.GetFiles(FileAt(name)))
+                Assert.Equal(File.ReadAllBytes(file), File.ReadAllBytes(Path.Combine(FileAt(name + "-cold"), Path.GetFileName(file))));
+        }
+        SetPin("mark.blue", green);
+        Assert.Throws<DocumentEngineException>(() => Service.Run(new("edit", source, Expected: before,
+            Edits: [new("shop.recruit.title", new(Text: "Scout"))])));
+        Check("artwork", "other");
+        SetPin("mark.blue", blue);
+        File.WriteAllText(FileAt("common.system.json"), DesignCatalog.SystemExample.Replace("space.sm", "space.md"));
+        Check("defaults", "shop");
+        File.WriteAllText(FileAt("common.system.json"), DesignCatalog.SystemExample.Replace("\"components\":{",
+            "\"components\":{\"unused\":{\"defaults\":{\"gap\":\"space.sm\"}},"));
+        Assert.Equal(8, Build("unused", pin).Counts["reused"]);
+        Assert.Throws<DocumentEngineException>(() => Service.Run(new("edit", source, Expected: before,
+            Edits: [new("shop.recruit.title", new(Text: "Scout"))])));
+    }
+
+    [Fact]
     public void HoverEditRebuildsOnlyItsScalesAndExpiresFullDesignGuard()
     {
         var source = FileAt("shop.design.json");

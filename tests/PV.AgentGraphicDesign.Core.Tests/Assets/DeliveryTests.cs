@@ -87,6 +87,44 @@ public sealed class DeliveryTests : IDisposable
     }
 
     [Fact]
+    public void FractionalCompositeBelowThreeAppearsInBothIndexAndGallery()
+    {
+        var pin = Pin("ink", 0, 0, 0, 137, 0, 0, 0, 0);
+        var recipe = $$$"""
+            {"version":1,"inputs":{"ink":{"file":"ink.png","sha256":"{{{pin}}}"}},"gallery":"Contrast",
+            "outputs":{"card":{"layers":[{"input":"ink"}],"widths":[2],"analyze":["#f116bf"]}}
+            }
+            """;
+        Assert.True(Run(recipe).Saved);
+        var index = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(At("out/index.json")));
+        var row = Assert.Single(index.GetProperty("cases").EnumerateArray(), c => c.TryGetProperty("algorithm", out _));
+        var ground = row.GetProperty("metrics").GetProperty("grounds")[0];
+        Assert.Equal(2.999995, ground.GetProperty("minimumRatio").GetDouble());
+        Assert.Equal(1, ground.GetProperty("belowThree").GetInt32());
+        Assert.Contains("low-contrast", row.GetProperty("advisories").EnumerateArray().Select(c => c.GetString()));
+        Assert.Contains("low contrast", File.ReadAllText(At("out/index.html")));
+    }
+
+    [Fact]
+    public void AnalyzedRenditionsShareTheInputDecodeBudget()
+    {
+        var png = PaintEngine.Png(1024, 1024, new byte[1024 * 1024 * 4], default);
+        File.WriteAllBytes(At("blank.png"), png);
+        var pin = new { file = "blank.png", sha256 = Convert.ToHexStringLower(SHA256.HashData(png)) };
+        var inputs = Enumerable.Range(0, 31).ToDictionary(n => "image" + n, _ => pin);
+        string RecipeWithWidths(params int[] widths) => JsonSerializer.Serialize(new
+        {
+            version = 1,
+            inputs,
+            outputs = new { card = new { layers = new[] { new { input = "image0" } }, widths, analyze = new[] { "#fff" } } }
+        });
+        Assert.True(Run(RecipeWithWidths(1024)).Saved);
+        Assert.Equal(EngineErrors.ResourceLimit, Assert.Throws<DocumentEngineException>(
+            () => Run(RecipeWithWidths(1, 1024), "excess")).Code);
+        Assert.False(Directory.Exists(At("excess")));
+    }
+
+    [Fact]
     public void HalfPixelEdgesAndHeightsRoundToEven()
     {
         var recipe = Recipe("""

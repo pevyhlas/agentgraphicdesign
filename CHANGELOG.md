@@ -6,10 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Unreleased
 
-Candidate builds report version `1.0.0-experimental.4` followed by `+<commit>`; quote the
+Candidate builds report version `1.0.0-experimental.5` followed by `+<commit>`; quote the
 full `agd --version` string when reporting a problem.
 
 ### Changed
+
+- Experimental.5: rebuild according to resolved shared properties and referenced
+  image pins. Full dependency files still guard edits. Add optional offline
+  galleries and PNG legibility measurements to [delivery](docs/delivery.md).
+  Contrast checks use the WCAG 2.2 sRGB breakpoint, correcting results for
+  some translucent colors close to a threshold.
 
 - Check and export pinned PNG layers, responsive images, comparison boards
   and paired screenshots through `agd design guide delivery` and `agd-delivery`.

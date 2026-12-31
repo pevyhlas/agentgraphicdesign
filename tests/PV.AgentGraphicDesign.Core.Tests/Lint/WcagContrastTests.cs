@@ -17,6 +17,16 @@ public class WcagContrastTests
     }
 
     [Fact]
+    public void FractionalChannelsUseTheWcag22SrgbBreakpoint()
+    {
+        Assert.Equal(0.04045 / 12.92, WcagContrast.RelativeLuminance(0.04045, 0.04045, 0.04045), 12);
+        Assert.Equal(Math.Pow((0.04046 + 0.055) / 1.055, 2.4),
+            WcagContrast.RelativeLuminance(0.04046, 0.04046, 0.04046), 12);
+        Assert.True(WcagContrast.TryRatio("#00000089", "#f116bf", out var ratio));
+        Assert.Equal(2.999995208094, ratio, 11);
+    }
+
+    [Fact]
     public void Ratio_BlackOnWhite_Is21()
     {
         Assert.Equal(21.0, WcagContrast.Ratio(SrgbColor.White, SrgbColor.Black), 6);

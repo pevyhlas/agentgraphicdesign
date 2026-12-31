@@ -40,10 +40,13 @@ public sealed partial class DesignService
     private static string RenderIdentity(Inputs inputs, Compilation result) =>
         Hash(JsonSerializer.SerializeToUtf8Bytes(new
         {
-            inputs.NonThemeRevision,
+            inputs.ProductSource,
+            pins = inputs.Images.Keys.Order(StringComparer.Ordinal).Select(key => new { key, pin = inputs.Pins[key] }),
             slots = result.Map.Select(slot => new
             {
                 slot.Target,
+                slot.Kind,
+                slot.Value,
                 slot.Bounds,
                 properties = slot.Effective.OrderBy(p => p.Key, StringComparer.Ordinal)
             })

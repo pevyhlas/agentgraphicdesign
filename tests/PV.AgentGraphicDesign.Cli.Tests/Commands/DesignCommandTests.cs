@@ -42,7 +42,8 @@ public sealed class DesignCommandTests : CommandTestBase
             recipe.Replace("PIN", Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes))));
         var result = RunCommand("design", "export", "site.delivery.json", "-o", "site");
         Assert.True(result.ExitCode == 0, result.Output + result.Error);
-        foreach (var file in new[] { "card-244.webp", "social-1200.jpeg", "icon-128.png", "index.json", "board.png" })
+        Assert.Contains("agd.raster-legibility.v1", result.Output);
+        foreach (var file in new[] { "card-244.webp", "social-1200.jpeg", "icon-128.png", "index.json", "board.png", "index.html" })
             Assert.True(File.Exists(Path.Combine(TestDir, "site", file)));
     }
 

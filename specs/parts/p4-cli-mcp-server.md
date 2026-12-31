@@ -21,7 +21,8 @@ through an offline topic index and packaged Skills. The `web` topic supplies
 a paired screenshot request and the corresponding CLI example. `DesignCommandTests` and
 `ProtocolTests` execute the same installed examples. The `delivery` topic
 and Skill cover [delivery check and export](../../docs/delivery.md).
-Comparison drift returns a failed result and prevents publication.
+Comparison drift returns a failed result and prevents publication. Optional
+PNG legibility advisories permit export including the offline gallery.
 
 - **P4.B-01 Registered surface matches the manifest**: every CLI command, MCP tool and MCP
   resource is listed in the surface manifest, and the manifest lists nothing unregistered.
