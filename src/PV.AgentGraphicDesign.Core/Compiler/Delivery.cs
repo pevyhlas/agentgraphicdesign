@@ -177,6 +177,18 @@ public sealed partial class DesignService
     }
 
     private void PublishDelivery(string output, Dictionary<string, byte[]> payload, AssetPathPolicy paths, CancellationToken ct)
+        => PublishFiles(output, paths, ct, stage =>
+        {
+            foreach (var (file, data) in payload)
+            {
+                ct.ThrowIfCancellationRequested();
+                WriteChecked(Resolve(AssetPaths.Resolve(stage, file)), data, ct);
+            }
+            return payload.Keys;
+        });
+
+    private void PublishFiles(string output, AssetPathPolicy paths, CancellationToken ct,
+        Func<string, IEnumerable<string>> produce)
     {
         var destination = Path.TrimEndingDirectorySeparator(Resolve(output));
         if (destination.EndsWith(".lock", StringComparison.OrdinalIgnoreCase) ||
@@ -193,14 +205,10 @@ public sealed partial class DesignService
         Directory.CreateDirectory(stage);
         try
         {
-            foreach (var (file, data) in payload)
-            {
-                ct.ThrowIfCancellationRequested();
-                WriteChecked(Resolve(AssetPaths.Resolve(stage, file)), data, ct);
-            }
+            var files = produce(stage);
             paths.Invalidate();
             paths.CheckOutputAliases(parent, destination, ct);
-            foreach (var file in payload.Keys) Probe(Path.Combine(stage, file), ct, paths);
+            foreach (var file in files) Probe(Path.Combine(stage, file), ct, paths);
             ct.ThrowIfCancellationRequested();
             Directory.Move(stage, destination);
         }

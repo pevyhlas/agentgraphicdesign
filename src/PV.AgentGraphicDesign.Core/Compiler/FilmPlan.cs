@@ -29,6 +29,8 @@ internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Mo
                 (shot.Still == null) == (shot.Frames == null))
                 throw Invalid("Use positive lengths, up to 1800 frames total and exactly one of still or frames.");
             Name(shot.Key);
+            if (shot.FadeIn is < 0 or 1 || shot.FadeOut is < 0 or 1 || (long)shot.FadeIn + shot.FadeOut > shot.Length)
+                throw Invalid($"{shot.Key}: use disjoint fades of at least two frames or zero.");
             if (shot.Frames != null)
                 foreach (var (key, pin) in shot.Frames)
                 {

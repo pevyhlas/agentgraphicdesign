@@ -17,7 +17,7 @@ public sealed partial class DesignService
     private DesignResult FilmReview(DesignRequest request, CancellationToken ct)
     {
         if (!request.Source.EndsWith(".film.json", StringComparison.Ordinal) || request.Target != null ||
-            request.Edits != null || request.Previous != null || request.Expected != null || request.Input != null ||
+            request.Edits != null || request.Previous != null || request.Expected != null ||
             request.Preview || request.Compare != null || request.Widths != null || request.Themes != null || request.States != null ||
             renderer is not IPresentationRenderer presentation)
             throw Invalid("Use film FILE.film.json with optional -o NEW. See guide film.");
@@ -28,6 +28,9 @@ public sealed partial class DesignService
         var bytes = AtomicDocumentFile.ReadAllBytesBounded(source, 524288, ct);
         var plan = FilmPlan.Compile(Read<Film>(bytes));
         var film = plan.Source;
+        var options = request.Input?.Deserialize<FilmOptions>(JsonSyntax.Strict) ?? new();
+        if (options.Mode is not ("review" or "avi" or "frames") || options.Mode != "review" && request.Output == null)
+            throw Invalid("Use input mode review, avi or frames. Production requires -o NEW.");
         var destination = request.Output == null ? null : Resolve(request.Output);
         long remaining = 1L << 30, pixels = 1_200_000_000;
         byte[]? Load(FilmPin pin, string extension)
@@ -56,6 +59,9 @@ public sealed partial class DesignService
         var overlays = new Dictionary<FilmOverlay, RgbaImage>();
         foreach (var overlay in film.Overlays ?? [])
             overlays.Add(overlay, Image(overlay.Image, ref overlayPixels) ?? throw Invalid($"Missing overlay {overlay.Key}."));
+
+        if (options.Mode != "review")
+            return ProduceFilm(plan, options, request.Output!, pin => Image(pin, ref pixels), overlays, presentation, Hash(bytes), paths, ct);
 
         var files = new Dictionary<string, byte[]>();
         var rows = new List<FrameCheck>();
@@ -153,9 +159,15 @@ public sealed partial class DesignService
         var canvas = new PixelBox(0, 0, film.Width, film.Height);
         double scale = Math.Min((double)film.Width / image.Width, (double)film.Height / image.Height);
         double w = image.Width * scale, h = image.Height * scale;
+        var shot = exposure.Shot;
+        var opacity = 255;
+        if (exposure.Local < shot.FadeIn) opacity = 255 * exposure.Local / (shot.FadeIn - 1);
+        int left = shot.Length - 1 - exposure.Local;
+        if (left < shot.FadeOut) opacity = 255 * left / (shot.FadeOut - 1);
         var plates = new List<DrawPlate>
         {
-            new(image, new(0, 0, image.Width, image.Height), canvas, (film.Width - w) / 2, (film.Height - h) / 2, w, h)
+            new(image, new(0, 0, image.Width, image.Height), canvas, (film.Width - w) / 2, (film.Height - h) / 2, w, h,
+                Opacity: (byte)opacity)
         };
         foreach (var (overlay, layer) in overlays)
             if (exposure.Frame >= overlay.Start && exposure.Frame < overlay.Start + overlay.Length)

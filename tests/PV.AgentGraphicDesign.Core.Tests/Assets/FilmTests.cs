@@ -62,6 +62,26 @@ public sealed class FilmTests : IDisposable
     }
 
     [Fact]
+    public void MastersAndMoviesPreserveOrderAndRejectLateHoles()
+    {
+        const string avi = """{"mode":"avi"}""";
+        const string frames = """{"mode":"frames"}""";
+        Assert.Equal(6, Run("master", frames).Checked);
+        var movie = Run("movie", avi);
+        Assert.Contains("lossy", movie.ArtisticReview);
+        var data = File.ReadAllBytes(At("movie/movie.avi"));
+        Assert.True(data.AsSpan(0, 4).SequenceEqual("RIFF"u8));
+        Assert.Equal(data.Length - 8, BitConverter.ToInt32(data, 4));
+        Assert.Equal(6, BitConverter.ToInt32(data, 48));
+        Assert.Equal(movie.Revision, Run("again", avi).Revision);
+        _film["shots"]![0]!["frames"]!.AsObject().Remove("3");
+        Assert.Throws<DocumentEngineException>(() => Run("gap", avi));
+        Assert.Throws<DocumentEngineException>(() => Run("gap", frames));
+        Assert.False(Directory.Exists(At("gap")));
+        Assert.Empty(Directory.GetDirectories(_root, ".agd-*"));
+    }
+
+    [Fact]
     public void BoundsAndUnsafeBindingsLeaveNothing()
     {
         var title = _film["overlays"]![0]!;
