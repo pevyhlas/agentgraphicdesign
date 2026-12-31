@@ -196,7 +196,7 @@ agd design stage ui.workflow.json --target group:icons -o review
 ```
 
 Commit requirements alongside your project. Supply `{"version":1,"tool":"agd"}`
-and optionally `package` (e.g. `1.0.0-experimental.7`), `revision` (40 lowercase
+and optionally `package` (e.g. `1.0.0-experimental.10`), `revision` (40 lowercase
 hex digits) and `requires` (up to 32 distinct capability names). Use independent
 pins, strict UTF-8 JSON up to 16 KiB, unique fields, and 1–80 ASCII letters,
 digits, dots, underscores or hyphens per name or package. Read `report.cases[0]`

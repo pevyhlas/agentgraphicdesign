@@ -174,6 +174,20 @@ public sealed class FilmTests : IDisposable
     }
 
     [Fact]
+    public void RefuseExcessiveSidesAndMalformedAudioBeforeRendering()
+    {
+        var title = _film["overlays"]![0]!;
+        var original = title["image"]!.DeepClone();
+        title["image"] = Pin("wide.png", PaintEngine.Png(4097, 1, new byte[4097 * 4], default));
+        Assert.Throws<DocumentEngineException>(() => Run("bad", """{"mode":"avi"}"""));
+        title["image"] = original;
+        var cue = new JsonObject { ["key"] = "hit", ["start"] = 0, ["sound"] = Pin("hit.wav", new byte[44]) };
+        _film["audio"] = new JsonArray(cue);
+        Assert.Throws<DocumentEngineException>(() => Run("bad", """{"mode":"frames"}"""));
+        Assert.Empty(Directory.GetDirectories(_root));
+    }
+
+    [Fact]
     public void BoundsAndUnsafeBindingsLeaveNothing()
     {
         var title = _film["overlays"]![0]!;

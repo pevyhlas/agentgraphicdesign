@@ -28,7 +28,7 @@ public static class RuntimeReview
         Decode(png, ct, allowOpaqueRgb: true);
 
     internal static RgbaImage Decode(ReadOnlySpan<byte> png, CancellationToken ct, bool allowOpaqueRgb,
-        long remainingPixels = MaxPixels)
+        long remainingPixels = MaxPixels, int maxSide = 8192)
     {
         ct.ThrowIfCancellationRequested();
         if (png.Length > 40 * 1024 * 1024)
@@ -47,7 +47,7 @@ public static class RuntimeReview
         }
         PngStructure.ValidateBounded(owned, width, height, ct, Check, 40 * 1024 * 1024,
             capture: true, allowOpaqueRgb: allowOpaqueRgb);
-        if ((long)width * height > remainingPixels) throw Limit();
+        if (width > maxSide || height > maxSide || (long)width * height > remainingPixels) throw Limit();
         var decoded = PngRgbaVerifier.DecodeCapture(owned, width, height, Check);
         return new RgbaImage(width, height, decoded.Rgba);
     }

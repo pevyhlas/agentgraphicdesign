@@ -60,8 +60,7 @@ public sealed partial class DesignService
         {
             var data = Load(pin, ".png");
             if (data == null) return null;
-            var image = RuntimeReview.Decode(data, ct, true, budget);
-            if (image.Width > 4096 || image.Height > 4096) throw AssetManifest.Limit("film input side", 4096);
+            var image = RuntimeReview.Decode(data, ct, true, budget, maxSide: 4096);
             budget -= (long)image.Width * image.Height;
             return image;
         }
