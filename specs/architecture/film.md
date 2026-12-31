@@ -47,6 +47,8 @@ Keep length and cue positions. The previous base must exist even for a
 slice that needs it. Require disjoint fade and wipe intervals, forbid
 fading out into a wipe and prevent chained predecessor dependencies.
 Render current overlays above the transition. Charge both inputs and draws.
+Review reports a missing outgoing frame separately from incoming source
+status and omits thumbnails requiring that frame.
 
 Opt-in `mix` sums the 32 or fewer mono cues in wide integer precision.
 Use per-cue gain in thousandths (0–2000, default 1000), nonoverlapping

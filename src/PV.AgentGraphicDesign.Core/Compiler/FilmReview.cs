@@ -12,7 +12,8 @@ namespace PV.AgentGraphicDesign.Core.Compiler;
 
 public sealed partial class DesignService
 {
-    private sealed record FrameCheck(int Frame, string Shot, int Local, string Time, string Status, int? ChangedPixels);
+    private sealed record FrameCheck(int Frame, string Shot, int Local, string Time, string Status, int? ChangedPixels,
+        int? MissingPriorFrame);
 
     private DesignResult FilmReview(DesignRequest request, CancellationToken ct)
     {
@@ -119,15 +120,17 @@ public sealed partial class DesignService
                 else run = 1;
             }
             previous = image;
-            if (exposure.Prior != null && outgoing == null) status = "missing";
+            var missingPrior = outgoing == null ? exposure.Prior?.Frame : null;
             var time = FormattableString.Invariant($"{exposure.Frame}/{film.Fps}");
-            rows.Add(new(exposure.Frame, exposure.Shot.Key, exposure.Local, time, status, changed));
+            rows.Add(new(exposure.Frame, exposure.Shot.Key, exposure.Local, time, status, changed, missingPrior));
             if (destination == null || !plan.Moments.Contains(exposure.Frame)) continue;
             var x = labels.Count % columns * 328 + 4;
             var y = labels.Count / columns * 212 + 4;
-            var label = FormattableString.Invariant($"#{exposure.Frame}  {time}s  {exposure.Shot.Key}  {status}");
+            var label = missingPrior is int prior
+                ? FormattableString.Invariant($"#{exposure.Frame}  {status}  wipe needs #{prior}")
+                : FormattableString.Invariant($"#{exposure.Frame}  {time}s  {exposure.Shot.Key}  {status}");
             labels.Add(new(label, new(x, y + 180, 320, 24)));
-            if (status == "missing" || image == null) continue;
+            if (missingPrior != null || image == null) continue;
             var view = Compose(film, exposure, image, overlays, outgoing);
             var scale = Math.Min(320d / film.Width, 180d / film.Height);
             var w = Math.Max(1, (int)Math.Round(film.Width * scale));
@@ -172,8 +175,8 @@ public sealed partial class DesignService
         return new(new(Hash(index), "", verdict, rows.Count - missing, rows.Count,
             missing == 0 ? [] : [new("film", "film.missing", "all frames", $"{missing} missing", "shots", true)],
             counts, destination != null, [], [], [], [], [], 0, null, request.Output,
-            [.. rows.Where(r => r.Status is "missing" or "freeze" or "duplicate" or "abrupt")
-                .OrderBy(r => r.Status != "missing").Take(32)],
+            [.. rows.Where(r => r.MissingPriorFrame != null || r.Status is "missing" or "freeze" or "duplicate" or "abrupt")
+                .OrderBy(r => r.Status != "missing").ThenBy(r => r.MissingPriorFrame == null).Take(32)],
             ArtisticReview: "Inspect the storyboard. Consecutive source changes are advisory; restore missing frames before export."), null);
     }
 
@@ -246,7 +249,10 @@ public sealed partial class DesignService
             <section><table><tr><th>Frame<th>Seconds<th>Shot<th>Local<th>Source<th>Changed pixels</tr>
             """);
         foreach (var row in rows)
-            html.Append(FormattableString.Invariant($"<tr class={row.Status}><td>{row.Frame}<td>{row.Time}<td>{System.Net.WebUtility.HtmlEncode(row.Shot)}<td>{row.Local}<td>{row.Status}<td>{row.ChangedPixels}</tr>"));
+        {
+            var note = row.MissingPriorFrame is int prior ? FormattableString.Invariant($" (wipe needs #{prior})") : "";
+            html.Append(FormattableString.Invariant($"<tr class={row.Status}><td>{row.Frame}<td>{row.Time}<td>{System.Net.WebUtility.HtmlEncode(row.Shot)}<td>{row.Local}<td>{row.Status}{note}<td>{row.ChangedPixels}</tr>"));
+        }
         return Encoding.UTF8.GetBytes(html.Append("</table></section>").ToString());
     }
 }

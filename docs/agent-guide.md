@@ -96,6 +96,9 @@ each use. A shot's incoming `"wipe":{"direction":"right","length":8}` reveals
 it from the left over the preceding shot's final base, with current overlays
 above both. Use `left` to travel the other way. Allow at least two frames.
 Keep both adjoining edges unfaded and finish the wipe before fading out.
+If the outgoing base is missing, review names its absolute `missingPriorFrame`
+on each affected row and omits that thumbnail. Source counts and comparisons
+still describe the incoming footage. Restore the named frame before export.
 
 On `camera` or a moving overlay use `curve` (`linear`, `smoothstep`, quadratic
 `easeIn` or `easeOut`) and optional `via`. Each segment restarts the curve.

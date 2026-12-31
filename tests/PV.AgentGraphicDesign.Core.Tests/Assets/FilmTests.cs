@@ -119,6 +119,29 @@ public sealed class FilmTests : IDisposable
     }
 
     [Fact]
+    public void CameraEditInvalidatesTheOutgoingBaseAndItsWipeDependency()
+    {
+        const string frames = """{"mode":"frames"}""";
+        var first = _film["shots"]![0]!;
+        first["camera"] = JsonNode.Parse("""
+            {"from":{"x":0,"y":0,"width":32,"height":32},"to":{"x":0,"y":0,"width":32,"height":32},
+             "via":[{"frame":2,"value":{"x":0,"y":0,"width":32,"height":32}}]}
+            """);
+        _film["shots"]![1]!["wipe"] = JsonNode.Parse("""{"length":2,"direction":"left"}""");
+        var original = Run("first", frames);
+        first["camera"]!["to"]!["width"] = 16;
+        var warm = Run("warm", frames, previous: "first", expected: original.Revision);
+        Assert.Equal(4, warm.Counts["reused"]);
+        Assert.Equal(Run("cold", frames).Revision, warm.Revision);
+        for (int i = 0; i < 6; i++)
+        {
+            var old = File.ReadAllBytes(At($"first/frame-000{i}.png"));
+            var updated = File.ReadAllBytes(At($"warm/frame-000{i}.png"));
+            Assert.Equal(i is 3 or 4, !old.SequenceEqual(updated));
+        }
+    }
+
+    [Fact]
     public void IncrementalFramesMatchColdAndNeverBypassInputVerification()
     {
         const string frames = """{"mode":"frames"}""";
@@ -145,6 +168,45 @@ public sealed class FilmTests : IDisposable
         Assert.Throws<DocumentEngineException>(() => Increment("bad"));
         Assert.False(Directory.Exists(At("bad")));
         Assert.Empty(Directory.GetDirectories(_root, ".agd-*"));
+    }
+
+    [Fact]
+    public void TemplateErrorsIdentifyTheShotWithoutEchoingAnUncheckedName()
+    {
+        _film["shots"]![1]!["key"] = new string('A', 100_000);
+        _film["shots"]![1]!["template"] = "missing";
+        var error = Assert.Throws<DocumentEngineException>(() => Run());
+        Assert.Contains("shots[1]", error.Message);
+        Assert.True(error.Message.Length < 256);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AudioMayReachTheLastSampleButCannotOverrunEvenOutsideASlice(bool mix)
+    {
+        _film["mix"] = mix;
+        var pulse = new byte[44 + 6400];
+        Convert.FromHexString("524946462419000057415645666D7420100000000100010080BB000000770100020010006461746100190000").CopyTo(pulse, 0);
+        pulse[^2] = 0x7e;
+        var cue = new JsonObject { ["key"] = "end", ["start"] = 4, ["sound"] = Pin("pulse.wav", pulse) };
+        _film["audio"] = new JsonArray(cue);
+        const string frames = """{"mode":"frames"}""";
+        const string slice = """{"mode":"frames","start":0,"count":1}""";
+        Run("exact", frames);
+        var wav = File.ReadAllBytes(At("exact/audio.wav"));
+        Assert.Equal(44 + 6 * 3200, wav.Length);
+        Assert.Equal(0x7e, wav[^2]);
+        Run("before", slice);
+        Assert.All(File.ReadAllBytes(At("before/audio.wav"))[44..], b => Assert.Equal(0, b));
+        cue["start"] = 5;
+        foreach (var options in new[] { frames, slice })
+        {
+            var error = Assert.Throws<DocumentEngineException>(() => Run("overrun", options));
+            Assert.Contains("overruns", error.Message);
+            Assert.False(Directory.Exists(At("overrun")));
+            Assert.Empty(Directory.GetDirectories(_root, ".agd-*"));
+        }
     }
 
     [Fact]
@@ -195,6 +257,42 @@ public sealed class FilmTests : IDisposable
         Assert.Equal(new FilmPosition(4, 2, 50), Frame(5).Position(layer with { Curve = "easeOut" }));
         Assert.Equal(1, Frame(1).Position(layer with { Curve = "easeIn" }).X);
         Assert.Throws<DocumentEngineException>(() => Frame(0).Crop(20, 20));
+    }
+
+    [Fact]
+    public void MissingWipeBaseKeepsIncomingSourceFindingsAndNamesTheDependency()
+    {
+        var first = _film["shots"]![0]!.AsObject();
+        var frames = first["frames"]!.DeepClone();
+        first.Remove("frames");
+        first["still"] = frames["0"]!.DeepClone();
+        first["still"]!["file"] = "missing.png";
+        first["length"] = 1;
+        var next = _film["shots"]![1]!.AsObject();
+        next.Remove("still");
+        next["frames"] = frames;
+        next["length"] = 4;
+        next["wipe"] = JsonNode.Parse("""{"length":4,"direction":"right"}""");
+        _film.Remove("overlays");
+        _film["moments"] = new JsonArray(0, 1, 2, 3, 4);
+
+        var result = Run("review");
+        Assert.Equal("incomplete", result.Verdict);
+        Assert.Equal(4, result.Checked);
+        var rows = JsonNode.Parse(File.ReadAllText(At("review/index.json")))!["frames"]!;
+        var cases = JsonSerializer.SerializeToNode(result.Cases, JsonSyntax.Strict)!.AsArray();
+        string[] statuses = ["missing", "frame", "duplicate", "freeze", "abrupt"];
+        for (int i = 0; i < statuses.Length; i++)
+        {
+            Assert.Equal(1, result.Counts[statuses[i]]);
+            Assert.Equal(statuses[i], rows[i]!["status"]!.GetValue<string>());
+            Assert.Equal(i is 1 or 2 or 3 ? 0 : (int?)null, rows[i]!["missingPriorFrame"]?.GetValue<int>());
+            Assert.True(JsonNode.DeepEquals(rows[i], cases.Single(c => c!["frame"]!.GetValue<int>() == i)));
+            Assert.Equal(i == 4, File.Exists(At($"review/frame-000{i}.png")));
+        }
+        Assert.Contains("freeze (wipe needs #0)", File.ReadAllText(At("review/index.html")));
+        Assert.Throws<DocumentEngineException>(() => Run("gap", """{"mode":"frames","start":2,"count":1}"""));
+        Assert.False(Directory.Exists(At("gap")));
     }
 
     [Theory]

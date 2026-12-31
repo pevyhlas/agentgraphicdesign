@@ -95,12 +95,12 @@ internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Mo
         if (templates.Any(t => t.Value == null || !JsonSyntax.Key().IsMatch(t.Key)))
             throw Invalid("Use simple named templates.");
         var used = new HashSet<string>(StringComparer.Ordinal);
-        var shots = film.Shots.Select(shot =>
+        var shots = film.Shots.Select((shot, index) =>
         {
             if (shot == null) throw Invalid("Expected a shot.");
             if (shot.Template is not { } name) return shot with { FadeIn = shot.FadeIn ?? 0, FadeOut = shot.FadeOut ?? 0 };
             if (!templates.TryGetValue(name, out var preset) || shot.Camera != null || shot.FadeIn != null || shot.FadeOut != null)
-                throw Invalid($"{shot.Key}: use one exact template name instead of camera or fades.");
+                throw Invalid($"shots[{index}]: use one exact template name instead of camera or fades.");
             used.Add(name);
             return shot with { Camera = preset.Camera, FadeIn = preset.FadeIn, FadeOut = preset.FadeOut };
         }).ToArray();
