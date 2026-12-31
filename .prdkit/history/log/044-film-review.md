@@ -1,0 +1,1 @@
+- 2026-12-31 044-film-review: Review and render timed films — 044-film-review, P1.2, P4 — 450 frames and PCM verified on Linux x64; macOS open — #39 · **Tags**: film, review
