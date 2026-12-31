@@ -162,8 +162,8 @@ after reviewing a new still. Decoding and framing checks do not verify provenanc
 No producer executes in AGD.
 
 The MCP SDK negotiates versions by default. When the Skills extension is
-advertised, `skills/list` offers `agd-compose`, `agd-revise`, `agd-theme-review`
-and `agd-visual-review`. `agd design guide` provides the same guidance offline.
+advertised, `skills/list` offers `agd-compose`, `agd-revise`, `agd-theme-review`,
+`agd-visual-review` and `agd-sprites`. `agd design guide` provides the same guidance offline.
 
 ## Current Tools and Target
 

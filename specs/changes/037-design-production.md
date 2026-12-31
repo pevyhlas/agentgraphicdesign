@@ -52,10 +52,6 @@ Keep output publication separate from source, fail before overwrite. Retain 014 
 
 ## Tasks
 
-- [ ] T001 Reuse named components; targeted edit tests.
-- [ ] T002 Compare visuals and reuse work; cold parity tests.
-- [ ] T003 Author, edit, review and deliver animated sprites and procedural artwork; round trip.
-- [ ] T004 Exercise release installation, platform evidence and interoperability; package tests.
 
 <!-- Example (optional part ID): - [ ] (P2.1) T003 <outcome; dependency; check name>
 Delete the line in the PR that delivers it; do not check it off. -->
@@ -70,15 +66,20 @@ Review against bounds, malformed and stale inputs, output and cache parity, inst
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
-| A1 | R-14 | measure synthetic loop then verify edits, reference review and cold parity including invalidation and diagnostics | 0 | NOT_RUN |
-| A2 | R-09, R-12 | sprite edit and export, independent artwork with no timeline, native evaluator tests | 0 | NOT_RUN |
-| A3 | Q-05, Q-06 | Linux package and CI; isolated consumption of two producers' PNGs without producer execution, identical pixels versus measured change | 0 | NOT_RUN |
+| A1 | R-14 | Six synthetic cold CLI edits, median 664.5 ms before reuse. 591ee22 SemanticDesignTests: edits, reference review, cold parity, invalidation | 1 | PASS |
+| A2 | R-09, R-12 | 591ee22 Linux sprite and independent still round trips, native evaluator and MCP | 1 | PASS |
+| A3 | Q-05, Q-06 | Linux clean archive 591ee22, 3721 tests, 110 installed checks. Isolated CLI decoded both producers, re-encoding preserved every pixel; replacement changed 4704 of 16384 pixels with identical design source | 0 | PASS |
 
 ## State
 
-**Step**: design
-**Waiting on**: independent design review round 1 after separating artwork, adding measurement and interop criteria
-**Next**: implement on 037-design-production
+**Step**: review
+**Waiting on**: independent implementation review and final CI
+**Next**: [PR 32](https://github.com/pevyhlas/agentgraphicdesign/pull/32). Keep final head CI, host approval and release checks separate.
+
+First hosted pass fixed seven advisory macOS fixtures; 209 baseline failures and one
+intermittent cancellation case remained. No platform promotion. Updated the two
+portability inventory entries, isolated the UHD budget test from parallel load and
+aligned installed Skills and capability discovery with the new domains.
 <!-- Keep remaining obligations here. Link evidence; don't transcribe the PR timeline. -->
 <!-- Set Step to specified for a spec-only PR that leaves delivery tasks open (workflows/change.md). -->
 <!-- For a T3 spec record newly delegating delivery: **Feature status**: pending -->

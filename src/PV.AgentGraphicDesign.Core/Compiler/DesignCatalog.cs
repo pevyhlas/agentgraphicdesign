@@ -37,13 +37,14 @@ public static class DesignCatalog
     public static readonly IReadOnlyDictionary<string, string> Skills = new Dictionary<string, string>
     {
         ["agd-compose"] = "Compose a keyed design from a hierarchy and copy. Use design with request.action=create, source=shop.design.json, input=" + Example +
-            " Choose row or column for equal tracks. Use inspect for keys and effective bindings. The engine resolves sizes.",
+            " Choose row or column for equal tracks. Use inspect for keys and effective bindings. Define a shared card style in components, name it with use and select a variant. Query uses with target components.name before changing defaults.",
         ["agd-revise"] = """
             Revise existing copy without regenerating geometry. Inspect the target first. Use design with request
             {"action":"edit","source":"shop.design.json","expected":"<revision>","edits":[{"target":"shop.rescue.title","set":{"text":"Rescue party"}}],"preview":true}.
             Review changed bounds. On conflict re-read. Use preview instead of edit for an unsaved trial.
             """,
         ["agd-theme-review"] = "Check a design against its theme. Use design with action check. Review missing evidence and role differences. Remove accidental title overrides with set.inherit=true. Use test with widths and themes before export.",
-        ["agd-visual-review"] = "Judge hierarchy and illustration style from the design preview. Inspect named slots and contrast findings. Export to a fresh .agd.json for native inspection. Keep the semantic source for further edits."
+        ["agd-visual-review"] = "Compare a design with reference screens. Run design action review with compare:[\"approved.design.json\"] and preview:true. Inspect named slots, compare layout and type, request a crop with target and judge hierarchy and illustration style. Keep the semantic source for further edits.",
+        ["agd-sprites"] = "Use design guide for artwork and sprite examples. Create .art.json layers for a still or .sprite.json clips for motion. Reuse cel keys to link frames. Inspect, trial a replacement with preview, expected revision and input, then edit. Review onion at clip.frame. Export to a fresh directory, retain map.json and verify payload/artifact.json."
     };
 }

@@ -196,7 +196,7 @@ public partial class ProtocolTests : IDisposable
         var resources = response.RootElement.GetProperty("result").GetProperty("resources").EnumerateArray()
             .ToDictionary(resource => resource.GetProperty("uri").GetString()!, StringComparer.Ordinal);
         Assert.Equal(["agd://agent-guide", "agd://format", "agd://schema", "skill://agd-compose/SKILL.md",
-            "skill://agd-revise/SKILL.md", "skill://agd-theme-review/SKILL.md", "skill://agd-visual-review/SKILL.md"],
+            "skill://agd-revise/SKILL.md", "skill://agd-sprites/SKILL.md", "skill://agd-theme-review/SKILL.md", "skill://agd-visual-review/SKILL.md"],
             resources.Keys.Order(StringComparer.Ordinal));
         Assert.Equal("application/schema+json", resources["agd://schema"].GetProperty("mimeType").GetString());
         Assert.Equal("text/markdown", resources["agd://format"].GetProperty("mimeType").GetString());
@@ -829,11 +829,14 @@ public partial class ProtocolTests : IDisposable
         Assert.False(capabilities.TryGetProperty("supportedPlatform", out _));
         Assert.False(capabilities.TryGetProperty("currentPlatformMatches", out _));
         Assert.StartsWith("1.0.0-experimental.2", capabilities.GetProperty("version").GetString());
-        foreach (var format in new[] { "vector", "nativePixels", "providedArtifact" })
+        foreach (var format in new[] { "vector", "nativePixels", "providedArtifact", "semanticDesign", "artwork", "sprite" })
             Assert.Equal(1, capabilities.GetProperty("formats").GetProperty(format).GetInt32());
         Assert.True(capabilities.GetProperty("domains").GetProperty("nativeImageImport").GetBoolean());
         Assert.Equal("agd.pixel-still-import.managed-local.v1", capabilities.GetProperty("nativeStillImport").GetProperty("profile").GetString());
-        foreach (var unavailable in new[] { "animation", "tiles", "blenderExecution" })
+        foreach (var domain in new[] { "animation", "proceduralArtwork" })
+            Assert.Equal(PlatformProfile.Current.GateAdmits(PlatformCapability.NativePixels),
+                capabilities.GetProperty("domains").GetProperty(domain).GetBoolean());
+        foreach (var unavailable in new[] { "tiles", "blenderExecution" })
             Assert.False(capabilities.GetProperty("domains").GetProperty(unavailable).GetBoolean());
         Assert.Equal(new[] { "assets build", "assets check", "sprite" }, capabilities.GetProperty("cliOnly").EnumerateArray().Select(value => value.GetString()));
         var listed = (await SendRequestAsync("resources/list", new { })).RootElement.GetProperty("result").GetProperty("resources");

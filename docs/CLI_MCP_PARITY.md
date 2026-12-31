@@ -1,7 +1,7 @@
 # CLI/MCP Surface Matrix
 
-This matrix describes stable `v0.3.0`, published on 2026-10-01 before this repository became
-public (see the [CHANGELOG](../CHANGELOG.md)).
+This matrix covers the experimental tools and their stable 0.3.0 baseline
+(see the [CHANGELOG](../CHANGELOG.md)).
 Bounded artifact checks/native stills first shipped in `0.2.0-preview.2` and are
 included in this stable release. Document operations use
 IDocumentEngine; artifact checks use separate shared Core services. Argument,
@@ -13,6 +13,8 @@ persistence, confinement, output and revision contracts differ; full parity is n
 
 | Capability | CLI | MCP tool (method) | Relationship |
 |------------|-----|------------|--------------|
+| Keyed design and visual review | `design` | `design` | Shared source, compiler, revision and comparison rules. MCP caches repeat evaluations and returns inline previews. |
+| Procedural artwork and sprite clips | `design` on `.art.json` and `.sprite.json` | `design` | Same Linux storage gate, layered rendering, edits, onion previews and verified exports. The older `sprite` batch command remains CLI-only. |
 | Capability discovery | `--version`, command `--help` | `get_capabilities` | MCP adds compact version/root/platform/domain/limit/CLI-only discovery over executable registrations |
 | Create document | `create [--template <id>]` | `create_document` (`CreateDocument`) with optional `template` and `outputPath` | Shared engine/catalog; both select a file path, MCP confines it; omitted MCP outputPath uses the GUID store. MCP returns locator/rootId/revn |
 | Inspect summary/tree | `inspect` | `load_document`, `get_document_json` | Different output contracts; MCP has no rendered tree |

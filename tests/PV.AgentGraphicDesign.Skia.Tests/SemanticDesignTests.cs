@@ -94,12 +94,19 @@ public sealed class SemanticDesignTests : IDisposable
     {
         var file = Path.Combine(_root, "pulse.sprite.json");
         var create = new DesignRequest("create", file, Input: Sample("sprite"));
-        if (!OperatingSystem.IsLinux())
+        if (LinuxX64) ExerciseTimeline(file, create);
+        else
         {
             Assert.Throws<DocumentEngineException>(() => Service.Run(create));
             Assert.False(File.Exists(file));
-            return;
         }
+    }
+
+    private static bool LinuxX64 => OperatingSystem.IsLinux() &&
+        System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.X64;
+
+    private void ExerciseTimeline(string file, DesignRequest create)
+    {
         var first = Service.Run(create);
         var input = JsonSerializer.Deserialize<JsonElement>("""
             [{"target":"dim.glow","layer":{"key":"glow","shape":"ellipse","rect":[9,12,24,24],"color":"#20C997FF"}},
@@ -126,7 +133,6 @@ public sealed class SemanticDesignTests : IDisposable
     [Fact]
     public void IndependentPaintLayersRespectSelectionsAndNativeCompositing()
     {
-        if (!OperatingSystem.IsLinux()) return;
         var file = Path.Combine(_root, "art.art.json");
         var input = JsonSerializer.Deserialize<JsonElement>("""
             {"version":1,"key":"badge","width":4,"height":4,"layers":[
@@ -134,7 +140,18 @@ public sealed class SemanticDesignTests : IDisposable
             {"key":"stamp","shape":"brush","rect":[0,0,1,1],"points":[[0,0],[1,1]],"filter":"invert",
              "color":"#000000FF","selection":[1,1,1,1],"opacity":0.5}]}
             """);
-        var result = Service.Run(new("create", file, Input: input, Preview: true));
+        var create = new DesignRequest("create", file, Input: input, Preview: true);
+        if (LinuxX64) ExerciseLayers(file, create);
+        else
+        {
+            Assert.Throws<DocumentEngineException>(() => Service.Run(create));
+            Assert.False(File.Exists(file));
+        }
+    }
+
+    private void ExerciseLayers(string file, DesignRequest create)
+    {
+        var result = Service.Run(create);
         using var bitmap = SkiaSharp.SKBitmap.Decode(result.Thumbnail!);
         Assert.Equal(0, bitmap.GetPixel(0, 0).Red);
         Assert.Equal(188, bitmap.GetPixel(1, 1).Red);
@@ -150,7 +167,6 @@ public sealed class SemanticDesignTests : IDisposable
     [InlineData("\"width\":48", "\"width\":8192")]
     public void InvalidTimelineCannotPublish(string from, string to)
     {
-        if (!OperatingSystem.IsLinux()) return;
         var file = Path.Combine(_root, "invalid.sprite.json");
         var input = JsonSerializer.Deserialize<JsonElement>(Sample("sprite").GetRawText().Replace(from, to));
         var error = Record.Exception(() => Service.Run(new("create", file, Input: input)));

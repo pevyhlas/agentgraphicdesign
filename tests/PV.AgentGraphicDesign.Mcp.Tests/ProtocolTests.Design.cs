@@ -53,15 +53,22 @@ public partial class ProtocolTests
     [Fact]
     public async Task DesignMotionSharesPreviewAndGuardsOutputRoot()
     {
-        if (!OperatingSystem.IsLinux()) return;
         await StartServerAsync();
         await InitializeAsync();
         const string source = "pulse.sprite.json";
         var input = JsonSerializer.SerializeToElement(DesignCatalog.Guide).GetProperty("sprite");
-        var result = ParseToolResult(await CallToolAsync("design", new { request = new { action = "create", source, input } }));
-        Assert.True(result.GetProperty("saved").GetBoolean());
-        var onion = await CallToolAsync("design", new { request = new { action = "onion", source, target = "idle.c" } });
-        Assert.Equal("image", onion.GetProperty("content")[1].GetProperty("type").GetString());
+        var created = await CallToolAsync("design", new { request = new { action = "create", source, input } });
+        if (OperatingSystem.IsLinux() && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.X64)
+        {
+            Assert.True(ParseToolResult(created).GetProperty("saved").GetBoolean());
+            var onion = await CallToolAsync("design", new { request = new { action = "onion", source, target = "idle.c" } });
+            Assert.Equal("image", onion.GetProperty("content")[1].GetProperty("type").GetString());
+        }
+        else
+        {
+            Assert.True(created.GetProperty("isError").GetBoolean());
+            Assert.False(File.Exists(Path.Combine(_testDir, source)));
+        }
         var escape = new { action = "export", source, output = "../escape" };
         Assert.True((await CallToolAsync("design", new { request = escape })).GetProperty("isError").GetBoolean());
     }
