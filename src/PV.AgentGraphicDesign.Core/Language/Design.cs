@@ -14,7 +14,7 @@ public sealed record CardStyle(string? Padding = null, string? Gap = null, strin
 public sealed record Component(CardStyle Defaults, Dictionary<string, CardStyle>? Variants = null);
 
 public sealed record Design(string Theme, int Width, int Height, Element Root,
-    IReadOnlyDictionary<string, Component>? Components = null);
+    IReadOnlyDictionary<string, Component>? Components = null, string? SystemName = null);
 public sealed record Typeface(string Family, int Size, int Weight, double? LineHeight = null);
 public sealed record Role(string? Type = null, string? Color = null, string? Background = null,
     string? Gap = null, string? Padding = null, string? Radius = null);
@@ -28,5 +28,6 @@ public sealed record ThemeException(string Design, string Target, string Rule, s
 public interface IDesignSyntax
 {
     Design Parse(byte[] source);
+    Design Parse(byte[] source, Func<string, byte[]> system) => Parse(source);
     byte[] Edit(byte[] source, Design design, IReadOnlyList<DesignEdit> edits);
 }

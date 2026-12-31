@@ -128,6 +128,11 @@ internal static class PngStructure
                     break;
                 // Review raw stored pixels only. Never interpret, expose or decompress
                 // renderer metadata. Import and artifact policies still reject it.
+                case 0x73424954u when capture: // Skia RGBA8 sBIT
+                    if (seenIdat || (colorTags & 8) != 0 || !body.SequenceEqual("\x08\x08\x08\x08"u8))
+                        throw Invalid();
+                    colorTags |= 8;
+                    break;
                 case 0x65584966u when capture: // eXIf
                 case 0x6f464673u when capture: // oFFs
                 case 0x70485973u when capture: // pHYs

@@ -1,7 +1,7 @@
 # AGD Agent Authoring Guide
 
 The [experimental prereleases](https://github.com/pevyhlas/agentgraphicdesign/releases)
-target .NET 10 Linux x64. Current source builds report `1.0.0-experimental.2+<commit>`.
+target .NET 10 Linux x64. Current source builds report `1.0.0-experimental.3+<commit>`.
 See *Unreleased* in the [CHANGELOG](../CHANGELOG.md) and
 [still import](native-still-import.md).
 Start with `agd --version` and command help, or MCP initialization,
@@ -16,6 +16,101 @@ renderer, see the [standalone still producer](../examples/producer-neutral/READM
 The MCP server serves this guide as `agd://agent-guide`, the format reference as `agd://format`, and the JSON Schema as `agd://schema`, so an MCP client can read them without a checkout.
 
 ## Production workflows
+
+Start with `agd design guide index` or MCP `design` with
+`{"request":{"action":"guide","target":"index"}}`. Pick one topic. Builds
+before experimental.3 lack project and capture actions; check the version first.
+
+| Task | Topic | First check |
+|---|---|---|
+| Change an existing family | `project` | Inspect its `.project.json`, then query impact. |
+| Diagnose a screenshot regression | `capture` | Compare equal-size RGBA8 captures before adjusting tolerances. |
+| Start a screen or change one label | `compose`, `revise` | Inspect the target and use the returned design revision. |
+| Evaluate design intent | `theme-review`, `visual-review` | Test states and inspect the first finding. |
+| Edit artwork or linked frames | `sprites` | Inspect cel references before changing a shared cel. |
+
+### Build a project
+
+For an existing project, skip the setup. In a fresh directory this creates a
+shop using shared `notice` components, two states and two resolutions:
+
+```sh
+agd design guide project > example.json
+jq .project example.json > ui.project.json
+jq .design example.json > shop.design.json
+jq .system example.json > common.system.json
+jq .theme example.json > night.theme.json
+agd design inspect ui.project.json | jq '.report.cases[0]'
+agd design impact ui.project.json --target components.notice | jq '.report.total'  # 4
+agd design test shop.design.json --states default,hover
+agd design build ui.project.json -o first > first.receipt.json
+pin=$(jq -er .report.revision first.receipt.json)
+```
+
+Keep that receipt separate from `first`. The build revision is the SHA-256
+of `index.json`. For example, change only the hovered background:
+
+```sh
+jq '.roles["card.hover"].background = "ink.muted"' night.theme.json > revised.json
+mv revised.json night.theme.json
+agd design diff ui.project.json --previous first --expected "$pin" | jq .report.counts
+agd design build ui.project.json --previous first --expected "$pin" -o next > next.receipt.json
+agd design build ui.project.json --target controls.shop.hover -o preview
+agd design build ui.project.json -o cold > cold.receipt.json
+cmp cold/index.json next/index.json
+```
+
+Check contrast before adoption: the light hover background above deliberately
+needs review. A build verifies production, while `design test` evaluates the
+theme. A theme file change invalidates every design using that file, even
+when one state looks identical. For MCP send `{"action":"build","source":"ui.project.json","previous":"first","expected":"<saved digest>","output":"next"}`
+inside `request`. Read the report directly on MCP; the CLI wraps it in `report`.
+
+- `system:"common"` loads sibling `common.system.json`. Edit shared defaults
+  there, then inspect again. Local and shared definitions cannot share a name.
+  Keep local instance overrides in the design. Impact accepts exact dependencies
+  such as `ink.primary`, `common.system.json`, `components.notice`, pinned PNG
+  paths or their dot-separated prefixes. Keys are case-sensitive.
+- A family combines `subjects` (name → relative source), named `variants`
+  and integer `scales` (1–4). Semantic variants accept `theme` and `state`.
+  For upgrades use e.g. `"level2":{"sources":{"shop":"larger.agd.json"}}`
+  to replace specific subjects. Standalone native documents have fixed styling.
+  `slice` is optional `[left,top,right,bottom]` at 1x. Scaled margins must
+  leave a positive center. Runtime names are `family.subject.variant.2x.png`.
+- Use `--target controls.shop` for a subset in a **new** directory. Its
+  index covers that subset only. Diff reports added, removed, changed,
+  unchanged and damaged entries. Damaged PNGs rebuild. If the index changed,
+  build cold by omitting both previous and expected. Never derive the trusted
+  digest from the suspect directory. Keep source and previous generations
+  quiescent during the command. No hidden cache or automatic deletion.
+- Limits: 256 KiB project, 64 KiB system, 128 families, 512 unique outputs,
+  8,388,608 pixels per output and 33,554,432 selected pixels. A build uses
+  bundled fonts. Keep `assets build` for existing manifests and non-PNG formats.
+
+### Compare runtime captures
+
+Supply top-left-origin, unscaled, noninterlaced RGBA8 PNGs. Use an approved
+runtime capture as reference. This example uses the two generations above:
+
+```sh
+rules=$(agd design guide capture | jq -c .input)
+agd design capture next/controls.shop.hover.1x.png \
+  --compare first/controls.shop.hover.1x.png --input "$rules" --preview > delta.json
+# Exit 1 for the intentional difference. Exit 2 means invalid input.
+jq '.report.cases[] | {target,severity,delta,correction}' delta.json
+jq -r .thumbnail delta.json | base64 -d > crop.png
+```
+
+Without input the entire screen is checked. Supply 1–64 named `regions`
+with `rect:{x,y,width,height}`. `tolerance` is the maximum allowed absolute
+channel difference (0–255). `allow` per region counts pixels above that
+difference. Both default to zero. Optional paired `design` and `runtime`
+objects on a region have `bounds`, `icon` (rectangles), `gap` and `border`
+in pixels. Geometry differences fail independently. Preview shows the top
+left up to 512×512 of the selected region or first failing region.
+Use `--target shop.first` to choose the crop; all regions still count.
+Check the state, viewport and theme, correct the source and recapture.
+Readability, character and cohesion still require visual judgment.
 
 The CLI and MCP `design` tool share one request vocabulary. Run `agd design guide`
 or send `{"request":{"action":"guide"}}` to see the installed examples.
@@ -164,7 +259,7 @@ No producer executes in AGD.
 
 The MCP SDK negotiates versions by default. When the Skills extension is
 advertised, `skills/list` offers `agd-compose`, `agd-revise`, `agd-theme-review`,
-`agd-visual-review` and `agd-sprites`. `agd design guide` provides the same guidance offline.
+`agd-visual-review`, `agd-sprites`, `agd-project` and `agd-capture`. `agd design guide` provides the same guidance offline.
 
 ## Current Tools and Target
 

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using PV.AgentGraphicDesign.Core.Assets;
 using PV.AgentGraphicDesign.Core.Authoring;
 using PV.AgentGraphicDesign.Core.Language;
 using PV.AgentGraphicDesign.Core.Layout;
@@ -7,6 +8,7 @@ using PV.AgentGraphicDesign.Core.Lint;
 using PV.AgentGraphicDesign.Core.Paths;
 using PV.AgentGraphicDesign.Core.Persistence;
 using PV.AgentGraphicDesign.Core.Pixels;
+using PV.AgentGraphicDesign.Core.Platform;
 using PV.AgentGraphicDesign.Core.Rendering;
 using PV.AgentGraphicDesign.Core.Serialization;
 using static PV.AgentGraphicDesign.Core.Compiler.DesignCompiler;
@@ -15,7 +17,7 @@ namespace PV.AgentGraphicDesign.Core.Compiler;
 
 public sealed record DesignRequest(string Action, string Source, string? Target = null, string? Expected = null,
     DesignEdit[]? Edits = null, bool Preview = false, string? Output = null, JsonElement? Input = null,
-    int[]? Widths = null, string[]? Themes = null, string[]? States = null, string[]? Compare = null);
+    int[]? Widths = null, string[]? Themes = null, string[]? States = null, string[]? Compare = null, string? Previous = null);
 
 public sealed record DesignReport(string Revision, string ThemeRevision, string Verdict, int Checked, int Total,
     Finding[] Findings, IReadOnlyDictionary<string, int> Counts, bool Saved, Binding[] Map,
@@ -25,7 +27,7 @@ public sealed record DesignReport(string Revision, string ThemeRevision, string 
 public sealed record DesignResult(DesignReport Report, byte[]? Thumbnail);
 
 /// <summary>One operation over project files. All resolution, including derived paths, uses the caller's root policy.</summary>
-public sealed class DesignService(ITextMeasurer measurer, IRenderer renderer, Func<string, string>? confine = null,
+public sealed partial class DesignService(ITextMeasurer measurer, IRenderer renderer, Func<string, string>? confine = null,
     IDesignSyntax? syntax = null, IContactSheetRenderer? sheets = null, DesignReuse? reuse = null)
 {
     private readonly IDesignSyntax _syntax = syntax ?? new JsonSyntax();
@@ -46,8 +48,17 @@ public sealed class DesignService(ITextMeasurer measurer, IRenderer renderer, Fu
 
     private Inputs Load(string path, byte[] source, CancellationToken ct, string? alternate = null)
     {
-        var design = _syntax.Parse(source);
         var dir = Path.GetDirectoryName(path)!;
+        var systemHash = "";
+        var design = _syntax.Parse(source, name =>
+        {
+            if (!JsonSyntax.Key().IsMatch(name)) throw Invalid("Invalid system name.");
+            var file = Resolve(Path.Combine(dir, name + ".system.json"));
+            AssetPaths.Inspect(file, false, true, PlatformCapability.AssetPipeline, ct);
+            var data = AtomicDocumentFile.ReadAllBytesBounded(file, 65536, ct);
+            systemHash = ":" + Hash(data);
+            return data;
+        });
         if (alternate != null) design = design with { Theme = alternate };
         if (!JsonSyntax.Key().IsMatch(design.Theme)) throw Invalid("Invalid theme key.");
         var themePath = Resolve(Path.Combine(dir, design.Theme + ".theme.json"));
@@ -88,7 +99,7 @@ public sealed class DesignService(ITextMeasurer measurer, IRenderer renderer, Fu
         }
         // The build identity covers the bundled font set. System fonts are never searched.
         var identity = $"{typeof(DesignService).Module.ModuleVersionId}:{renderer.GetType().Module.ModuleVersionId}:{Hash(source)}:{themeRevision}:{assetHash}:{Hash(exceptions)}";
-        return new(design, theme, images, pins, waivers, themeRevision, Hash(Encoding.UTF8.GetBytes(identity)));
+        return new(design, theme, images, pins, waivers, themeRevision, Hash(Encoding.UTF8.GetBytes(identity + systemHash)));
     }
 
     private static IEnumerable<Element> Elements(Element root) => root.Children.SelectMany(Elements).Prepend(root);
@@ -149,6 +160,10 @@ public sealed class DesignService(ITextMeasurer measurer, IRenderer renderer, Fu
     public DesignResult Run(DesignRequest request, CancellationToken ct = default)
     {
         var action = request.Action;
+        if (request.Source.EndsWith(".project.json", StringComparison.Ordinal))
+            return Project(request, ct);
+        if (request.Previous != null) throw Invalid("previous requires a project build or diff.");
+        if (action == "capture") return Capture(request, ct);
         if (request.Source.EndsWith(".sprite.json", StringComparison.Ordinal) ||
             request.Source.EndsWith(".art.json", StringComparison.Ordinal))
             return Motion.MotionService.Run(request, Resolve, ct);

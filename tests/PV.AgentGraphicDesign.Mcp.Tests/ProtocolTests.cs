@@ -195,7 +195,8 @@ public partial class ProtocolTests : IDisposable
 
         var resources = response.RootElement.GetProperty("result").GetProperty("resources").EnumerateArray()
             .ToDictionary(resource => resource.GetProperty("uri").GetString()!, StringComparer.Ordinal);
-        Assert.Equal(["agd://agent-guide", "agd://format", "agd://schema", "skill://agd-compose/SKILL.md",
+        Assert.Equal(["agd://agent-guide", "agd://format", "agd://schema", "skill://agd-capture/SKILL.md",
+            "skill://agd-compose/SKILL.md", "skill://agd-project/SKILL.md",
             "skill://agd-revise/SKILL.md", "skill://agd-sprites/SKILL.md", "skill://agd-theme-review/SKILL.md", "skill://agd-visual-review/SKILL.md"],
             resources.Keys.Order(StringComparer.Ordinal));
         Assert.Equal("application/schema+json", resources["agd://schema"].GetProperty("mimeType").GetString());

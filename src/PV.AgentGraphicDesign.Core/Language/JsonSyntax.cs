@@ -28,7 +28,9 @@ public sealed partial class JsonSyntax : IDesignSyntax
         return value;
     }
 
-    public Design Parse(byte[] source)
+    public Design Parse(byte[] source) => Parse(source, _ => throw new JsonException("Resolve the design system from its project."));
+
+    public Design Parse(byte[] source, Func<string, byte[]> system)
     {
         if (source.Length > 262144) throw new JsonException("Design exceeds 256 KiB.");
         var root = JsonSerializer.Deserialize<JsonElement>(source, Strict);
@@ -42,8 +44,7 @@ public sealed partial class JsonSyntax : IDesignSyntax
                 !n.TryGetInt32(out var d) || d is < 1 or > 4096))
             throw new JsonException("canvas: expected [width,height] in 1..4096.");
         int count = 0;
-        Dictionary<string, Component> components = [];
-        if (root.TryGetProperty("components", out var definitions))
+        static Dictionary<string, Component> Definitions(JsonElement definitions)
         {
             // Optional style keys may be absent. No component field accepts an explicit null.
             static void CheckPresence(JsonElement value)
@@ -53,7 +54,25 @@ public sealed partial class JsonSyntax : IDesignSyntax
                     foreach (var field in value.EnumerateObject()) CheckPresence(field.Value);
             }
             CheckPresence(definitions);
-            components = definitions.Deserialize<Dictionary<string, Component>>(Strict) ?? throw new JsonException("Missing components.");
+            return definitions.Deserialize<Dictionary<string, Component>>(Strict) ?? throw new JsonException("Missing components.");
+        }
+        var components = root.TryGetProperty("components", out var definitions) ? Definitions(definitions) : [];
+        string? systemName = null;
+        var shared = new Dictionary<string, string>();
+        if (root.TryGetProperty("system", out _))
+        {
+            systemName = String(root, "system", "");
+            if (!Key().IsMatch(systemName)) throw new JsonException("Expected a simple system name.");
+            var library = JsonSerializer.Deserialize<JsonElement>(system(systemName), Strict);
+            Fields(library, "system", "version", "components");
+            if (!library.TryGetProperty("version", out var id) || id.GetRawText() != "1" ||
+                !library.TryGetProperty("components", out var styles)) throw new JsonException("Expected system v1 with components.");
+            foreach (var (key, value) in Definitions(styles))
+            {
+                if (!components.TryAdd(key, value)) throw new JsonException($"Duplicate system component {key}.");
+                shared.Add(key, systemName + ".system.json#");
+            }
+            if (shared.Count == 0) throw new JsonException("Empty design system.");
         }
         if (components.Count > 32) throw new JsonException("Expected at most 32 components.");
         foreach (var (name, component) in components)
@@ -74,9 +93,9 @@ public sealed partial class JsonSyntax : IDesignSyntax
                 Validate(style);
             }
         }
-        var tree = Read(root, "", components, ref count);
+        var tree = Read(root, "", components, shared, ref count);
         if (components.Count != 0 && tree.Key == "components") throw new JsonException("Reserved root key: components.");
-        return new(theme, canvas[0].GetInt32(), canvas[1].GetInt32(), tree, components);
+        return new(theme, canvas[0].GetInt32(), canvas[1].GetInt32(), tree, components, systemName);
     }
 
     private static void Fields(JsonElement obj, string at, params string[] allowed)
@@ -97,7 +116,8 @@ public sealed partial class JsonSyntax : IDesignSyntax
     private static string? Ref(JsonElement obj, string key, string at) =>
         obj.TryGetProperty(key, out _) ? Name(String(obj, key, at), at + "/" + key) : null;
 
-    private static Element Read(JsonElement obj, string at, Dictionary<string, Component> components, ref int count)
+    private static Element Read(JsonElement obj, string at, Dictionary<string, Component> components,
+        Dictionary<string, string> libraries, ref int count)
     {
         if (++count > 128 || obj.ValueKind != JsonValueKind.Object) throw new JsonException($"Expected at most 128 element objects at {at}.");
         var kinds = DesignSchema.Slots.Keys;
@@ -106,7 +126,7 @@ public sealed partial class JsonSyntax : IDesignSyntax
         var tag = tags[0];
         var key = String(obj, tag, at);
         if (!Key().IsMatch(key)) throw new JsonException($"Invalid key at {at}/{tag}.");
-        string[] common = at == "" ? ["version", "theme", "canvas", "state", "components"] : ["state"];
+        string[] common = at == "" ? ["version", "theme", "canvas", "state", "components", "system"] : ["state"];
         Fields(obj, at, [.. common, tag, .. DesignSchema.Slots[tag]]);
         var state = Ref(obj, "state", at) ?? "default";
         if (!Key().IsMatch(state)) throw new JsonException($"{at}/state: expected a simple key.");
@@ -129,7 +149,7 @@ public sealed partial class JsonSyntax : IDesignSyntax
             if (selected == null && shared == null) return null;
             var group = selected != null ? $"variants/{choice}" : "defaults";
             var name = slot == null ? field : slot + char.ToUpperInvariant(field[0]) + field[1..];
-            map[field] = $"/components/{use}/{group}/{name}";
+            map[field] = $"{libraries.GetValueOrDefault(use!)}/components/{use}/{group}/{name}";
             return selected ?? shared;
         }
         if (tag == "card")
@@ -184,7 +204,7 @@ public sealed partial class JsonSyntax : IDesignSyntax
                 throw new JsonException($"{at}/children: expected nonempty array.");
             foreach (var item in items.EnumerateArray())
             {
-                var child = Read(item, $"{at}/children/{children.Count}", components, ref count);
+                var child = Read(item, $"{at}/children/{children.Count}", components, libraries, ref count);
                 if (children.Any(c => c.Key == child.Key)) throw new JsonException($"Duplicate key {child.Key} at {at}.");
                 children.Add(child);
             }

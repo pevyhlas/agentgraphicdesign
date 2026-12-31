@@ -18,6 +18,10 @@ and layered pixel stills in reviewable project files, with one shared .NET engin
 - **Vectors:** shapes, paths, text, layout, tokens and atomic edits.
 - **Pixels:** layered RGBA8 stills, masks, region edits and PNG import.
 - **Delivery:** SVG, PNG, JPEG and WebP; previews, contact sheets and asset drift checks.
+
+On experimental.3 development builds use `agd design guide index` to find
+[project families and incremental builds](docs/agent-guide.md#build-a-project)
+or [runtime screenshot checks](docs/agent-guide.md#compare-runtime-captures).
 - **Local first:** no account, database or product telemetry. Keep your sources in Git.
 
 For 3D assets and renders, use [AgentBlender](https://github.com/pevyhlas/agentblender).

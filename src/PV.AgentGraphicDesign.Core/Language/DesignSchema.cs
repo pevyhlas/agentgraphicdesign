@@ -56,6 +56,7 @@ public static class DesignSchema
                 var required = new JsonArray(tag, fields[0]);
                 var properties = new JsonObject { [tag] = Field("state"), ["state"] = Field("state") };
                 foreach (var field in fields) properties[field] = Field(field);
+                if (root) properties["system"] = Field("state");
                 if (root) properties["components"] = new JsonObject
                 {
                     ["type"] = "object",

@@ -6,8 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Unreleased
 
-Candidate builds report version `1.0.0-experimental.2` followed by `+<commit>`; quote the
+Candidate builds report version `1.0.0-experimental.3` followed by `+<commit>`; quote the
 full `agd --version` string when reporting a problem.
+
+### Added
+
+- Shared component files, project families, impact queries, pinned incremental
+  PNG builds, regional screenshot checks and offline guide topics. Run
+  `agd design guide index` to choose a workflow.
+
+## 1.0.0-experimental.2 — 2026-12-31
 
 ### Added
 

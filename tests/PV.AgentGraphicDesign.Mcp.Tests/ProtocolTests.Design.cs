@@ -51,6 +51,31 @@ public partial class ProtocolTests
     }
 
     [Fact]
+    public async Task DesignProjectGuideRunsInConfinedWorkspace()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        await StartServerAsync();
+        await InitializeAsync();
+        Task<JsonElement> Run(object request) => CallToolAsync("design", new { request });
+        var guide = ParseToolResult(await Run(new { action = "guide", target = "project" }));
+        const string source = "ui.project.json";
+        foreach (var (key, name) in new[] { ("project", source), ("design", "shop.design.json"), ("system", "common.system.json"), ("theme", "night.theme.json") })
+            File.WriteAllText(Path.Combine(_testDir, name), guide.GetProperty(key).GetRawText());
+        Assert.True((await Run(new { action = "build", source, output = "../escape" })).GetProperty("isError").GetBoolean());
+        var first = ParseToolResult(await Run(new { action = "build", source, output = "first" }));
+        var expected = first.GetProperty("revision").GetString();
+        var diff = ParseToolResult(await Run(new { action = "diff", source, previous = "first", expected }));
+        Assert.Equal(4, diff.GetProperty("counts").GetProperty("unchanged").GetInt32());
+        var result = await Run(new
+        {
+            action = "capture", source = "first/controls.shop.idle.1x.png",
+            compare = new[] { "first/controls.shop.hover.1x.png" }, preview = true
+        });
+        Assert.True(result.GetProperty("isError").GetBoolean());
+        Assert.Equal("image", result.GetProperty("content")[1].GetProperty("type").GetString());
+    }
+
+    [Fact]
     public async Task DesignMotionSharesPreviewAndGuardsOutputRoot()
     {
         await StartServerAsync();
