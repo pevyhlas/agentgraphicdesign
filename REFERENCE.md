@@ -111,7 +111,7 @@ the vector contract. See the [product spec](specs/product.md) and
 The source in this repository is ahead of 0.3.0: it adds preserved still import
 (`agd pixels import` / `import-layer`, MCP `import_pixel_asset` / `import_pixel_layer`) and
 authoring reliability fixes. Current source builds
-report version `1.0.0-experimental.6`, followed by `+<commit>`; quote that full string from `agd --version`
+report version `1.0.0-experimental.7`, followed by `+<commit>`; quote that full string from `agd --version`
 in bug reports.
 
 The 0.3.0 release includes a [manifest-driven asset pipeline](docs/asset-pipeline.md), arc geometry, sub-node export, bounded local SVG `<use>`/`<symbol>`/rectangular-clip import, and a unified font policy across the read paths. Downstream projects perform their own pin/install verification using the [installation guide](docs/installation.md); no consumer adoption is claimed here.

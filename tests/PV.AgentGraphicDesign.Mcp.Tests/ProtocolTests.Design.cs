@@ -10,6 +10,29 @@ namespace PV.AgentGraphicDesign.Mcp.Tests;
 public partial class ProtocolTests
 {
     [Fact]
+    public async Task MatrixPublishesCompletedNegativeEvidenceInsideRootOnly()
+    {
+        await StartServerAsync();
+        await InitializeAsync();
+        Task<JsonElement> Run(object request) => CallToolAsync("design", new { request });
+        var guide = ParseToolResult(await Run(new { action = "guide", target = "matrix" }));
+        const string source = "kit.matrix.json";
+        const string action = "matrix";
+        var manifest = guide.GetProperty("matrix").GetRawText()
+            .Replace("BASE_PIN", new string('a', 64)).Replace("CURRENT_PIN", new string('b', 64));
+        File.WriteAllText(Path.Combine(_testDir, source), manifest);
+        AssertWireError(await Run(new { action, source = "../kit.matrix.json" }), "PATH_ESCAPE");
+        AssertWireError(await Run(new { action, source, output = "sub/../review" }), "PATH_ESCAPE");
+        var result = await Run(new { action, source, output = "review" });
+        Assert.True(result.GetProperty("isError").GetBoolean());
+        Assert.Contains("cue.p32.night.idle", result.GetRawText());
+        Assert.True(File.Exists(Path.Combine(_testDir, "review", "index.html")));
+        File.WriteAllText(Path.Combine(_testDir, source), manifest.Replace("cue.png", "../cue.png"));
+        Assert.True((await Run(new { action, source, output = "unsafe" })).GetProperty("isError").GetBoolean());
+        Assert.False(Directory.Exists(Path.Combine(_testDir, "unsafe")));
+    }
+
+    [Fact]
     public async Task WorkflowGuideSetupTraceAndConfinement()
     {
         await StartServerAsync();
