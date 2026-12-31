@@ -26,7 +26,7 @@ thin strokes, narrow gaps and poor contrast before human review.
 | Level | ID | Edit | Note |
 |-------|----|------|------|
 | L1 | semantic-authoring | bind only the effective project render dependencies | R-14 |
-| L2 | P1, P4 | offline rendered delivery gallery and silhouette measurements | Q-02 |
+| L2 | P1, P1.2, P4 | precise reuse, offline rendered delivery gallery and silhouette measurements | Q-02 |
 
 ## Bounds
 
@@ -55,7 +55,7 @@ Index binds generated HTML and diagnostics. Verify offline browser use locally.
 
 Analyze actual decoded presentation PNG output across sizes with a separate
 versioned raster advisory. Compare alpha silhouettes and report coverage,
-8-connected islands and 4-connected holes lost against the widest rendition,
+net changes in 8-connected islands and 4-connected holes against the widest rendition,
 low foreground contrast over requested opaque grounds, thin foreground runs
 and narrow internal gaps. Use explicit measurable thresholds and limitations
 (axis-aligned spans, topology counts, no OCR or artistic score). Charge total
@@ -85,16 +85,16 @@ Independent design, architecture, safety, license, code, tests and packaging.
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
-| A1 | R-14, Q-01 | unused input, shadowing, stale edits, fresh PNG and index parity | 0 | NOT_RUN |
-| A2 | Q-02, Q-03 | known contrast, topology and width fixtures, limits and failure cases | 0 | NOT_RUN |
-| A3 | Q-04 | deterministic safe HTML, offline local browser and fresh directory checks | 0 | NOT_RUN |
-| A4 | C-04 | installed CLI/MCP examples and repeat exports | 0 | NOT_RUN |
+| A1 | R-14, Q-01 | Linux 0bec6b6: 32 reused for spare default, 16 reused for override or changed pin, cold parity, stale guard | 2 | PASS |
+| A2 | Q-02, Q-03 | 0bec6b6: contrast, diagonal topology, empty/full masks, 4 MP checkerboard and limits passed | 2 | PASS |
+| A3 | Q-04 | 0bec6b6: Chromium 156 offline, 390/1440, escaped title, no scripts, external requests or overflow | 1 | PASS |
+| A4 | C-04 | 085f490 installed CLI/MCP: 117 checks, gallery equality and drift refusal; 0bec6b6: 50 combined checks and earlier recipe parity | 1 | PASS |
 
 ## State
 
-**Step**: design
-**Waiting on**: nothing
-**Next**: Independent design review; 041-delivery-review. No release.
+**Step**: review
+**Waiting on**: independent implementation review and CI
+**Next**: Verify reviewed parent, close and repeat installed checks. No release.
 <!-- Keep remaining obligations here. Link evidence; don't transcribe the PR timeline. -->
 <!-- Set Step to specified for a spec-only PR that leaves delivery tasks open (workflows/change.md). -->
 <!-- For a T3 spec record newly delegating delivery: **Feature status**: pending -->
