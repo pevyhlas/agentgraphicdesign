@@ -18,7 +18,8 @@ public sealed partial class DesignService
     private sealed record Family(Dictionary<string, string> Subjects, Dictionary<string, Variant> Variants,
         int[] Scales, int[]? Slice = null);
     private sealed record Variant(string? Theme = null, string? State = null, Dictionary<string, string>? Sources = null);
-    private sealed record Product(string Target, string File, string Key, int Width, int Height, int[]? Slice = null, string? Sha256 = null);
+    private sealed record Product(string Target, string File, string Key, int Width, int Height, int[]? Slice = null,
+        string? Sha256 = null, int Bytes = 0);
     private sealed record Inventory(int Version, Product[] Products);
     private sealed record Job(Product Product, Document Document, int Scale, string[] Uses);
 
@@ -65,8 +66,10 @@ public sealed partial class DesignService
             if (Hash(index) != request.Expected) throw Invalid("Previous index changed. Restore the verified generation or build cold.");
             var inventory = Read<Inventory>(index);
             if (inventory.Version != 1 || inventory.Products.Length is < 1 or > 512) throw Invalid("Expected a v1 build index.");
+            long totalBytes = 0;
             foreach (var item in inventory.Products)
-                if (item == null || item.Sha256?.Length != 64 || !old.TryAdd(item.Target, item))
+                if (item == null || item.Sha256?.Length != 64 || item.Bytes is < 1 or > AtomicLimit ||
+                    (totalBytes += item.Bytes) > 134217728 || !old.TryAdd(item.Target, item))
                     throw Invalid("Invalid previous build entry.");
         }
 
@@ -103,14 +106,14 @@ public sealed partial class DesignService
                     if (old.Remove(product.Target, out var prior))
                     {
                         status = "changed";
-                        if (prior with { Sha256 = null, Slice = null } == product with { Slice = null } &&
+                        if (prior with { Sha256 = null, Slice = null, Bytes = 0 } == product with { Slice = null } &&
                             (prior.Slice ?? []).SequenceEqual(product.Slice ?? []))
                         {
                             var file = Resolve(Path.Combine(previous!, product.File));
                             status = "damaged";
-                            if (Probe(file, ct, required: false) && new FileInfo(file).Length <= AtomicLimit)
+                            if (Probe(file, ct, required: false) && new FileInfo(file).Length == prior.Bytes)
                             {
-                                var data = AtomicDocumentFile.ReadAllBytesBounded(file, AtomicLimit, ct);
+                                var data = AtomicDocumentFile.ReadAllBytesBounded(file, prior.Bytes, ct);
                                 if (Hash(data) == prior.Sha256)
                                 {
                                     status = build ? "reused" : "unchanged";
@@ -132,7 +135,7 @@ public sealed partial class DesignService
                     }
                     if (png.Length > AtomicLimit || (outputBytes += png.Length) > 134217728)
                         throw Invalid("PNG byte budget exceeded.");
-                    product = product with { Sha256 = Hash(png) };
+                    product = product with { Sha256 = Hash(png), Bytes = png.Length };
                     WriteChecked(Path.Combine(stage, product.File), png, ct);
                     products.Add(product);
                 }
@@ -146,7 +149,7 @@ public sealed partial class DesignService
                     product.Slice,
                     product.Sha256,
                     status,
-                    uses = !build && !diff ? job.Uses : null
+                    uses = !build && !diff && !impact ? job.Uses : null
                 });
             }
             if (diff)
@@ -182,7 +185,7 @@ public sealed partial class DesignService
     {
         var jobs = new List<Job>();
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        long pixels = 0, inputBytes = 0, loweredBytes = 0;
+        long pixels = 0, inputBytes = 0, loweredBytes = 0, nodes = 0, dependencyBytes = 0;
         var compiler = new DesignCompiler(measurer);
         foreach (var (familyKey, family) in catalog.Families.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
@@ -208,6 +211,7 @@ public sealed partial class DesignService
                         throw Invalid("Use .design.json for theme or state variants, or standalone .agd.json.");
                     var path = AssetPaths.Resolve(root, source);
                     Document? doc = null;
+                    int count = 0;
                     string[] uses = [];
                     string identity = "";
                     foreach (var scale in family.Scales.Order())
@@ -259,7 +263,11 @@ public sealed partial class DesignService
                             }
                             if ((loweredBytes += Encoding.UTF8.GetByteCount(DocumentSerializer.Serialize(doc))) > 67108864)
                                 throw Invalid("Expanded document budget exceeded.");
+                            count = DocumentIndex.Build(doc).Count;
                         }
+                        if ((nodes += count) > AssetPipeline.MaxNodes ||
+                            (dependencyBytes += JsonSerializer.SerializeToUtf8Bytes(uses).Length) > 2097152)
+                            throw Invalid("Project exceeds 100,000 nodes or 2 MiB of dependency names. Select a smaller target.");
                         if (!RasterExportDimensions.TryMeasure(doc.Canvas.Width, doc.Canvas.Height, scale, out var size, out var error))
                             throw Invalid(error);
                         if ((pixels += size.Pixels) > 33554432 || size.Pixels > 8388608)

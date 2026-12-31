@@ -67,8 +67,10 @@ public partial class ProtocolTests
         Assert.Equal(4, diff.GetProperty("counts").GetProperty("unchanged").GetInt32());
         var result = await Run(new
         {
-            action = "capture", source = "first/controls.shop.idle.1x.png",
-            compare = new[] { "first/controls.shop.hover.1x.png" }, preview = true
+            action = "capture",
+            source = "first/controls.shop.idle.1x.png",
+            compare = new[] { "first/controls.shop.hover.1x.png" },
+            preview = true
         });
         Assert.True(result.GetProperty("isError").GetBoolean());
         Assert.Equal("image", result.GetProperty("content")[1].GetProperty("type").GetString());
