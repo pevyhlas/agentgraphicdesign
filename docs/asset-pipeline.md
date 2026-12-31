@@ -179,7 +179,8 @@ Renderer diagnostics are capped at 256 entries with a truncation marker.
 
 ## Limits and Portability
 
-Batches are bounded to 256 document occurrences (including sprite members), a
+Version 1 batches are bounded to 512 document occurrences (including repeats
+and sprite members, with at most 256 members per sprite), a
 1 MiB manifest, 64 MiB aggregate document/font inputs and generated output (32 MiB per asset),
 100,000 processed nodes, 64 million raster pixels, 8192 pixels per effective
 raster dimension, and 4096 output-inventory entries. Repeated sources count toward

@@ -11,6 +11,12 @@ full `agd --version` string when reporting a problem.
 
 ### Changed
 
+- Check and export pinned PNG layers, responsive images, comparison boards
+  and paired screenshots through `agd design guide delivery` and `agd-delivery`.
+  [Delivery recipes](docs/delivery.md) describe presentation sampling and limits.
+- Asset manifest v1 accepts up to 512 document occurrences. Each sprite
+  retains its 256-member limit and all aggregate budgets still apply.
+
 - A theme edit rebuilds project PNGs according to each target's effective bindings.
   Refresh the design revision after every theme edit. Rebuild once with the new
   producer before measuring incremental reuse.

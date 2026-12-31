@@ -168,6 +168,8 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
     public DesignResult Run(DesignRequest request, CancellationToken ct = default)
     {
         var action = request.Action;
+        if (request.Source.EndsWith(".delivery.json", StringComparison.Ordinal))
+            return Delivery(request, ct);
         if (request.Source.EndsWith(".project.json", StringComparison.Ordinal))
             return Project(request, ct, new AssetPathPolicy());
         if (request.Previous != null) throw Invalid("previous requires a project build or diff.");

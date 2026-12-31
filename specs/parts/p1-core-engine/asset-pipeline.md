@@ -32,8 +32,9 @@ and the [asset pipeline guide](../../../docs/asset-pipeline.md).
    `AssetProducerPipelineTests`, `VectorAssetProducerTests`.
 - Font-directory inspection shares the bounded, non-recursive pre-pass used by review inputs.
   The pipeline retains its own policy: a font above8 MiB refuses with `RESOURCE_LIMIT`, whereas
-  review inputs skip it. Pipeline document occurrence accounting and ordinary export's linked-font
-  skipping are unchanged. Tests: `AssetPipelineTests`, `InspectedFontSetTests`.
+  review inputs skip it. Manifest v1 permits 512 document occurrences, including repeats
+  and up to 256 members per sprite. Aggregate byte, node, pixel and inventory limits
+  still apply. Tests: `AssetPipelineTests`, `InspectedFontSetTests`.
 
 ## Invariants
 

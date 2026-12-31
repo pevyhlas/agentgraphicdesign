@@ -6,6 +6,21 @@ namespace PV.AgentGraphicDesign.Cli.Tests.Commands;
 public sealed class DesignCommandTests : CommandTestBase
 {
     [Fact]
+    public void InstalledDeliveryGuideExportsResponsiveFiles()
+    {
+        var bytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP8z8Dwn4GBgQEADQUCAOAHawIAAAAASUVORK5CYII=");
+        File.WriteAllBytes(Path.Combine(TestDir, "mark.png"), bytes);
+        var topic = RunCommand("design", "guide", "delivery");
+        var recipe = JsonSerializer.Deserialize<JsonElement>(topic.Output).GetProperty("recipe").GetRawText();
+        File.WriteAllText(Path.Combine(TestDir, "site.delivery.json"),
+            recipe.Replace("PIN", Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes))));
+        var result = RunCommand("design", "export", "site.delivery.json", "-o", "site");
+        Assert.True(result.ExitCode == 0, result.Output + result.Error);
+        foreach (var file in new[] { "card-244.webp", "social-1200.jpeg", "icon-128.png", "index.json", "board.png" })
+            Assert.True(File.Exists(Path.Combine(TestDir, "site", file)));
+    }
+
+    [Fact]
     public void InstalledProjectGuideBuildsAcrossProcessesAndMeasuresRuntimeChanges()
     {
         JsonElement Run(params string[] args)

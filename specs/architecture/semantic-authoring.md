@@ -2,6 +2,13 @@
 
 ## Production iteration
 
+R-14: [delivery recipes](../../docs/delivery.md) turn pinned rendered RGBA
+inputs into presentation exports. Core checks PNG bytes, compiles placements,
+budgets, labels and conditions, and measures supplied screenshot pairs at
+original resolution. Skia samples and encodes the resulting presentation.
+This operation leaves native pixel evaluation (D-19), artifact admission and
+vector-reference sheets (D-26) unchanged. CLI and MCP call one design service.
+
 R-14: [project production](../../docs/agent-guide.md#build-a-project) combines
 project-owned shared component files, themes and independent native sources.
 P1.1 resolves named systems via a supplied byte reader. P1.2 expands family

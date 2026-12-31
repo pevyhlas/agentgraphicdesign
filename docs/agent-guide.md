@@ -26,6 +26,7 @@ before experimental.3 lack project and capture actions; check the version first.
 | Change an existing family | `project` | Inspect its `.project.json`, then query impact. |
 | Diagnose a screenshot regression | `capture` | Pair equal-size captures before adjusting tolerances. |
 | Review responsive pages | `web` | Match viewport, theme, scale and text zoom. Requires experimental.4. |
+| Compose PNG layers, build responsive images or compare sets | `delivery` | [Verify the source and pin its bytes](delivery.md). Requires experimental.4. |
 | Start a screen or change one label | `compose`, `revise` | Inspect the target and use the returned design revision. |
 | Evaluate design intent | `theme-review`, `visual-review` | Test states and inspect the first finding. |
 | Edit artwork or linked frames | `sprites` | Inspect cel references before changing a shared cel. |
@@ -154,7 +155,8 @@ capture matching sections within the [pixel limits](runtime-review.md#limits-and
 
 Use the browser to check keyboard access, overflow, network requests and
 responsive image selection. For example, check that a hidden illustration
-isn't downloaded on a narrow phone. Use `assets build` for WebP variants,
+isn't downloaded on a narrow phone. Use [delivery recipes](delivery.md) for
+responsive PNG sources, `assets build` for vector-to-WebP variants,
 `web-icon` for SVG icons and `social-1200x630` for a share image canvas.
 
 The CLI and MCP `design` tool share one request vocabulary. Run `agd design guide`
@@ -304,7 +306,7 @@ No producer executes in AGD.
 
 The MCP SDK negotiates versions by default. When the Skills extension is
 advertised, `skills/list` offers `agd-compose`, `agd-revise`, `agd-theme-review`,
-`agd-visual-review`, `agd-sprites`, `agd-project`, `agd-capture` and `agd-web`.
+`agd-visual-review`, `agd-sprites`, `agd-project`, `agd-capture`, `agd-web` and `agd-delivery`.
 `agd design guide index` lists available topics offline.
 
 ## Current Tools and Target

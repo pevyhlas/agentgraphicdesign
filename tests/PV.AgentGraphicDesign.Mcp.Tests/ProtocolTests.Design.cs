@@ -9,6 +9,25 @@ namespace PV.AgentGraphicDesign.Mcp.Tests;
 public partial class ProtocolTests
 {
     [Fact]
+    public async Task DesignDeliveryGuideIsConfinedAndStable()
+    {
+        await StartServerAsync();
+        await InitializeAsync();
+        Task<JsonElement> Run(object request) => CallToolAsync("design", new { request });
+        var guide = ParseToolResult(await Run(new { action = "guide", target = "delivery" }));
+        const string source = "site.delivery.json";
+        var bytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP8z8Dwn4GBgQEADQUCAOAHawIAAAAASUVORK5CYII=");
+        File.WriteAllBytes(Path.Combine(_testDir, "mark.png"), bytes);
+        File.WriteAllText(Path.Combine(_testDir, source), guide.GetProperty("recipe").GetRawText()
+            .Replace("PIN", Convert.ToHexStringLower(SHA256.HashData(bytes))));
+        var check = ParseToolResult(await Run(new { action = "check", source }));
+        Assert.True((await Run(new { action = "export", source, output = "../escape" })).GetProperty("isError").GetBoolean());
+        var export = ParseToolResult(await Run(new { action = "export", source, output = "site" }));
+        Assert.Equal(check.GetProperty("revision").GetString(), export.GetProperty("revision").GetString());
+        Assert.True(File.Exists(Path.Combine(_testDir, "site", "board.png")));
+    }
+
+    [Fact]
     public async Task DiscoverAndVerifyPackagedSkillsWithoutInitialize()
     {
         await StartServerAsync();

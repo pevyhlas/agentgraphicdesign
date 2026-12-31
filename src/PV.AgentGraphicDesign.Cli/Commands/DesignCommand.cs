@@ -55,7 +55,8 @@ public sealed class DesignCommand(IRenderer renderer) : Command<DesignCommand.Se
             var request = DesignService.ReadRequest(JsonSerializer.Serialize(args));
             var result = new DesignService(fonts, renderer, sheets: new SkiaContactSheetRenderer(renderer)).Run(request, ct);
             Console.WriteLine(JsonSerializer.Serialize(result, JsonSerializerOptions.Web));
-            return settings.Action is "check" or "test" or "review" or "capture" or "diff" && result.Report.Verdict != "pass" ? 1 : 0;
+            return (settings.Action is "check" or "test" or "review" or "capture" or "diff" ||
+                settings.Source.EndsWith(".delivery.json", StringComparison.Ordinal)) && result.Report.Verdict != "pass" ? 1 : 0;
         }
         catch (Exception ex) when (ex is JsonException or DocumentEngineException or FormatException or OverflowException or IOException or UnauthorizedAccessException)
         {

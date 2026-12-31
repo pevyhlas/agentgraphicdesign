@@ -16,7 +16,7 @@ namespace PV.AgentGraphicDesign.Skia;
 /// SkiaSharp raster renderer. Embedded bounded raster data images are decoded;
 /// every other image source is represented by a visible placeholder.
 /// </summary>
-public sealed class SkiaRenderer : IRenderer
+public sealed partial class SkiaRenderer : IRenderer, IPresentationRenderer
 {
     public const int MaxDimension = RgbaImage.MaxDimension;
     public const long MaxPixelCount = RgbaImage.MaxPixelCount;
