@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using PV.AgentGraphicDesign.Core.Compiler;
 using PV.AgentGraphicDesign.Core.Authoring;
 using PV.AgentGraphicDesign.Core.Motion;
+using PV.AgentGraphicDesign.Core.Language;
 using PV.AgentGraphicDesign.Core.Rendering;
 using PV.AgentGraphicDesign.Skia;
 using Xunit;
@@ -42,6 +43,61 @@ public sealed class FilmTests : IDisposable
         File.WriteAllText(source, _film.ToJsonString());
         return new DesignService(_fonts, new SkiaRenderer()).Run(new("film", source,
             Output: output == null ? null : At(output), Input: options == null ? null : JsonSerializer.Deserialize<JsonElement>(options)), ct).Report;
+    }
+
+    [Fact]
+    public void CameraAndOverlayKeysUseLocalCurvesAndExactEndpoints()
+    {
+        var box = new MatrixRegion(0, 0, 10, 10);
+        var camera = new FilmCamera(box, box, [new(4, box with { X = 16 })], "smoothstep");
+        var shot = new FilmShot("pan", 7, Camera: camera);
+        var layer = new FilmOverlay("label", new("x", "pin"), 10, 7, 0, 0, 2, 2, 0,
+            new(0, 0, 0), [new(4, new(16, 8, 200))], "easeOut");
+        FilmFrame Frame(int i) => new(i + 10, shot, i, null);
+        Assert.Equal([0, 3, 8, 14, 16, 8, 0], Enumerable.Range(0, 7).Select(i => Frame(i).Crop(32, 32).X));
+        Assert.Equal(new FilmPosition(7, 4, 88), Frame(1).Position(layer));
+        Assert.Equal(new FilmPosition(16, 8, 200), Frame(4).Position(layer));
+        Assert.Equal(new FilmPosition(4, 2, 50), Frame(5).Position(layer with { Curve = "easeOut" }));
+        Assert.Equal(1, Frame(1).Position(layer with { Curve = "easeIn" }).X);
+        Assert.Throws<DocumentEngineException>(() => Frame(0).Crop(20, 20));
+    }
+
+    [Theory]
+    [InlineData("right", 0, 255)]
+    [InlineData("left", 255, 0)]
+    public void WipeUsesFrozenBaseAndChecksDependenciesInSlices(string direction, int left, int right)
+    {
+        var shot = _film["shots"]![1]!;
+        shot["length"] = 3;
+        shot["wipe"] = new JsonObject { ["length"] = 3, ["direction"] = direction };
+        const string slice = """{"mode":"frames","start":5,"count":1}""";
+        Run("full", """{"mode":"frames"}""");
+        Run("slice", slice);
+        Run("board");
+        var frame = File.ReadAllBytes(At("full/frame-0005.png"));
+        Assert.Equal(frame, File.ReadAllBytes(At("slice/frame-0005.png")));
+        var pixels = RuntimeReview.DecodeScreenshot(frame, default).Pixels.ToArray();
+        Assert.Equal(left, pixels[0]);
+        Assert.Equal(right, pixels[31 * 4]);
+        Assert.Equal(255, pixels[(4 * 32 + 4) * 4]);
+        File.Delete(At("white.png"));
+        _film.Remove("overlays");
+        Assert.Equal("incomplete", Run("review").Verdict);
+        Assert.Throws<DocumentEngineException>(() => Run("gap", slice));
+        Assert.False(Directory.Exists(At("gap")));
+        Assert.Equal(1, Run("last", """{"mode":"frames","start":6}""").Checked);
+    }
+
+    [Theory]
+    [InlineData(0, 2)]
+    [InlineData(2, 2)]
+    [InlineData(2, 1)]
+    [InlineData(1, 3)]
+    public void RejectsUnorderedKeysBeforeSlicing(int a, int b)
+    {
+        var box = new MatrixRegion(0, 0, 10, 10);
+        _film["shots"]![0]!["camera"] = JsonSerializer.SerializeToNode(new FilmCamera(box, box, [new(a, box), new(b, box)]), JsonSyntax.Strict);
+        Assert.Throws<DocumentEngineException>(() => Run("bad", """{"mode":"frames","start":4}"""));
     }
 
     [Fact]

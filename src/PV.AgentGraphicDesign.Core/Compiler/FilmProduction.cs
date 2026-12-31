@@ -32,17 +32,23 @@ public sealed partial class DesignService
             using (var stream = movie ? new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite) : null)
             using (var avi = stream == null ? null : new MotionJpeg(stream, film.Width, film.Height, film.Fps, frames.Length, wave))
             {
-                RgbaImage? previous = null;
+                RgbaImage? previous = null, outgoing = null;
                 foreach (var frame in frames)
                 {
                     ct.ThrowIfCancellationRequested();
+                    if (frame.Prior == null) outgoing = null;
+                    else if (outgoing == null)
+                    {
+                        outgoing = previous ?? (frame.Prior.Image == null ? null : load(frame.Prior.Image));
+                        if (outgoing == null) throw Invalid($"Missing wipe source for {frame.Shot.Key}.");
+                    }
                     if (frame.Local == 0) previous = null;
                     var image = frame.Shot.Still != null && previous != null ? previous :
                         frame.Image == null ? null : load(frame.Image);
                     if (image == null) throw Invalid($"Missing {frame.Shot.Key} frame {frame.Local}. Review before production.");
                     if (previous != null && (previous.Width != image.Width || previous.Height != image.Height))
                         throw Invalid($"Dimensions changed in {frame.Shot.Key} at {frame.Local}.");
-                    var view = Compose(film, frame, image, overlays);
+                    var view = Compose(film, frame, image, overlays, outgoing);
                     draw.Charge(view);
                     var encoded = renderer.Encode(view, movie ? "jpeg" : "png", 90, ct);
                     if (avi != null) avi.Append(encoded);

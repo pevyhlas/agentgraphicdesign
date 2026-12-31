@@ -78,14 +78,15 @@ public sealed partial class DesignService
         var board = new List<DrawPlate>();
         var labels = new List<Caption>();
         var columns = Math.Min(4, film.Moments.Length);
-        RgbaImage? previous = null;
+        RgbaImage? previous = null, outgoing = null;
         (int Width, int Height)? size = null;
         int run = 0;
         var draw = new FilmWork();
         foreach (var exposure in plan.Frames)
         {
             ct.ThrowIfCancellationRequested();
-            if (exposure.Local == 0) { previous = null; size = null; run = 0; }
+            if (exposure.Local == 0) { outgoing = previous; previous = null; size = null; run = 0; }
+            if (exposure.Prior == null) outgoing = null;
             var still = exposure.Shot.Still != null;
             var image = still && exposure.Local > 0 ? previous : exposure.Image == null ? null : Image(exposure.Image, ref pixels);
             var status = image == null ? "missing" : still ? "hold" : "frame";
@@ -105,6 +106,7 @@ public sealed partial class DesignService
                 else run = 1;
             }
             previous = image;
+            if (exposure.Prior != null && outgoing == null) status = "missing";
             var time = FormattableString.Invariant($"{exposure.Frame}/{film.Fps}");
             rows.Add(new(exposure.Frame, exposure.Shot.Key, exposure.Local, time, status, changed));
             if (destination == null || !plan.Moments.Contains(exposure.Frame)) continue;
@@ -112,14 +114,15 @@ public sealed partial class DesignService
             var y = labels.Count / columns * 212 + 4;
             var label = FormattableString.Invariant($"#{exposure.Frame}  {time}s  {exposure.Shot.Key}  {status}");
             labels.Add(new(label, new(x, y + 180, 320, 24)));
-            if (image == null) continue;
-            var view = Compose(film, exposure, image, overlays);
+            if (status == "missing" || image == null) continue;
+            var view = Compose(film, exposure, image, overlays, outgoing);
             var scale = Math.Min(320d / film.Width, 180d / film.Height);
             var w = Math.Max(1, (int)Math.Round(film.Width * scale));
             var h = Math.Max(1, (int)Math.Round(film.Height * scale));
             var thumb = new Presentation(w, h, "#000000", [.. view.Plates.Select(p => p with
             {
-                Clip = new(0, 0, w, h), X = p.X * w / film.Width, Y = p.Y * h / film.Height,
+                Clip = new(p.Clip.X * w / film.Width, 0, (p.Clip.X + p.Clip.Width) * w / film.Width - p.Clip.X * w / film.Width, h),
+                X = p.X * w / film.Width, Y = p.Y * h / film.Height,
                 Width = p.Width * w / film.Width, Height = p.Height * h / film.Height
             })], []);
             draw.Charge(thumb);
@@ -175,9 +178,8 @@ public sealed partial class DesignService
         return count;
     }
 
-    private static Presentation Compose(Film film, FilmFrame exposure, RgbaImage image, Dictionary<FilmOverlay, RgbaImage> overlays)
+    private static DrawPlate BasePlate(Film film, FilmFrame exposure, RgbaImage image, PixelBox clip)
     {
-        var canvas = new PixelBox(0, 0, film.Width, film.Height);
         var crop = exposure.Crop(image.Width, image.Height);
         double scale = Math.Min((double)film.Width / crop.Width, (double)film.Height / crop.Height);
         double w = crop.Width * scale, h = crop.Height * scale;
@@ -186,11 +188,23 @@ public sealed partial class DesignService
         if (exposure.Local < shot.FadeIn) opacity = 255 * exposure.Local / (shot.FadeIn - 1);
         int left = shot.Length - 1 - exposure.Local;
         if (left < shot.FadeOut) opacity = 255 * left / (shot.FadeOut - 1);
-        var plates = new List<DrawPlate>
+        return new(image, crop, clip, (film.Width - w) / 2, (film.Height - h) / 2, w, h, Opacity: (byte)opacity);
+    }
+
+    private static Presentation Compose(Film film, FilmFrame exposure, RgbaImage image,
+        Dictionary<FilmOverlay, RgbaImage> overlays, RgbaImage? outgoing)
+    {
+        var canvas = new PixelBox(0, 0, film.Width, film.Height);
+        var plates = new List<DrawPlate>();
+        if (exposure.Prior is { } prior)
         {
-            new(image, crop, canvas, (film.Width - w) / 2, (film.Height - h) / 2, w, h,
-                Opacity: (byte)opacity)
-        };
+            var wipe = exposure.Shot.Wipe!;
+            var reveal = film.Width * exposure.Local / (wipe.Length - 1);
+            var right = wipe.Direction == "right";
+            plates.Add(BasePlate(film, prior, outgoing!, new(right ? reveal : 0, 0, film.Width - reveal, film.Height)));
+            plates.Add(BasePlate(film, exposure, image, new(right ? 0 : film.Width - reveal, 0, reveal, film.Height)));
+        }
+        else plates.Add(BasePlate(film, exposure, image, canvas));
         foreach (var (overlay, layer) in overlays)
             if (exposure.Frame >= overlay.Start && exposure.Frame < overlay.Start + overlay.Length)
             {
