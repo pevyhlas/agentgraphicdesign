@@ -77,6 +77,21 @@ public static class DesignCatalog
                 {"from":{"x":0,"y":0,"width":1280,"height":720},"to":{"x":128,"y":72,"width":1024,"height":576}}
                 """),
             audio = Json("""[{"key":"click","start":15,"sound":{"file":"click.wav","sha256":"PIN"}}]"""),
+            editing = Json("""
+                {"templates":{"reveal":{"fadeIn":8}},"mix":true,
+                 "captions":[{"start":0,"length":30,"text":"The gate opens."}],
+                 "wipe":{"direction":"right","length":8},
+                 "via":[{"frame":8,"value":{"x":48,"y":560,"opacity":255}}],"curve":"easeOut"}
+                """),
+            incremental = new
+            {
+                action = "film",
+                source = "edit.film.json",
+                output = "next",
+                previous = "master",
+                expected = "INDEX_SHA256",
+                input = new { mode = "frames" }
+            },
             request = new { action = "film", source = "edit.film.json", output = "movie", input = new { mode = "avi" } }
         };
         if (topic == "matrix") return new
@@ -136,7 +151,9 @@ public static class DesignCatalog
         """;
     public static readonly IReadOnlyDictionary<string, string> Skills = new Dictionary<string, string>
     {
-        ["agd-film"] = "Read design guide target film. Pin local RGBA8 PNGs by lowercase SHA-256. One still is a hold; frames are zero-based per shot. Choose moments in absolute frames. Run agd design film edit.film.json -o review or design action film. Inspect board.png and index.html, resolving holes before production. Optional shot.camera moves between source rectangles; fadeIn and fadeOut are lengths. Place reusable artwork in overlays within safe margins. Audio uses canonical mono PCM16 48000 Hz WAV. Request input mode frames for a PNG/WAV master or avi for lossy Motion JPEG, always into a fresh output. For iteration add start and count to input. Verify the complete cut before acceptance.",
+        ["agd-film"] = "Read design guide target film. Pin local RGBA8 PNGs by lowercase SHA-256. One still is a hold; frames are zero-based per shot. Choose moments in absolute frames. Run agd design film edit.film.json -o review or design action film. Inspect board.png and index.html, resolving holes before production. " +
+            "Use the guide's editing examples separately: templates on film, template on shot instead of camera or fades; wipe on an incoming shot; via and curve on camera or moving overlay. Choose linear, easeIn, easeOut or smoothstep. Use complete local frames instead of image for animated overlays. Place safe artwork in overlays. " +
+            "Audio uses canonical mono PCM16 48000 Hz WAV. Enable mix for overlap, cue gain in thousandths and fadeIn/fadeOut lengths in frames. Plain captions produce captions.vtt. Request input mode frames for a PNG/WAV master or avi for lossy Motion JPEG, always into a fresh output. For iteration add start and count to input. Reuse trusted PNG masters with previous and independently retained expected index digest. Verify the complete cut before acceptance.",
         ["agd-matrix"] = "Review PNGs in context. Get design guide target matrix. Declare subjects, named pixel sizes, themes and states independently of the files. Bind reference and actual by subject.size.theme.state with trusted lowercase SHA-256 pins under relative roots. Supply optional source, size.region, analyze grounds and style rules (gap, font, fontSize, weight, color) with observed style per pin. Run agd design matrix ui.matrix.json -o NEW or design action matrix with source and output. Inspect failures first in index.html and index.json even on a negative verdict. Toggle difference and weak contrast masks. Compare at native size. Foreground checks need alpha. Missing evidence needs recapture; verify the context before accepting changes. Never refresh a baseline automatically.",
         ["agd-workflow"] = "Find a shipped asset and stage a selected comparison. Read guide target workflow. Run setup with project requirements; compare package and revision with trusted pins. Save workflow and manifest beside the sources. Trace ui.workflow.json with target ui/mark.png, group:icons or source:mark.agd.json. Check routes, shared dependencies and recipe labels before editing a copy. Stage the same selection with output set to a new directory. Inspect index.json, PNG sheets and diagnostics. External outputs need their own producer. Run full assets check separately. For a verified RGBA8 PNG use link with target icons.mark, expected set to the independent PNG SHA-256 and a fresh output. Inspect the proposed design.assets.json before adoption.",
         ["agd-delivery"] = "Compose rendered artwork and export responsive images. Get the recipe with design action guide, target delivery. Save recipe as site.delivery.json beside a verified RGBA8 mark.png. Replace PIN with its lowercase SHA-256. Run check, then export with output set to a fresh folder. Read index.json for srcset, imageSet and board cells. Set gallery to a title for offline index.html. On PNG groups use analyze:[\"#fff\",\"#181818\"] for silhouette and contrast advisories. Inspect small sizes by eye. Layers paint in order; fit contain, cover or circle. Use screenshot:true only for review inputs. Add comparisons:{\"phone.dark\":{\"reference\":\"approved\",\"actual\":\"current\"}} with pinned input names. Resolve drift before exporting. Use project for incremental PNGs and CLI assets build/check for manifest batches up to 512 documents.",

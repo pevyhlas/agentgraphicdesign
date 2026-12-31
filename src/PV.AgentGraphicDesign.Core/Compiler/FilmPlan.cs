@@ -6,19 +6,39 @@ using static PV.AgentGraphicDesign.Core.Compiler.DesignCompiler;
 
 namespace PV.AgentGraphicDesign.Core.Compiler;
 
-internal sealed record FilmFrame(int Frame, FilmShot Shot, int Local, FilmPin? Image)
+internal sealed record FilmFrame(int Frame, FilmShot Shot, int Local, FilmPin? Image, FilmFrame? Prior = null)
 {
-    private static int Mix(int a, int b, int i, int length) =>
-        length == 1 ? a : (a * (length - 1 - i) + b * i + (length - 1) / 2) / (length - 1);
+    private static (T A, T B, Func<int, int, int> Mix) Segment<T>(
+        T from, T to, FilmKey<T>[]? via, string curve, int local, int length) where T : class
+    {
+        int start = 0, stop = length - 1;
+        foreach (var key in via ?? [])
+        {
+            if (local <= key.Frame) { to = key.Value; stop = key.Frame; break; }
+            from = key.Value;
+            start = key.Frame;
+        }
+        // At most 1799^3 in the denominator; coordinates fit in 4096.
+        long i = local - start, n = stop - start;
+        var (p, q) = curve switch
+        {
+            "smoothstep" => (i * i * (3 * n - 2 * i), n * n * n),
+            "easeIn" => (i * i, n * n),
+            "easeOut" => (i * (2 * n - i), n * n),
+            _ => (i, n)
+        };
+        return (from, to, (a, b) => (int)((a * (q - p) + b * p + q / 2) / q));
+    }
 
     internal PixelBox Crop(int width, int height)
     {
         if (Shot.Camera == null) return new(0, 0, width, height);
-        var (a, b) = Shot.Camera;
+        var camera = Shot.Camera;
         bool Fits(MatrixRegion box) => box.X >= 0 && box.Y >= 0 && box.Width > 0 && box.Height > 0 &&
             box.X <= width - box.Width && box.Y <= height - box.Height;
-        if (!Fits(a) || !Fits(b)) throw Invalid($"{Shot.Key}: camera must stay inside the source.");
-        int Lerp(int start, int end) => Mix(start, end, Local, Shot.Length);
+        if (!Fits(camera.From) || !Fits(camera.To) || camera.Via?.Any(k => !Fits(k.Value)) == true)
+            throw Invalid($"{Shot.Key}: camera must stay inside the source.");
+        var (a, b, Lerp) = Segment(camera.From, camera.To, camera.Via, camera.Curve, Local, Shot.Length);
         var x = Lerp(a.X, b.X);
         var y = Lerp(a.Y, b.Y);
         return new(x, y, Lerp(a.X + a.Width, b.X + b.Width) - x, Lerp(a.Y + a.Height, b.Y + b.Height) - y);
@@ -26,30 +46,66 @@ internal sealed record FilmFrame(int Frame, FilmShot Shot, int Local, FilmPin? I
 
     internal FilmPosition Position(FilmOverlay layer)
     {
-        int Lerp(int start, int end) => Mix(start, end, Frame - layer.Start, layer.Length);
-        return layer.To is { } end ? new(Lerp(layer.X, end.X), Lerp(layer.Y, end.Y), (byte)Lerp(layer.Opacity, end.Opacity))
-            : new(layer.X, layer.Y, layer.Opacity);
+        var first = new FilmPosition(layer.X, layer.Y, layer.Opacity);
+        if (layer.To == null) return first;
+        var (a, b, mix) = Segment(first, layer.To, layer.Via, layer.Curve, Frame - layer.Start, layer.Length);
+        return new(mix(a.X, b.X), mix(a.Y, b.Y), (byte)mix(a.Opacity, b.Opacity));
     }
 }
 
 /// <summary>Absolute times are integers. A missing sequence slot never shifts later shots.</summary>
 internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Moments)
 {
+    private static void Keys<T>(FilmKey<T>[]? via, string curve, int length) where T : class
+    {
+        if (via?.Length > 16) throw AssetManifest.Limit("interior keys", 16);
+        if (curve is not ("linear" or "smoothstep" or "easeIn" or "easeOut"))
+            throw Invalid("Use linear, smoothstep, easeIn or easeOut.");
+        int last = 0;
+        foreach (var key in via ?? [])
+        {
+            if (key?.Value == null || key.Frame <= last || key.Frame >= length - 1)
+                throw Invalid("Use strictly increasing interior local frames and a value for each key.");
+            last = key.Frame;
+        }
+    }
+
     private static void CheckCamera(FilmShot shot)
     {
         if (shot.Camera is not { } camera) return;
         if (shot.Length < 2) throw Invalid("Camera moves require at least two frames.");
         long right = 0, bottom = 0;
-        foreach (var box in new[] { camera.From, camera.To })
+        Keys(camera.Via, camera.Curve, shot.Length);
+        foreach (var box in new[] { camera.From, camera.To }.Concat((camera.Via ?? []).Select(k => k.Value)))
         {
             if (box.X < 0 || box.Y < 0 || box.Width <= 0 || box.Height <= 0)
                 throw Invalid($"{shot.Key}: use nonnegative camera origins and positive sizes.");
             right = Math.Max(right, (long)box.X + box.Width);
             bottom = Math.Max(bottom, (long)box.Y + box.Height);
         }
-        // Even when all pins are missing, both endpoints must fit one legal source.
+        // Even when all pins are missing, every key must fit one legal source.
         if (right > 4096 || bottom > 4096) throw AssetManifest.Limit("film input side", 4096);
         if (right * bottom > 4096 * 2160) throw AssetManifest.Limit("film input pixels", 4096 * 2160);
+    }
+
+    private static Film Bind(Film film)
+    {
+        var templates = film.Templates ?? [];
+        if (templates.Count > 32) throw AssetManifest.Limit("film templates", 32);
+        if (templates.Any(t => t.Value == null || !JsonSyntax.Key().IsMatch(t.Key)))
+            throw Invalid("Use simple named templates.");
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        var shots = film.Shots.Select((shot, index) =>
+        {
+            if (shot == null) throw Invalid("Expected a shot.");
+            if (shot.Template is not { } name) return shot with { FadeIn = shot.FadeIn ?? 0, FadeOut = shot.FadeOut ?? 0 };
+            if (!templates.TryGetValue(name, out var preset) || shot.Camera != null || shot.FadeIn != null || shot.FadeOut != null)
+                throw Invalid($"shots[{index}]: use one exact template name instead of camera or fades.");
+            used.Add(name);
+            return shot with { Camera = preset.Camera, FadeIn = preset.FadeIn, FadeOut = preset.FadeOut };
+        }).ToArray();
+        if (used.Count != templates.Count) throw Invalid("Remove unused film templates.");
+        return film with { Shots = shots };
     }
 
     internal static FilmPlan Compile(Film film, FilmOptions options)
@@ -63,6 +119,7 @@ internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Mo
             film.Shots.Length == 0 || film.Safe < 0 || film.Safe > (Math.Min(film.Width, film.Height) - 1) / 2 ||
             film.Freeze is < 2 or > 1800 || film.ChangePercent is < 1 or > 100)
             throw Invalid("Use film v1, HD canvas, fps 1..60 dividing 48000, 1..64 shots, safe inset, freeze 2..1800 and changePercent 1..100.");
+        film = Bind(film);
         var frames = new List<FilmFrame>();
         var names = new HashSet<string>(StringComparer.Ordinal);
         void Name(string key)
@@ -77,7 +134,7 @@ internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Mo
             if (shot.Length > 1800 - frames.Count) throw AssetManifest.Limit("film frames", 1800);
             Name(shot.Key);
             CheckCamera(shot);
-            if (shot.FadeIn is < 0 or 1 || shot.FadeOut is < 0 or 1 || (long)shot.FadeIn + shot.FadeOut > shot.Length)
+            if (shot.FadeIn is < 0 or 1 || shot.FadeOut is < 0 or 1 || (long?)shot.FadeIn + shot.FadeOut > shot.Length)
                 throw Invalid($"{shot.Key}: use disjoint fades of at least two frames or zero.");
             if (shot.Frames != null)
                 foreach (var (key, pin) in shot.Frames)
@@ -86,13 +143,23 @@ internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Mo
                         i >= shot.Length || key != i.ToString(CultureInfo.InvariantCulture))
                         throw Invalid($"{shot.Key}: use canonical zero-based frame numbers within length.");
                 }
+            FilmFrame? prior = null;
+            if (shot.Wipe is { } wipe)
+            {
+                if (frames.Count == 0 || frames[^1].Shot.FadeOut != 0 || shot.FadeIn != 0 ||
+                    wipe.Direction is not ("left" or "right") || wipe.Length < 2 || wipe.Length > shot.Length - shot.FadeOut)
+                    throw Invalid($"{shot.Key}: use a left or right wipe of at least two frames between unfaded edges.");
+                prior = frames[^1];
+            }
             for (var i = 0; i < shot.Length; i++)
-                frames.Add(new(frames.Count, shot, i, shot.Still ?? shot.Frames!.GetValueOrDefault(i.ToString(CultureInfo.InvariantCulture))));
+                frames.Add(new(frames.Count, shot, i, shot.Still ?? shot.Frames!.GetValueOrDefault(i.ToString(CultureInfo.InvariantCulture)),
+                    i < shot.Wipe?.Length - 1 ? prior : null));
         }
         if (film.Moments.Length == 0 || film.Moments.Any(i => i < 0 || i >= frames.Count) ||
             film.Moments.Distinct().Count() != film.Moments.Length)
             throw Invalid("Select 1..32 distinct absolute frames for the storyboard.");
         if (film.Overlays?.Length > 32) throw AssetManifest.Limit("overlays", 32);
+        int references = 0;
         foreach (var overlay in film.Overlays ?? [])
         {
             if (overlay == null || overlay.Start < 0 || overlay.Length < 1 || overlay.Start > frames.Count - overlay.Length ||
@@ -100,14 +167,27 @@ internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Mo
                 overlay.X > film.Width - film.Safe - overlay.Width || overlay.Y > film.Height - film.Safe - overlay.Height)
                 throw Invalid("Keep overlay intervals within the film and rectangles inside the safe margin.");
             Name(overlay.Key);
-            if (overlay.To is { } end && (overlay.Length < 2 || end.X < film.Safe || end.Y < film.Safe ||
-                end.X > film.Width - film.Safe - overlay.Width || end.Y > film.Height - film.Safe - overlay.Height))
+            if ((overlay.Image == null) == (overlay.Frames == null))
+                throw Invalid($"{overlay.Key}: use one image or a complete sequence of frames.");
+            if ((references += overlay.Frames?.Count ?? 1) > 1800) throw AssetManifest.Limit("overlay images", 1800);
+            if (overlay.Frames is { } sequence && (sequence.Count != overlay.Length ||
+                Enumerable.Range(0, overlay.Length).Any(i => sequence.GetValueOrDefault(i.ToString(CultureInfo.InvariantCulture)) == null)))
+                throw Invalid($"{overlay.Key}: use one pinned overlay frame per local number starting at zero.");
+            Keys(overlay.Via, overlay.Curve, overlay.Length);
+            bool Outside(FilmPosition end) => end.X < film.Safe || end.Y < film.Safe ||
+                end.X > film.Width - film.Safe - overlay.Width || end.Y > film.Height - film.Safe - overlay.Height;
+            if (overlay.To == null ? overlay.Via != null || overlay.Curve != "linear" :
+                overlay.Length < 2 || Outside(overlay.To) || overlay.Via?.Any(k => Outside(k.Value)) == true)
                 throw Invalid($"{overlay.Key}: use at least two frames and keep motion within the safe margin.");
         }
+        FilmText.Validate(film.Captions, frames.Count);
         if (film.Audio?.Length > 32) throw AssetManifest.Limit("audio cues", 32);
         foreach (var cue in film.Audio ?? [])
         {
             if (cue == null || cue.Start < 0 || cue.Start >= frames.Count) throw Invalid("Place each audio cue within the film.");
+            if (cue.Gain is < 0 or > 2000 || cue.FadeIn < 0 || cue.FadeOut < 0 ||
+                !film.Mix && (cue.Gain != 1000 || cue.FadeIn != 0 || cue.FadeOut != 0))
+                throw Invalid("Use mix:true for gain 0..2000 and nonnegative audio fades.");
             Name(cue.Key);
         }
         if (options.Start < 0 || options.Start >= frames.Count ||

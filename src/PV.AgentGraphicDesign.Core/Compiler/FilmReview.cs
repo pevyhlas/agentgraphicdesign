@@ -12,12 +12,13 @@ namespace PV.AgentGraphicDesign.Core.Compiler;
 
 public sealed partial class DesignService
 {
-    private sealed record FrameCheck(int Frame, string Shot, int Local, string Time, string Status, int? ChangedPixels);
+    private sealed record FrameCheck(int Frame, string Shot, int Local, string Time, string Status, int? ChangedPixels,
+        int? MissingPriorFrame);
 
     private DesignResult FilmReview(DesignRequest request, CancellationToken ct)
     {
         if (!request.Source.EndsWith(".film.json", StringComparison.Ordinal) || request.Target != null ||
-            request.Edits != null || request.Previous != null || request.Expected != null ||
+            request.Edits != null || (request.Previous == null) != (request.Expected == null) ||
             request.Preview || request.Compare != null || request.Widths != null || request.Themes != null || request.States != null ||
             renderer is not IPresentationRenderer presentation)
             throw Invalid("Use film FILE.film.json with optional -o NEW. See guide film.");
@@ -27,6 +28,8 @@ public sealed partial class DesignService
         var root = Path.GetDirectoryName(source)!;
         var bytes = AtomicDocumentFile.ReadAllBytesBounded(source, 524288, ct);
         var options = request.Input?.Deserialize<FilmOptions>(JsonSyntax.Strict) ?? new();
+        if (request.Previous != null && options.Mode != "frames")
+            throw Invalid("Use previous and its independently retained expected index digest only with frames.");
         var plan = FilmPlan.Compile(Read<Film>(bytes), options);
         var film = plan.Source;
         if (options.Mode is not ("review" or "avi" or "frames") || options.Mode != "review" && request.Output == null)
@@ -64,28 +67,40 @@ public sealed partial class DesignService
             budget -= (long)image.Width * image.Height;
             return image;
         }
-        var wave = FilmSound.Track(plan, pin => Load(pin, ".wav"));
+        var wave = FilmSound.Track(plan, pin => Load(pin, ".wav"), ct);
         long overlayPixels = 16_777_216;
-        var overlays = new Dictionary<FilmOverlay, RgbaImage>();
+        var overlays = new Dictionary<FilmOverlay, RgbaImage[]>();
         foreach (var overlay in film.Overlays ?? [])
-            overlays.Add(overlay, Image(overlay.Image, ref overlayPixels) ?? throw Invalid($"Missing overlay {overlay.Key}."));
+        {
+            var images = new RgbaImage[overlay.Frames?.Count ?? 1];
+            for (var i = 0; i < images.Length; i++)
+            {
+                var pin = overlay.Image ?? overlay.Frames![i.ToString(CultureInfo.InvariantCulture)];
+                images[i] = Image(pin, ref overlayPixels) ?? throw Invalid($"Missing overlay {overlay.Key} at {i}.");
+                if (images[i].Width != images[0].Width || images[i].Height != images[0].Height)
+                    throw Invalid($"Dimensions changed in overlay {overlay.Key} at {i}.");
+            }
+            overlays.Add(overlay, images);
+        }
 
         if (options.Mode != "review")
-            return ProduceFilm(plan, options, request.Output!, pin => Image(pin, ref pixels), overlays, wave, presentation, Hash(bytes), paths, ct);
+            return ProduceFilm(plan, options, request.Output!, pin => Image(pin, ref pixels), overlays, wave, presentation,
+                Hash(bytes), ReadMaster(request, paths, ct), paths, ct);
 
         var files = new Dictionary<string, byte[]>();
         var rows = new List<FrameCheck>();
         var board = new List<DrawPlate>();
         var labels = new List<Caption>();
         var columns = Math.Min(4, film.Moments.Length);
-        RgbaImage? previous = null;
+        RgbaImage? previous = null, outgoing = null;
         (int Width, int Height)? size = null;
         int run = 0;
         var draw = new FilmWork();
         foreach (var exposure in plan.Frames)
         {
             ct.ThrowIfCancellationRequested();
-            if (exposure.Local == 0) { previous = null; size = null; run = 0; }
+            if (exposure.Local == 0) { outgoing = previous; previous = null; size = null; run = 0; }
+            if (exposure.Prior == null) outgoing = null;
             var still = exposure.Shot.Still != null;
             var image = still && exposure.Local > 0 ? previous : exposure.Image == null ? null : Image(exposure.Image, ref pixels);
             var status = image == null ? "missing" : still ? "hold" : "frame";
@@ -105,21 +120,25 @@ public sealed partial class DesignService
                 else run = 1;
             }
             previous = image;
+            var missingPrior = outgoing == null ? exposure.Prior?.Frame : null;
             var time = FormattableString.Invariant($"{exposure.Frame}/{film.Fps}");
-            rows.Add(new(exposure.Frame, exposure.Shot.Key, exposure.Local, time, status, changed));
+            rows.Add(new(exposure.Frame, exposure.Shot.Key, exposure.Local, time, status, changed, missingPrior));
             if (destination == null || !plan.Moments.Contains(exposure.Frame)) continue;
             var x = labels.Count % columns * 328 + 4;
             var y = labels.Count / columns * 212 + 4;
-            var label = FormattableString.Invariant($"#{exposure.Frame}  {time}s  {exposure.Shot.Key}  {status}");
+            var label = missingPrior is int prior
+                ? FormattableString.Invariant($"#{exposure.Frame}  {status}  wipe needs #{prior}")
+                : FormattableString.Invariant($"#{exposure.Frame}  {time}s  {exposure.Shot.Key}  {status}");
             labels.Add(new(label, new(x, y + 180, 320, 24)));
-            if (image == null) continue;
-            var view = Compose(film, exposure, image, overlays);
+            if (missingPrior != null || image == null) continue;
+            var view = Compose(film, exposure, image, overlays, outgoing);
             var scale = Math.Min(320d / film.Width, 180d / film.Height);
             var w = Math.Max(1, (int)Math.Round(film.Width * scale));
             var h = Math.Max(1, (int)Math.Round(film.Height * scale));
             var thumb = new Presentation(w, h, "#000000", [.. view.Plates.Select(p => p with
             {
-                Clip = new(0, 0, w, h), X = p.X * w / film.Width, Y = p.Y * h / film.Height,
+                Clip = new(p.Clip.X * w / film.Width, 0, (p.Clip.X + p.Clip.Width) * w / film.Width - p.Clip.X * w / film.Width, h),
+                X = p.X * w / film.Width, Y = p.Y * h / film.Height,
                 Width = p.Width * w / film.Width, Height = p.Height * h / film.Height
             })], []);
             draw.Charge(thumb);
@@ -147,6 +166,7 @@ public sealed partial class DesignService
             verdict,
             counts,
             frames = rows,
+            film.Captions,
             cues = film.Audio?.Select(c => new { c.Key, c.Start, sample = c.Start * (48000 / film.Fps) }),
             files = files.ToDictionary(f => f.Key, f => Hash(f.Value))
         }, JsonSyntax.Strict);
@@ -155,8 +175,8 @@ public sealed partial class DesignService
         return new(new(Hash(index), "", verdict, rows.Count - missing, rows.Count,
             missing == 0 ? [] : [new("film", "film.missing", "all frames", $"{missing} missing", "shots", true)],
             counts, destination != null, [], [], [], [], [], 0, null, request.Output,
-            [.. rows.Where(r => r.Status is "missing" or "freeze" or "duplicate" or "abrupt")
-                .OrderBy(r => r.Status != "missing").Take(32)],
+            [.. rows.Where(r => r.MissingPriorFrame != null || r.Status is "missing" or "freeze" or "duplicate" or "abrupt")
+                .OrderBy(r => r.Status != "missing").ThenBy(r => r.MissingPriorFrame == null).Take(32)],
             ArtisticReview: "Inspect the storyboard. Consecutive source changes are advisory; restore missing frames before export."), null);
     }
 
@@ -175,26 +195,42 @@ public sealed partial class DesignService
         return count;
     }
 
-    private static Presentation Compose(Film film, FilmFrame exposure, RgbaImage image, Dictionary<FilmOverlay, RgbaImage> overlays)
+    private static DrawPlate BasePlate(Film film, FilmFrame exposure, RgbaImage image, PixelBox clip)
     {
-        var canvas = new PixelBox(0, 0, film.Width, film.Height);
         var crop = exposure.Crop(image.Width, image.Height);
         double scale = Math.Min((double)film.Width / crop.Width, (double)film.Height / crop.Height);
         double w = crop.Width * scale, h = crop.Height * scale;
         var shot = exposure.Shot;
         var opacity = 255;
-        if (exposure.Local < shot.FadeIn) opacity = 255 * exposure.Local / (shot.FadeIn - 1);
+        if (shot.FadeIn is int fadeIn && exposure.Local < fadeIn) opacity = 255 * exposure.Local / (fadeIn - 1);
         int left = shot.Length - 1 - exposure.Local;
-        if (left < shot.FadeOut) opacity = 255 * left / (shot.FadeOut - 1);
-        var plates = new List<DrawPlate>
+        if (shot.FadeOut is int fadeOut && left < fadeOut) opacity = 255 * left / (fadeOut - 1);
+        return new(image, crop, clip, (film.Width - w) / 2, (film.Height - h) / 2, w, h, Opacity: (byte)opacity);
+    }
+
+    private static Presentation Compose(Film film, FilmFrame exposure, RgbaImage image,
+        Dictionary<FilmOverlay, RgbaImage[]> overlays, RgbaImage? outgoing, List<string>? pins = null)
+    {
+        var canvas = new PixelBox(0, 0, film.Width, film.Height);
+        var plates = new List<DrawPlate>();
+        if (exposure.Prior is { } prior)
         {
-            new(image, crop, canvas, (film.Width - w) / 2, (film.Height - h) / 2, w, h,
-                Opacity: (byte)opacity)
-        };
-        foreach (var (overlay, layer) in overlays)
+            var wipe = exposure.Shot.Wipe!;
+            var reveal = film.Width * exposure.Local / (wipe.Length - 1);
+            var right = wipe.Direction == "right";
+            plates.Add(BasePlate(film, prior, outgoing!, new(right ? reveal : 0, 0, film.Width - reveal, film.Height)));
+            pins?.Add(prior.Image!.Sha256);
+            plates.Add(BasePlate(film, exposure, image, new(right ? 0 : film.Width - reveal, 0, reveal, film.Height)));
+        }
+        else plates.Add(BasePlate(film, exposure, image, canvas));
+        pins?.Add(exposure.Image!.Sha256);
+        foreach (var (overlay, images) in overlays)
             if (exposure.Frame >= overlay.Start && exposure.Frame < overlay.Start + overlay.Length)
             {
                 var position = exposure.Position(overlay);
+                var local = overlay.Image == null ? exposure.Frame - overlay.Start : 0;
+                var layer = images[local];
+                pins?.Add((overlay.Image ?? overlay.Frames![local.ToString(CultureInfo.InvariantCulture)]).Sha256);
                 plates.Add(new(layer, new(0, 0, layer.Width, layer.Height), canvas,
                     position.X, position.Y, overlay.Width, overlay.Height, Opacity: position.Opacity));
             }
@@ -213,7 +249,10 @@ public sealed partial class DesignService
             <section><table><tr><th>Frame<th>Seconds<th>Shot<th>Local<th>Source<th>Changed pixels</tr>
             """);
         foreach (var row in rows)
-            html.Append(FormattableString.Invariant($"<tr class={row.Status}><td>{row.Frame}<td>{row.Time}<td>{System.Net.WebUtility.HtmlEncode(row.Shot)}<td>{row.Local}<td>{row.Status}<td>{row.ChangedPixels}</tr>"));
+        {
+            var note = row.MissingPriorFrame is int prior ? FormattableString.Invariant($" (wipe needs #{prior})") : "";
+            html.Append(FormattableString.Invariant($"<tr class={row.Status}><td>{row.Frame}<td>{row.Time}<td>{System.Net.WebUtility.HtmlEncode(row.Shot)}<td>{row.Local}<td>{row.Status}{note}<td>{row.ChangedPixels}</tr>"));
+        }
         return Encoding.UTF8.GetBytes(html.Append("</table></section>").ToString());
     }
 }

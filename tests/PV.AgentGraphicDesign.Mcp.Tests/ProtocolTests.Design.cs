@@ -22,6 +22,16 @@ public partial class ProtocolTests
         foreach (var key in new[] { "TITLE_PIN", "A_PIN", "B_PIN" }) manifest = manifest.Replace(key, new string('a', 64));
         File.WriteAllText(Path.Combine(_testDir, source), manifest);
         AssertWireError(await Run(new { action, source, output = "../movie" }), "PATH_ESCAPE");
+        AssertWireError(await Run(new
+        {
+            action,
+            source,
+            output = "next",
+            previous = "../outside",
+            expected = new string('a', 64),
+            input = new { mode = "frames" }
+        }), "PATH_ESCAPE");
+        Assert.False(Directory.Exists(Path.Combine(_testDir, "next")));
         AssertWireError(await Run(new { action, source, output = "review" }), "DESIGN_INCOMPLETE");
         Assert.True(File.Exists(Path.Combine(_testDir, "review", "board.png")));
         var refusal = await Run(new { action, source, output = "movie", input = new { mode = "avi" } });
