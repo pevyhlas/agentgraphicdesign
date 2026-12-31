@@ -9,8 +9,9 @@ targets and binds dependency identities to producer settings; P1 renders with
 bundled fonts. Only an independently pinned earlier generation permits reuse.
 CLI and MCP share this service. A cold generation is the parity oracle.
 Project renders bind the resolved properties of each compiled slot. Revalidate
-the entire selected design before reuse. Design edits and interactive caches
-retain full theme revisions even if a change leaves all PNGs reusable.
+the entire selected design before reuse. Guarded edits, cached evaluations and
+previews retain full theme revisions. Text measurements and line layouts can
+still be reused when their own inputs match.
 The [capture operation](../../docs/agent-guide.md#compare-runtime-captures)
 measures supplied runtime evidence independently of the source language.
 Only screenshot comparison expands opaque RGB8 to straight RGBA8.
