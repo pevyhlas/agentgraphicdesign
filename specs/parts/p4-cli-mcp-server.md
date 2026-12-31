@@ -16,6 +16,12 @@ bounded steps (R-03, Q-03).
 
 ### Shared by both tools
 
+`design` exposes [project checks and selected asset previews](../../docs/agent-guide.md#trace-and-stage-assets)
+under P4.B-02. `setup` checks the executing installation. Pin mismatch returns
+a completed failing assessment. `trace` reads declarations, `stage` writes
+only a fresh selection, and `link` proposes a strict detached PNG and pin.
+Whole-manifest `assets build/check` stay CLI-only. Discover via `agd-workflow`.
+
 `design` exposes the [project and capture workflows](../../docs/agent-guide.md#production-workflows)
 through an offline topic index and packaged Skills. The `web` topic supplies
 a paired screenshot request and the corresponding CLI example. `DesignCommandTests` and

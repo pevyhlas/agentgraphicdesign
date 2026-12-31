@@ -1,7 +1,7 @@
 # AGD Agent Authoring Guide
 
 The [experimental prereleases](https://github.com/pevyhlas/agentgraphicdesign/releases)
-target .NET 10 Linux x64. Current source builds report `1.0.0-experimental.5+<commit>`.
+target .NET 10 Linux x64. Current source builds report `1.0.0-experimental.6+<commit>`.
 See *Unreleased* in the [CHANGELOG](../CHANGELOG.md) and
 [still import](native-still-import.md).
 Start with `agd --version` and command help, or MCP initialization,
@@ -14,6 +14,98 @@ contrast and seams](contrast-seams-and-color-variants.md). For an independent
 renderer, see the [standalone still producer](../examples/producer-neutral/README.md).
 
 The MCP server serves this guide as `agd://agent-guide`, the format reference as `agd://format`, and the JSON Schema as `agd://schema`, so an MCP client can read them without a checkout.
+
+## Trace and stage assets
+
+On experimental.6, read `agd design guide workflow` or the `agd-workflow`
+Skill. Look for an existing requirements file, workflow and manifest first.
+The following example assumes `mark.agd.json` exists in a new project:
+
+```sh
+agd design guide workflow > example.json
+jq .requirements example.json > requirements.json
+jq .workflow example.json > ui.workflow.json
+jq .manifest example.json > assets.json
+agd design setup requirements.json
+agd design trace ui.workflow.json --target ui/mark.png
+agd design stage ui.workflow.json --target group:icons -o review
+```
+
+Commit requirements alongside your project. Supply `{"version":1,"tool":"agd"}`
+and optionally `package` (e.g. `1.0.0-experimental.6`), `revision` (40 lowercase
+hex digits) and `requires` (up to 32 distinct capability names). Use independent
+pins, strict UTF-8 JSON up to 16 KiB, unique fields, and 1–80 ASCII letters,
+digits, dots, underscores or hyphens per name or package. Read `report.cases[0]`
+for capabilities, package, Core build revision, `pass` and `problems`. An
+unknown revision fails a pin. Mismatches exit 1 or return a completed MCP error.
+Verify package hashes separately. Local edits can share a build's revision.
+
+The workflow maps runtime names to outputs in a sibling asset manifest:
+
+```json
+{
+  "version": 1,
+  "manifest": "assets.json",
+  "routes": {"ui/mark.png": "generated/mark.png"},
+  "groups": {"icons": ["ui/mark.png"]},
+  "recipes": {"mark.agd.json": "mark artwork"},
+  "baseline": "installed"
+}
+```
+
+Paths are canonical relative names with `/` separators. Give each route
+a unique output. Groups, recipe labels and baseline are optional. `trace`
+lists selected routes and, for each source, all its declared outputs. Select
+one exact runtime name, `source:mark.agd.json`, `group:icons` or omit the target
+for all routes. Trace lists missing sources, external steps (outputs outside
+the manifest) and requests for custom fonts. Labels identify recipes; the tool
+never runs them. Stage accepts direct routes with present sources and bundled
+fonts. It reads only the selected documents. Run `assets check` separately
+for complete validation and orphan detection.
+
+Inspect `review/index.json`. Each numbered file maps to a runtime name and
+records source identities and output SHA-256. With `baseline:"installed"` the
+example compares `installed/ui/mark.png`. Status is `identical`, `different`,
+`missing` or `noBaseline`. Missing and different files appear in `changed`.
+Equal-size PNGs include changed RGBA pixel counts. Different dimensions are
+flagged and other formats compare bytes only. Each `review-NNN.png` shows
+before on the left and after on the right, up to 12 pairs per page. Match
+the caption number to the asset filename or use the zero-based row in the
+index. Check diagnostics and inspect at actual size before adoption. Passing
+means the selection was produced; differences are review evidence.
+
+Use a fresh destination outside baseline and generated trees with an existing
+parent. Keep those trees disjoint. Limits: 256 KiB workflow, 512 routes, 128
+groups, 512 recipe labels, 1 MiB manifest and 1 MiB index. Existing manifest
+limits apply, including 512 source occurrences and 256 members per sprite.
+Allow 64 MiB total baseline bytes and 33,554,432 decoded comparison pixels
+(up to 4096 × 2160 pixels per PNG by area). Outputs including review files
+share 64 MiB. Split large groups.
+
+MCP `design` takes `request`, for example
+`{"action":"stage","source":"ui.workflow.json","target":"group:icons","output":"review"}`.
+Paths stay inside the server workspace. Use `setup`, `trace` or `link` the
+same way, passing `expected` for a link. Read the report in `data`.
+
+### Prepare a linked PNG
+
+Verify the producer's delivery separately. For a provided artifact run
+`agd assets verify payload/artifact.json -f json` first. Retain the original
+generation and approved SHA-256 of the PNG, then run:
+
+```sh
+agd design link payload/still.png --expected "$pin" --target icons.mark -o candidate
+```
+
+With any producer, supply a non-interlaced RGBA8 PNG accepted by the strict
+linked-image profile, optionally carrying one full-precision `sBIT`. The
+copy strips only that chunk. Limit the input to 4,194,304 pixels and the
+strict copy to 1,000,000 bytes. AGD verifies the pin, reopens the strict copy
+and checks every stored sample, including hidden RGB. Inspect `image.png`,
+`design.assets.json` and `provenance.json` in the fresh directory. The record
+describes the transformation only. Review rights, appearance and provenance
+before merging the proposed entry into your project with the correct relative
+file path. Existing pins and originals stay untouched.
 
 ## Production workflows
 
@@ -310,7 +402,7 @@ No producer executes in AGD.
 
 The MCP SDK negotiates versions by default. When the Skills extension is
 advertised, `skills/list` offers `agd-compose`, `agd-revise`, `agd-theme-review`,
-`agd-visual-review`, `agd-sprites`, `agd-project`, `agd-capture`, `agd-web` and `agd-delivery`.
+`agd-visual-review`, `agd-sprites`, `agd-project`, `agd-capture`, `agd-web`, `agd-delivery` and `agd-workflow`.
 `agd design guide index` lists available topics offline.
 
 ## Current Tools and Target

@@ -9,6 +9,28 @@ namespace PV.AgentGraphicDesign.Mcp.Tests;
 public partial class ProtocolTests
 {
     [Fact]
+    public async Task WorkflowGuideSetupTraceAndConfinement()
+    {
+        await StartServerAsync();
+        await InitializeAsync();
+        Task<JsonElement> Run(object request) => CallToolAsync("design", new { request });
+        var guide = ParseToolResult(await Run(new { action = "guide", target = "workflow" }));
+        foreach (var (key, file) in new[] { ("requirements", "req.json"), ("workflow", "kit.workflow.json"), ("manifest", "assets.json") })
+            File.WriteAllText(Path.Combine(_testDir, file), guide.GetProperty(key).GetRawText());
+        var setup = ParseToolResult(await Run(new { action = "setup", source = "req.json" }));
+        Assert.True(setup.GetProperty("cases")[0].GetProperty("pass").GetBoolean());
+        File.WriteAllText(Path.Combine(_testDir, "req.json"), """{"version":1,"tool":"agd","package":"old"}""");
+        var mismatch = await Run(new { action = "setup", source = "req.json" });
+        Assert.True(mismatch.GetProperty("isError").GetBoolean());
+        Assert.Contains("Use package old", mismatch.GetRawText());
+        const string source = "kit.workflow.json";
+        var trace = ParseToolResult(await Run(new { action = "trace", source, target = "group:icons" }));
+        Assert.Equal(1, trace.GetProperty("counts").GetProperty("missing").GetInt32());
+        Assert.True((await Run(new { action = "stage", source, output = "../escape" })).GetProperty("isError").GetBoolean());
+        Assert.True((await Run(new { action = "setup", source = "../req.json" })).GetProperty("isError").GetBoolean());
+    }
+
+    [Fact]
     public async Task DesignDeliveryDriftAndResourceLimitsBlockPublication()
     {
         await StartServerAsync();

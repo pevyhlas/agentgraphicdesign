@@ -198,7 +198,7 @@ public partial class ProtocolTests : IDisposable
         Assert.Equal(["agd://agent-guide", "agd://format", "agd://schema", "skill://agd-capture/SKILL.md",
             "skill://agd-compose/SKILL.md", "skill://agd-delivery/SKILL.md", "skill://agd-project/SKILL.md",
             "skill://agd-revise/SKILL.md", "skill://agd-sprites/SKILL.md", "skill://agd-theme-review/SKILL.md", "skill://agd-visual-review/SKILL.md",
-            "skill://agd-web/SKILL.md"],
+            "skill://agd-web/SKILL.md", "skill://agd-workflow/SKILL.md"],
             resources.Keys.Order(StringComparer.Ordinal));
         Assert.Equal("application/schema+json", resources["agd://schema"].GetProperty("mimeType").GetString());
         Assert.Equal("text/markdown", resources["agd://format"].GetProperty("mimeType").GetString());
@@ -830,7 +830,8 @@ public partial class ProtocolTests : IDisposable
             JsonNode.Parse(capabilities.GetProperty("platform").GetRawText())!.ToJsonString());
         Assert.False(capabilities.TryGetProperty("supportedPlatform", out _));
         Assert.False(capabilities.TryGetProperty("currentPlatformMatches", out _));
-        Assert.StartsWith("1.0.0-experimental.5", capabilities.GetProperty("version").GetString());
+        Assert.StartsWith("1.0.0-experimental.6", capabilities.GetProperty("version").GetString());
+        Assert.Equal(1, capabilities.GetProperty("formats").GetProperty("workflow").GetInt32());
         foreach (var format in new[] { "vector", "nativePixels", "providedArtifact", "semanticDesign", "artwork", "sprite", "project", "designSystem", "delivery" })
             Assert.Equal(1, capabilities.GetProperty("formats").GetProperty(format).GetInt32());
         foreach (var domain in new[] { "projectBuild", "captureReview", "delivery" })

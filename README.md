@@ -32,6 +32,10 @@ For 3D assets and renders, use [AgentBlender](https://github.com/pevyhlas/agentb
 
 ## Quickstart
 
+Working on existing assets? In experimental.6 source builds, start with
+`agd design guide workflow` to [find a source from its runtime name and
+preview a selected change](docs/agent-guide.md#trace-and-stage-assets).
+
 For a layout you plan to revise, start with `agd design guide`. The
 [semantic authoring example](docs/agent-guide.md#semantic-authoring) changes
 one card title by name, checks the theme and exports a native snapshot. Try the
