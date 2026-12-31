@@ -2,9 +2,8 @@
 
 ## Production iteration
 
-P1.2 resolves project-owned routes into [selected P1 previews](../parts/p1-core-engine/asset-pipeline.md#behaviors).
-Producer-neutral `link` verifies a detached PNG copy without changing admission or existing pins.
-Proposed .7 contextual review precedes any video pilot.
+P1.2 maps routes to [selected previews](../parts/p1-core-engine/asset-pipeline.md).
+`link` verifies detached copies. Proposed .7 contextual review precedes video.
 
 R-14: [delivery recipes](../../docs/delivery.md) turn pinned rendered RGBA
 inputs into presentation exports. Core checks PNG bytes, compiles placements,
