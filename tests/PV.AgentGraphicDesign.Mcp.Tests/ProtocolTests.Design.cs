@@ -80,6 +80,27 @@ public partial class ProtocolTests
         Assert.True(broken.GetProperty("isError").GetBoolean());
         Assert.Equal(1, broken.GetProperty("structuredContent").GetProperty("data").GetProperty("counts").GetProperty("damaged").GetInt32());
         Assert.False(File.Exists(missing));
+        var theme = System.Text.Json.Nodes.JsonNode.Parse(guide.GetProperty("theme").GetRawText())!;
+        theme["roles"]!["card.hover"]!["background"] = "ink.muted";
+        File.WriteAllText(Path.Combine(_testDir, "night.theme.json"), theme.ToJsonString());
+        var counts = ParseToolResult(await Run(new { action = "diff", source, previous = "first", expected })).GetProperty("counts");
+        Assert.Equal(2, counts.GetProperty("changed").GetInt32());
+        Assert.Equal(2, counts.GetProperty("unchanged").GetInt32());
+    }
+
+    [Fact]
+    public async Task DesignWebGuideComparesOpaqueScreenshots()
+    {
+        await StartServerAsync();
+        await InitializeAsync();
+        var guide = ParseToolResult(await CallToolAsync("design", new { request = new { action = "guide", target = "web" } }));
+        File.WriteAllBytes(Path.Combine(_testDir, "actual.png"), Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGP8z8DAwMAAAAYIAQHLR3Z1AAAAAElFTkSuQmCC"));
+        File.WriteAllBytes(Path.Combine(_testDir, "approved.png"), Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP8z8Dwn4GBgQEADQUCAOAHawIAAAAASUVORK5CYII="));
+        var result = await CallToolAsync("design", new { request = guide.GetProperty("request") });
+        Assert.Equal("pass", ParseToolResult(result).GetProperty("verdict").GetString());
+        Assert.Equal("image", result.GetProperty("content")[1].GetProperty("type").GetString());
     }
 
     [Fact]

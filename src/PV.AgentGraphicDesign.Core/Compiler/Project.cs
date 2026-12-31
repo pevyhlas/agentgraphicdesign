@@ -35,6 +35,20 @@ public sealed partial class DesignService
 
     private static string Fingerprint(string text) => Hash(Encoding.UTF8.GetBytes(text));
 
+    // The exported document's token tables include unused definitions. Bind only the
+    // resolved slot values after a full compile; Uses also contains indirect names.
+    private static string RenderIdentity(Inputs inputs, Compilation result) =>
+        Hash(JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            inputs.NonThemeRevision,
+            slots = result.Map.Select(slot => new
+            {
+                slot.Target,
+                slot.Bounds,
+                properties = slot.Effective.OrderBy(p => p.Key, StringComparer.Ordinal)
+            })
+        }));
+
     private static bool Probe(string file, CancellationToken ct, AssetPathPolicy paths, bool directory = false, bool required = true)
     {
         var exists = AssetPaths.Inspect(file, directory, required, PlatformCapability.AssetPipeline, ct);
@@ -267,7 +281,7 @@ public sealed partial class DesignService
                                 if (result.Findings.FirstOrDefault(f => f.Rule is "state" or "ink" or "overflow" or "glyph" or "font" or "font.weight") is { } loss)
                                     throw Invalid($"{target}: {loss.Target} {loss.Rule}: expected {loss.Expected}, got {loss.Actual}.");
                                 doc = result.Document;
-                                identity = inputs.Revision;
+                                identity = RenderIdentity(inputs, result);
                                 var deps = result.Map.SelectMany(m => m.Uses).ToHashSet(StringComparer.Ordinal);
                                 deps.Add(source);
                                 deps.Add(Sibling(design.Theme + ".theme.json"));

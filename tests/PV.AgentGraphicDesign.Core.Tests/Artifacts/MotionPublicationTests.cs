@@ -11,11 +11,19 @@ public sealed class MotionPublicationTests
     public void IncorrectSheetCoordinateCannotPublishAVerifiedStill()
     {
         var root = Directory.CreateTempSubdirectory("agd-map-");
-        try { Verify(root); }
+        try { Verify(root, rgb: false); }
         finally { root.Delete(true); }
     }
 
-    private static void Verify(DirectoryInfo root)
+    [Fact]
+    public void OpaqueRgbScreenshotCannotReplaceAVerifiedRgbaSheet()
+    {
+        var root = Directory.CreateTempSubdirectory("agd-rgb-");
+        try { Verify(root, rgb: true); }
+        finally { root.Delete(true); }
+    }
+
+    private static void Verify(DirectoryInfo root, bool rgb)
     {
         var output = Path.Combine(root.FullName, "result");
         var frame = new Exposure("a", "dim", 1, [0, 0]);
@@ -34,12 +42,18 @@ public sealed class MotionPublicationTests
             clip.Variant,
             clip.Loop,
             sprite.TicksPerSecond,
-            timeline = new[] { new { frame.Key, frame.Cel, tick = 0, frame.Ticks, frame.Pivot, x = 1, y = 0, rgbaSha256 = digest } }
+            timeline = new[] { new { frame.Key, frame.Cel, tick = 0, frame.Ticks, frame.Pivot, x = rgb ? 0 : 1, y = 0, rgbaSha256 = digest } }
         };
+        var sheet = rgb
+            ? PngRgbaVerifierTests.Screenshot(1, 1, Convert.FromHexString("789c63f8ffff3f0005fe02fe"))
+            : PaintEngine.Png(1, 1, pixels, default);
         var error = Assert.Throws<DocumentEngineException>(() => MotionService.Publish(output, sprite, clip,
-            [frame], new() { ["dim"] = pixels }, PaintEngine.Png(1, 1, pixels, default), map, digest, true, default));
+            [frame], new() { ["dim"] = pixels }, sheet, map, digest, true, default));
         if (OperatingSystem.IsLinux() && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.X64)
-            Assert.Contains("mismatch at a", error.Message);
+        {
+            if (rgb) Assert.Equal("ARTIFACT_PROFILE_UNSUPPORTED", error.Code);
+            else Assert.Contains("mismatch at a", error.Message);
+        }
         Assert.Empty(root.EnumerateFileSystemInfos());
     }
 }

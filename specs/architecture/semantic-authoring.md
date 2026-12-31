@@ -8,8 +8,12 @@ P1.1 resolves named systems via a supplied byte reader. P1.2 expands family
 targets and binds dependency identities to producer settings; P1 renders with
 bundled fonts. Only an independently pinned earlier generation permits reuse.
 CLI and MCP share this service. A cold generation is the parity oracle.
+Project renders bind the resolved properties of each compiled slot. Revalidate
+the entire selected design before reuse. Design edits and interactive caches
+retain full theme revisions even if a change leaves all PNGs reusable.
 The [capture operation](../../docs/agent-guide.md#compare-runtime-captures)
 measures supplied runtime evidence independently of the source language.
+Only screenshot comparison expands opaque RGB8 to straight RGBA8.
 
 Owner, 31 December 2026: “p0 will be executed outside of here, lets continue with P1, P2 and P3 - lets do all of those and then do another release”.
 Design-local named components expand into typed card trees with explicit slots and instance

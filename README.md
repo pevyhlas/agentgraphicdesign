@@ -19,10 +19,12 @@ and layered pixel stills in reviewable project files, with one shared .NET engin
 - **Pixels:** layered RGBA8 stills, masks, region edits and PNG import.
 - **Delivery:** SVG, PNG, JPEG and WebP; previews, contact sheets and asset drift checks.
 
-On experimental.3 development builds use `agd design guide index` to find
-[project families and incremental builds](docs/agent-guide.md#build-a-project)
-or [runtime screenshot checks](docs/agent-guide.md#compare-runtime-captures).
 - **Local first:** no account, database or product telemetry. Keep your sources in Git.
+
+Use `agd design guide index` on experimental.3 or later for
+[project families and incremental builds](docs/agent-guide.md#build-a-project)
+and [runtime screenshot checks](docs/agent-guide.md#compare-runtime-captures).
+Development builds of experimental.4 add `agd design guide web` for browser captures.
 
 For 3D assets and renders, use [AgentBlender](https://github.com/pevyhlas/agentblender).
 

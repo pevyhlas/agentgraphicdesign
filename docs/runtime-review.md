@@ -52,7 +52,10 @@ The default threshold is zero. Opaque labelled comparison sheets are unsuitable.
 
 ## Limits and host evidence
 
-The capture decoder accepts the verified non-interlaced RGBA8 PNG subset, up
+`design capture` on experimental.4 accepts non-interlaced RGB8 and RGBA8 PNGs.
+RGB samples receive alpha 255 after unfiltering. Region hashes cover the resulting
+straight RGBA bytes. A transparency key (`tRNS`) is unsupported. Motion sheets
+and `RuntimeReview.DecodeCapture` retain the RGBA8 subset. Limits are up
 to 40 MiB encoded, 8192 per side and 8,847,360 pixels, with a cooperative 15 s
 deadline. Comparison and extraction accept 1–256 regions totalling at most
 8,847,360 pixels, counting overlaps. Budget refusals use `RESOURCE_LIMIT`.

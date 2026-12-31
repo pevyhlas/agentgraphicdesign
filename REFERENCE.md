@@ -55,6 +55,8 @@ partly delivered: native layered still-pixel editing first shipped in `0.2.0-pre
 experimental.2 adds [layered procedural art and animated sprites](docs/agent-guide.md#production-workflows).
 Run `agd design guide index` on experimental.3 for [project builds](docs/agent-guide.md#build-a-project)
 and [runtime reviews](docs/agent-guide.md#compare-runtime-captures).
+Development builds of experimental.4 also support [RGB browser screenshots](docs/agent-guide.md#review-a-website)
+and reuse project PNGs whose effective theme bindings have stayed the same.
 Tiles remain future work. Production workflows and supported recipes use .NET/C#,
 without Python; consumer implementations are requirements evidence, not code to port.
 
@@ -104,7 +106,7 @@ the vector contract. See the [product spec](specs/product.md) and
 The source in this repository is ahead of 0.3.0: it adds preserved still import
 (`agd pixels import` / `import-layer`, MCP `import_pixel_asset` / `import_pixel_layer`) and
 authoring reliability fixes. Current source builds
-report version `1.0.0-experimental.3`, followed by `+<commit>`; quote that full string from `agd --version`
+report version `1.0.0-experimental.4`, followed by `+<commit>`; quote that full string from `agd --version`
 in bug reports.
 
 The 0.3.0 release includes a [manifest-driven asset pipeline](docs/asset-pipeline.md), arc geometry, sub-node export, bounded local SVG `<use>`/`<symbol>`/rectangular-clip import, and a unified font policy across the read paths. Downstream projects perform their own pin/install verification using the [installation guide](docs/installation.md); no consumer adoption is claimed here.

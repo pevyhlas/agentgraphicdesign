@@ -34,6 +34,83 @@ public sealed class PngRgbaVerifierTests
         .GetType("PV.AgentGraphicDesign.Core.Artifacts.PngStructure", throwOnError: true)!
         .GetMethod("Validate", BindingFlags.Static | BindingFlags.NonPublic)!.CreateDelegate<ValidatePng>();
 
+    internal static byte[] Screenshot(int width, int height, byte[] member, string? chunk = null,
+        byte[]? body = null, byte depth = 8, byte color = 2, byte interlace = 0)
+    {
+        using var output = new MemoryStream();
+        output.Write(Convert.FromHexString("89504E470D0A1A0A"));
+        byte[] header = [0, 0, 0, 0, 0, 0, 0, 0, depth, color, 0, 0, interlace];
+        BinaryPrimitives.WriteInt32BigEndian(header, width);
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
+        Chunk(output, "IHDR", header);
+        if (chunk != null) Chunk(output, chunk, body!);
+        Chunk(output, "IDAT", member);
+        Chunk(output, "IEND", []);
+        return output.ToArray();
+    }
+
+    [Theory]
+    [InlineData(0, "0A141E32281EFF0080", "140A28283C1E01FF00")]
+    [InlineData(1, "0A141E281400CDD862", "140A281432F6D9C3E2")]
+    [InlineData(2, "0A141E32281EFF0080", "0AF60AF6140002FF80")]
+    [InlineData(3, "0A141E2D1E0FE6EC71", "0F00190523FB6EE1B1")]
+    [InlineData(4, "0A141E281400CDD862", "0AF60AF614F602FF80")]
+    public void ScreenshotFiltersExpandToOpaqueRgba(int filter, string first, string second)
+    {
+        byte[] raw = [10, 20, 30, 255, 50, 40, 30, 255, 255, 0, 128, 255,
+            20, 10, 40, 255, 40, 60, 30, 255, 1, 255, 0, 255];
+        var png = Screenshot(3, 2, Compress([(byte)filter, .. Convert.FromHexString(first),
+            (byte)filter, .. Convert.FromHexString(second)]), "sBIT", [8, 8, 8]);
+        var image = RuntimeReview.DecodeScreenshot(png, default);
+        Assert.Equal(raw, image.Pixels.ToArray());
+        Assert.Equal(Hash(raw), PngRgbaVerifier.DecodeCapture(png, 3, 2, NoBudget).RgbaSha256);
+        raw[3] = 254;
+        var rgba = RuntimeReview.DecodeCapture(Pixels.StillImportFixture.Png(3, 2, raw));
+        var delta = Assert.Single(RuntimeReview.Compare(image, rgba, [new(0, 0, 3, 2)]));
+        Assert.Equal(1, delta.ChangedPixels);
+        Assert.Equal(1, delta.MaxChannelDelta);
+    }
+
+    [Fact]
+    public void ScreenshotReconstructionSpansBudgetBlocksAndKeepsStrictProfiles()
+    {
+        const int width = 1025;
+        byte[] row = [1, 11, 22, 33, .. new byte[(width - 1) * 3]];
+        var png = Screenshot(width, 2, Compress([.. row, 2, .. new byte[width * 3]]));
+        var image = RuntimeReview.DecodeScreenshot(png, default);
+        var pixel = new byte[] { 11, 22, 33, 255 };
+        Assert.Equal(Enumerable.Repeat(pixel, width * 2).SelectMany(p => p), image.Pixels.ToArray());
+        Assert.Throws<OperationCanceledException>(() => RuntimeReview.DecodeScreenshot(png, new CancellationToken(true)));
+        Assert.Throws<DocumentEngineException>(() => Validate(png, width, 2, default));
+        Assert.Throws<DocumentEngineException>(() => RuntimeReview.DecodeCapture(png));
+        Assert.Throws<DocumentEngineException>(() => LinkedPng.FromBytes(png, Hash(png)));
+        Assert.Equal(EngineErrors.ResourceLimit, Assert.Throws<DocumentEngineException>(() =>
+            RuntimeReview.DecodeScreenshot(Screenshot(4096, 2161, Compress(row)), default)).Code);
+    }
+
+    [Fact]
+    public void ScreenshotRefusesUnsupportedTransparencyDepthAndMalformedStreams()
+    {
+        var member = Stored([0, 1, 2, 3]);
+        foreach (var png in new[]
+        {
+            Screenshot(1, 1, member, "tRNS", new byte[6]),
+            Screenshot(1, 1, member, "PLTE", [1, 2, 3]),
+            Screenshot(1, 1, member, "sBIT", [8, 8, 8, 8]),
+            Screenshot(1, 1, member, "sBIT", [8, 7, 8]),
+            Screenshot(1, 1, RedMember, "sBIT", [8, 8, 8], color: 6),
+            Screenshot(1, 1, member, depth: 16),
+            Screenshot(1, 1, member, interlace: 1),
+            Screenshot(1, 1, member, color: 3),
+            Screenshot(1, 1, Stored([0, 1, 2])),
+            Screenshot(1, 1, RedMember)
+        })
+            Assert.Throws<DocumentEngineException>(() => RuntimeReview.DecodeScreenshot(png, default));
+        member[^1] ^= 1;
+        Assert.Equal(Invalid, Assert.Throws<DocumentEngineException>(() =>
+            RuntimeReview.DecodeScreenshot(Screenshot(1, 1, member), default)).Code);
+    }
+
     [Fact]
     public void CaptureOnly_IgnoresBoundedRendererMetadataAfterCheckingItsCrc()
     {
