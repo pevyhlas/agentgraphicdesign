@@ -86,7 +86,9 @@ inside `request`. Read the report directly on MCP; the CLI wraps it in `report`.
   build cold by omitting both previous and expected. Never derive the trusted
   digest from the suspect directory. Keep source and previous generations
   quiescent during the command. No hidden cache or automatic deletion.
-- Reserve `.lock` names for edits. If expansion refuses a target, fix the
+- Choose an output directory such as `exports`. The suffixes `.lock`,
+  `.exceptions.json` and `.theme.json` are reserved for edits and inputs.
+  If expansion refuses a target, fix the
   named source first: check text bounds and bundled glyphs with `design check`,
   or replace unknown native nodes and clear native validation warnings.
   These checks also apply before reuse.

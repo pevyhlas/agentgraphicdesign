@@ -84,6 +84,10 @@ public sealed partial class DesignService
         {
             if (destination.EndsWith(".lock", StringComparison.OrdinalIgnoreCase))
                 throw Invalid("A .lock path is reserved for guarded writes.");
+            // Optional inputs may be absent, including those of unselected subjects.
+            if (destination.EndsWith(".exceptions.json", StringComparison.OrdinalIgnoreCase) ||
+                destination.EndsWith(".theme.json", StringComparison.OrdinalIgnoreCase))
+                throw Invalid("Reserve .exceptions.json and .theme.json paths for design inputs. Use a fresh directory such as exports.");
             if (Probe(destination, ct, paths, true, false) || previous != null && AssetPaths.Overlaps(previous, destination))
                 throw Invalid("Use a fresh output directory separate from the previous build.");
             var parent = Path.GetDirectoryName(destination)!;

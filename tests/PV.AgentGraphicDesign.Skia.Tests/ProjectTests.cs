@@ -37,6 +37,27 @@ public sealed class ProjectTests : IDisposable
     }
 
     [Theory]
+    [InlineData("shop.design.json.exceptions.json")]
+    [InlineData("night.theme.json/")]
+    [InlineData("NIGHT.THEME.JSON")]
+    public void FreshOutputCannotOccupyAnOptionalInput(string output)
+    {
+        if (output.StartsWith("night", StringComparison.OrdinalIgnoreCase))
+        {
+            File.Delete(FileAt("night.theme.json"));
+            // The bundled fallback provides only the default state.
+            var catalog = JsonNode.Parse(File.ReadAllText(Project))!;
+            catalog["families"]!["controls"]!["variants"]!.AsObject().Remove("hover");
+            File.WriteAllText(Project, catalog.ToJsonString());
+        }
+        var before = Service.Run(new("inspect", Project)).Report;
+        Assert.Contains("Reserve", Assert.Throws<DocumentEngineException>(() => Build(output)).Message);
+        Assert.False(Directory.Exists(FileAt(output)));
+        Assert.Equal(before.Revision, Service.Run(new("inspect", Project)).Report.Revision);
+        Assert.True(Build("exports").Saved);
+    }
+
+    [Theory]
     [InlineData("future-shape", "normal", "unknown native node")]
     [InlineData("rectangle", "future-mode", "STYLE007")]
     public void RefuseUnsupportedNativeContent(string type, string blend, string expected)
