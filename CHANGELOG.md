@@ -14,6 +14,8 @@ full `agd --version` string when reporting a problem.
 - Experimental.5: rebuild according to resolved shared properties and referenced
   image pins. Full dependency files still guard edits. Add optional offline
   galleries and PNG legibility measurements to [delivery](docs/delivery.md).
+  Contrast checks use the WCAG 2.2 sRGB breakpoint, correcting results for
+  some translucent colors close to a threshold.
 
 - Check and export pinned PNG layers, responsive images, comparison boards
   and paired screenshots through `agd design guide delivery` and `agd-delivery`.

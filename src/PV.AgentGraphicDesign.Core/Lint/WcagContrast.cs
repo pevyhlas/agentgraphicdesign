@@ -130,6 +130,7 @@ public static class WcagContrast
     private static double Linearize(double channel)
     {
         var c = Math.Clamp(channel, 0, 1);
-        return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        // WCAG 2.2 sRGB breakpoint. Alpha compositing can fall between 8-bit levels.
+        return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
     }
 }

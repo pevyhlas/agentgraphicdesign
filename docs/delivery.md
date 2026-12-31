@@ -35,6 +35,13 @@ including orientation is ignored and stripped. For supplied screenshots set
 `screenshot:true` to allow opaque RGB8 too. Screenshot inputs are review-only.
 PNG constraints follow [runtime review](runtime-review.md).
 
+You can pin a delivered RGBA8 PNG in another delivery recipe. Linked design
+images use a stricter profile that rejects the encoder's `sBIT` chunk.
+For a linked image, keep the original and make a separate RGBA8 copy without
+ancillary chunks. Verify the dimensions and all decoded samples, then pin
+the copy's own digest and record its provenance. A presentation export
+does not establish producer verification.
+
 For example, after defining `back` and `item` inputs, add this entry to `outputs`:
 
 ```json
@@ -115,7 +122,7 @@ jq '.cases[] | select(.algorithm) | {file,reference,advisories,metrics}' ready/i
 `agd.raster-legibility.v1` includes pixels with alpha ≥ 128. It reports:
 
 - Coverage as foreground and total pixel counts. For each ground, minimum
-  WCAG contrast ratio after compositing the actual pixels in sRGB, and count
+  WCAG 2.2 contrast ratio after compositing the actual pixels in sRGB, and count
   below 3:1. The minimum rounds to six decimals after thresholding. This
   measures figure against ground; interior details, text and accessibility
   need separate checks. Empty and full masks lack silhouette contrast and
@@ -141,7 +148,8 @@ is limited to 512 KiB and counts toward the total byte limit.
 files plus one board and a 512 KiB index. Board: 32 rows, 16 columns,
 128 cells, size 1–2048, zoom 1–16, product at most 4096. Each output is at
 most 8192 per side and 8,388,608 pixels. Decode, comparison and output each
-have a 33,554,432-pixel budget. Source plus clip area across draws is limited
+have a 33,554,432-pixel budget. The decode budget covers all inputs plus
+each distinct PNG decoded for analysis. Source plus clip area across draws is limited
 to 134,217,728 pixels. Output bytes: 32 MiB per file, 64 MiB total.
 Split larger jobs. For incremental vectors use [projects](agent-guide.md#build-a-project);
 for up to 512 document occurrences use the CLI [asset manifest](asset-pipeline.md).

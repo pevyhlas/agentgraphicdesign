@@ -31,7 +31,7 @@ public sealed partial class DesignService
             recipe.Comparisons?.Count is 0 or > 32 || recipe.Board == null && recipe.Outputs == null && recipe.Comparisons == null)
             throw Invalid("Use delivery v1 with 1..64 inputs, 1..32 outputs, a board or 1..32 comparisons.");
         var images = new Dictionary<string, RgbaImage>();
-        long encoded = 0, decoded = 0, compared = 0;
+        long encoded = 0, remainingDecodePixels = 33554432, compared = 0;
         foreach (var (key, pin) in recipe.Inputs.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             Simple(key);
@@ -42,8 +42,8 @@ public sealed partial class DesignService
             var data = AtomicDocumentFile.ReadAllBytesBounded(path, Math.Min(40 * 1024 * 1024, 67108864 - encoded), ct);
             encoded += data.Length;
             if (Hash(data) != pin.Sha256) throw Invalid($"{key}: SHA-256 mismatch. Verify the input before updating the pin.");
-            var image = RuntimeReview.Decode(data, ct, pin.Screenshot, 33554432 - decoded);
-            decoded += (long)image.Width * image.Height;
+            var image = RuntimeReview.Decode(data, ct, pin.Screenshot, remainingDecodePixels);
+            remainingDecodePixels -= (long)image.Width * image.Height;
             images.Add(key, image);
         }
         var layout = new DeliveryLayout(images, ct);
@@ -102,10 +102,18 @@ public sealed partial class DesignService
                         if (jobs.Count >= 128) throw new DocumentEngineException(EngineErrors.ResourceLimit, "Use at most 128 rendition files.");
                         AssetPaths.Resolve(root, file);
                         var plan = layout.Compose(output, pixels);
-                        long area = (long)plan.Width * plan.Height;
-                        if (grounds != null && (area > 4194304 || (analysisWork += area * (1 + grounds.Length)) > 16777216))
-                            throw new DocumentEngineException(EngineErrors.ResourceLimit,
-                                "Split analysis: 4,194,304 pixels per image, 16,777,216 including grounds.");
+                        if (grounds != null)
+                        {
+                            // Reserve each distinct rendition before encoding any jobs.
+                            long area = (long)plan.Width * plan.Height;
+                            if (area > remainingDecodePixels)
+                                throw new DocumentEngineException(EngineErrors.ResourceLimit,
+                                    "Inputs and analyzed renditions exceed 33,554,432 decode pixels. Split the recipe.");
+                            remainingDecodePixels -= area;
+                            if (area > 4194304 || (analysisWork += area * (1 + grounds.Length)) > 16777216)
+                                throw new DocumentEngineException(EngineErrors.ResourceLimit,
+                                    "Split analysis: 4,194,304 pixels per image, 16,777,216 including grounds.");
+                        }
                         jobs.Add(new(file, output.Format, output.Quality, plan, key, grounds));
                     }
                     css.Add($"url(\"{file}\") {d}x");
@@ -134,7 +142,8 @@ public sealed partial class DesignService
             files.Add(new(job.File, job.Plan.Width, job.Plan.Height, job.Format, job.Quality, Hash(data), data.Length));
             if (job.Grounds != null)
             {
-                var raster = RuntimeReview.DecodeCapture(data, ct);
+                var raster = RuntimeReview.Decode(data, ct, allowOpaqueRgb: false,
+                    remainingPixels: (long)job.Plan.Width * job.Plan.Height);
                 if (raster.Width != job.Plan.Width || raster.Height != job.Plan.Height)
                     throw Invalid("Encoded dimensions disagree with the presentation plan.");
                 readings.Add(new(job.Group!, job.File, raster.Width, RasterLegibility.Measure(raster, job.Grounds, ct)));
