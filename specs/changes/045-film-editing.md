@@ -48,10 +48,6 @@ No imported project logic. Creative approval stays with the project.
 
 ## Tasks
 
-- [ ] T001 .11 eased keys and wipe transitions; design; frame controls
-- [ ] T002 .12 templates, mix and incremental PNG rendering; T001; cold oracle
-- [ ] T003 .13 animated artwork and caption export; T002; delivery checks
-- [ ] T004 installed multi-encounter trailer; T003; decode, timing and parity
 
 ## Checks
 
@@ -64,20 +60,23 @@ file safety, licensing, CLI/MCP and packaging. Required CI and advisory comparis
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
-| A1 | P1.2.B-02 | exact motion keys and easing, template binding, wipes and range equivalence | 0 | NOT_RUN |
-| A2 | Q-01, Q-02 | overlapping PCM with gain and envelopes, no clipping or silent truncation, timed text and animated frames | 0 | NOT_RUN |
-| A3 | Q-03, Q-04 | pinned reuse vs cold, malformed and stale inputs, cancellation, confinement and no partial writes | 0 | NOT_RUN |
-| A4 | P4.B-02 | installed CLI/MCP parity, Skill, prior film and bundle checks | 0 | NOT_RUN |
-| A5 | R-03 | at least two gameplay encounters, animated 3D artwork, independently decoded master and external MP4, cold vs edit cost | 0 | NOT_RUN |
+| A1 | P1.2.B-02 | FilmTests exact keys, easing, templates, wipes and installed slice equality | 1 | PASS |
+| A2 | Q-01, Q-02 | FilmTests overlap, gain, envelopes, clip and overrun refusal, WebVTT and animation; independent sample oracle | 1 | PASS |
+| A3 | Q-03, Q-04 | FilmTests pinned reuse vs cold, malformed and stale inputs, cancellation, confinement and no partial writes | 1 | PASS |
+| A4 | P4.B-02 | installed CLI/MCP parity, Skill, prior film and bundle checks | 1 | PASS |
+| A5 | R-03 | two encounters, 36 verified artwork frames, 450 decoded frames and 720,000 exact PCM samples; edit reused 433 frames and matched cold | 1 | PASS |
 
 ## State
 
-**Step**: design
-**Waiting on**: independent review
-**Next**: T001 supplies the resolved geometry needed for reuse.
-045-film-editing, no PR. Standing branch and PR authority. Integration only
-with independent review, required checks and owner authorization. No holds,
-release, deployment, attempts or fixes.
+**Step**: review
+**Waiting on**: independent final review and required CI
+**Next**: Open 045-film-editing PR and close before final review.
+Design review at 897eaf9; recorded WebVTT reference. The portability check
+required a new digest after updating only the package version assertion.
+No platform branch change. No hold, release, rollout or consumer upgrade.
+Linux x64 at f3e87f2: 3,864 source and 120 installed passes. Editing the
+title, audio and captions took 47.355 seconds against 187.015 cold. One
+workstation trial. The prior 25-frame master section also matched exactly.
 <!-- Keep remaining obligations here. Link evidence; don't transcribe the PR timeline. -->
 <!-- Set Step to specified for a spec-only PR that leaves delivery tasks open (workflows/change.md). -->
 <!-- For a T3 spec record newly delegating delivery: **Feature status**: pending -->
