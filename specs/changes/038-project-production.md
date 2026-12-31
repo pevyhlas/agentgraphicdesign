@@ -62,10 +62,6 @@ topic index, examples, check and repair loop and packaged Skills.
 
 ## Tasks
 
-- [ ] T001 Share definitions, discover projects and trace affected outputs; A1.
-- [ ] T002 Expand families, build and reuse selected PNGs with slice metadata; A1.
-- [ ] T003 Evaluate runtime evidence with localized findings; A2.
-- [ ] T004 Deliver discoverable CLI and MCP workflows with executable examples; A3.
 
 <!-- Example (optional part ID): - [ ] (P2.1) T003 <outcome; dependency; check name>
 Delete the line in the PR that delivers it; do not check it off. -->
@@ -80,15 +76,18 @@ Full lenses: architecture, code, tests, security, license and packaging. Linux x
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
-| A1 | R-14, Q-01 | multi-source impact, cold parity, invalidation, paired PNG/index substitution, bounds, unsafe paths | 0 | NOT_RUN |
-| A2 | Q-02 | known delta, tolerance, crop and refusal controls | 0 | NOT_RUN |
-| A3 | C-04 | CLI/MCP discovery, installed examples and required CI | 0 | NOT_RUN |
+| A1 | R-14, Q-01 | 1d50f0b ProjectTests and synthetic 48-output family: four changed, 44 reused, full cold byte parity | 1 | PASS |
+| A2 | Q-02 | known delta, tolerance, crop, runtime metadata and refusal tests | 1 | PASS |
+| A3 | C-04 | 1d50f0b clean archive Linux 3739 tests; installed CLI and MCP guide journeys | 1 | PASS |
 
 ## State
 
-**Step**: design
-**Waiting on**: nothing
-**Next**: Independent design review. Branch 038-project-production; PR authorized by policy.
+**Step**: review
+**Waiting on**: final PR checks and independent review
+**Next**: [PR 33](https://github.com/pevyhlas/agentgraphicdesign/pull/33). Final CI and merge remain separate gates.
+First pass corrected the capability version check, portability inventory and
+formatting. No platform promotion or consumer changes. External agent performance
+measurements remain separate from fixture results.
 <!-- Keep remaining obligations here. Link evidence; don't transcribe the PR timeline. -->
 <!-- Set Step to specified for a spec-only PR that leaves delivery tasks open (workflows/change.md). -->
 <!-- For a T3 spec record newly delegating delivery: **Feature status**: pending -->
