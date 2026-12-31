@@ -77,14 +77,14 @@ agent adoption and live project feedback remain separate observations.
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
-| A1 | Q-01, R-03 | Matrix expansion, 40 archived pairs, omission and one-pixel controls | 0 | NOT_RUN |
-| A2 | Q-02, P1.2.B-02 | Changed crop, masks, style rules, baseline distinction and next checks | 0 | NOT_RUN |
-| A3 | Q-03, Q-04 | Gallery in offline browser, limits, unsafe paths and refusal without publication | 0 | NOT_RUN |
-| A4 | R-01, P4.B-02 | Installed Skills, CLI and MCP parity and independent producer inputs | 0 | NOT_RUN |
-| A5 | R-03, Q-01 | Paired workflow trial: turns, script steps, elapsed time and cold parity | 0 | NOT_RUN |
+| A1 | Q-01, R-03 | Installed 4396d39: two 40-pair sets, omission and one-pixel controls | 1 | PASS |
+| A2 | Q-02, P1.2.B-02 | MatrixTests, nine cue masks and sixteen isolated link interactions | 1 | PASS |
+| A3 | Q-03, Q-04 | Offline Chromium at 390 and 1440, fifth batch, unsafe paths, stale pins | 1 | PASS |
+| A4 | R-01, P4.B-02 | Release build and install, eleven Skills, CLI/MCP parity, independent CPU drafts | 2 | PASS |
+| A5 | R-03, Q-01 | Same 51 cases, one scripted turn each, 7 to 4 steps, 9.57 to 6.22 s; 296 cold hashes matched | 1 | PASS |
 
 ## State
 
-**Step**: design
-**Waiting on**: independent design follow-up after adding the comparative trial (first correction)
-**Next**: Implement and verify on 043-context-matrix. Branch publication and gated merge authorized. No holds, release or rollout.
+**Step**: review
+**Waiting on**: final-head independent review and required CI
+**Next**: Close with evidence on PR. Branch publication and gated merge authorized. No holds, release or rollout.
