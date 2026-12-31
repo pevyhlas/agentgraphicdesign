@@ -26,6 +26,10 @@ public partial class ProtocolTests
         Assert.True(File.Exists(Path.Combine(_testDir, "review", "board.png")));
         var refusal = await Run(new { action, source, output = "movie", input = new { mode = "avi" } });
         Assert.True(refusal.GetProperty("isError").GetBoolean());
+        File.WriteAllText(Path.Combine(_testDir, source), """
+            {"version":1,"width":1920,"height":1081,"fps":30,"shots":[{"key":"Test","length":1,"frames":{}}],"moments":[0]}
+            """);
+        AssertWireError(await Run(new { action, source, output = "movie" }), "RESOURCE_LIMIT");
         Assert.False(Directory.Exists(Path.Combine(_testDir, "movie")));
     }
 

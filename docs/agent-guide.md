@@ -1,7 +1,8 @@
 # AGD Agent Authoring Guide
 
 The [experimental prereleases](https://github.com/pevyhlas/agentgraphicdesign/releases)
-target .NET 10 Linux x64. Current source builds report `1.0.0-experimental.10+<commit>`.
+target .NET 10 Linux x64. Current builds report `1.0.0-experimental.10` with
+`+<commit>` when revision metadata is available.
 See *Unreleased* in the [CHANGELOG](../CHANGELOG.md) and
 [still import](native-still-import.md).
 Start with `agd --version` and command help, or MCP initialization,
@@ -43,7 +44,8 @@ Film v1 takes a `width`, `height`, integer `fps` (1–60 dividing 48000),
 frames. Each shot has a unique simple `key` and a positive `length`.
 Use `still` for an intentional hold or `frames` for a map from local frame
 numbers (`"0"`, `"1"`, …) to `{file,sha256}` pins. Use matching dimensions
-within a sequence. RGB8 and RGBA8 non-interlaced PNGs use stored orientation.
+within a sequence. Supply non-interlaced RGBA8 PNGs in stored orientation,
+including an explicit alpha channel for opaque artwork. Prepare files before pinning.
 Keep the producer rate: five frames at 30 fps occupy 5/30 seconds.
 Missing captures give an incomplete review (exit 1) with diagnostics.
 Production refuses any gap inside the requested range. Changed pins,
@@ -86,9 +88,11 @@ intended action before changing these advisory thresholds.
 Limits: 512 KiB manifest; 64 shots; 1800 frames; 32 overlays; 32 cues;
 120 seconds with sound; output up to 1920 per side and 2,073,600 pixels;
 input up to 4096 per side and 8,847,360 pixels. One operation reads up to
-1 GiB (32 MiB per pin), decodes 1.2 billion base pixels and 16,777,216
+1 GiB of pinned inputs (32 MiB per read), decodes 1.2 billion base pixels and 16,777,216
 overlay pixels, and charges up to four billion drawing pixels for canvases,
 sources and destination rectangles. Production writes up to 1 GiB.
+Budget separately for reading the manifest and reading back staged outputs
+for verification and hashing (up to another 1 GiB in production).
 Split large projects into ranges. The project owns capture, rights and acceptance.
 
 ## Review capture matrices
@@ -570,7 +574,7 @@ No producer executes in AGD.
 
 The MCP SDK negotiates versions by default. When the Skills extension is
 advertised, `skills/list` offers `agd-compose`, `agd-revise`, `agd-theme-review`,
-`agd-visual-review`, `agd-sprites`, `agd-project`, `agd-capture`, `agd-web`, `agd-delivery`, `agd-workflow` and `agd-matrix`.
+`agd-visual-review`, `agd-sprites`, `agd-project`, `agd-capture`, `agd-web`, `agd-delivery`, `agd-workflow`, `agd-matrix` and `agd-film`.
 `agd design guide index` lists available topics offline.
 
 ## Current Tools and Target

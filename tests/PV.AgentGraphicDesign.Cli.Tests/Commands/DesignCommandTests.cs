@@ -6,6 +6,19 @@ namespace PV.AgentGraphicDesign.Cli.Tests.Commands;
 public sealed class DesignCommandTests : CommandTestBase
 {
     [Fact]
+    public void FilmResourceLimitIsStructuredBeforePublication()
+    {
+        const string source = "check.film.json";
+        File.WriteAllText(Path.Combine(TestDir, source), """
+            {"version":1,"width":1920,"height":1081,"fps":30,"shots":[{"key":"Test","length":1,"frames":{}}],"moments":[0]}
+            """);
+        var result = RunCommand("design", "film", source, "-o", "movie");
+        Assert.Equal(2, result.ExitCode);
+        Assert.Contains("RESOURCE_LIMIT", result.Output);
+        Assert.False(Directory.Exists(Path.Combine(TestDir, "movie")));
+    }
+
+    [Fact]
     public void DeliveryDriftAndLimitReturnSeparateDiagnosticsWithoutPublication()
     {
         const string recipe = """

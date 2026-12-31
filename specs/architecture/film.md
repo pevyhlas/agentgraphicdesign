@@ -3,7 +3,8 @@
 Keep v1 `.film.json` separate from sprite and vector documents. Bind ordered,
 uniquely keyed shots at an integral rate dividing 48,000. Each declares length
 independently of its PNG pins. A still is an explicit hold. Sequences map
-zero-based frame numbers to relative paths and lowercase SHA-256. Missing
+zero-based frame numbers to relative paths and lowercase SHA-256. Supply
+straight RGBA8 PNGs for shots and artwork, including opaque images. Missing
 slots are incomplete: review can publish diagnostics, but a production
 range with any hole cannot publish. Never skip, substitute or implicitly
 hold a frame. Changed pins, unsafe paths and malformed content refuse

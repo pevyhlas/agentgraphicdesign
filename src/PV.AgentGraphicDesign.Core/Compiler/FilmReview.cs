@@ -60,7 +60,7 @@ public sealed partial class DesignService
         {
             var data = Load(pin, ".png");
             if (data == null) return null;
-            var image = RuntimeReview.Decode(data, ct, true, budget, maxSide: 4096);
+            var image = RuntimeReview.Decode(data, ct, false, budget, maxSide: 4096);
             budget -= (long)image.Width * image.Height;
             return image;
         }
@@ -124,7 +124,7 @@ public sealed partial class DesignService
             })], []);
             draw.Charge(thumb);
             var png = presentation.Encode(thumb, "png", 100, ct);
-            var small = RuntimeReview.DecodeScreenshot(png, ct);
+            var small = RuntimeReview.DecodeCapture(png, ct);
             board.Add(new(small, new(0, 0, w, h), new(x, y, 320, 180), x + (320 - w) / 2, y + (180 - h) / 2, w, h));
             files.Add(FrameName(exposure.Frame), png);
         }

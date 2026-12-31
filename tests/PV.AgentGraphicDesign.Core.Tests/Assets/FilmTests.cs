@@ -188,6 +188,102 @@ public sealed class FilmTests : IDisposable
     }
 
     [Fact]
+    public void MissingFootageCannotMaskAnImpossibleCamera()
+    {
+        var first = _film["shots"]![0]!;
+        first["frames"] = new JsonObject();
+        first["camera"] = JsonNode.Parse("""
+            {"from":{"x":0,"y":0,"width":0,"height":16},"to":{"x":0,"y":0,"width":16,"height":16}}
+            """);
+        var camera = first["camera"]!;
+        void Reject()
+        {
+            Assert.Throws<DocumentEngineException>(() => Run("bad"));
+            Assert.Throws<DocumentEngineException>(() => Run("bad", """{"mode":"frames","start":4}"""));
+            Assert.Empty(Directory.GetDirectories(_root));
+        }
+        Reject();
+        camera["from"]!["width"] = 4096;
+        camera["to"]!["height"] = 2161;
+        Reject();
+        camera["to"]!["height"] = 16;
+        camera["to"]!["x"] = int.MaxValue;
+        Reject();
+        camera["to"]!["x"] = -1;
+        Reject();
+        camera["to"]!["x"] = 0;
+        camera["from"]!["width"] = 16;
+        Assert.Equal("incomplete", Run("gap").Verdict);
+        Assert.True(File.Exists(At("gap/board.png")));
+        Assert.Equal(2, Run("last", """{"mode":"frames","start":4}""").Checked);
+    }
+
+    [Fact]
+    public void OpaqueRgbIsReservedForScreenshotComparison()
+    {
+        var rgb = Artifacts.PngRgbaVerifierTests.Screenshot(1, 1, Convert.FromHexString("789c63f8ffff3f0005fe02fe"));
+        Assert.Equal(255, RuntimeReview.DecodeScreenshot(rgb, default).Pixels.Span[3]);
+        var shot = _film["shots"]![1]!;
+        var still = shot["still"]!.DeepClone();
+        var pin = Pin("rgb.png", rgb);
+        void Reject()
+        {
+            Assert.Throws<DocumentEngineException>(() => Run("bad"));
+            Assert.Throws<DocumentEngineException>(() => Run("bad", """{"mode":"frames"}"""));
+            Assert.Throws<DocumentEngineException>(() => Run("bad", """{"mode":"avi"}"""));
+            Assert.Empty(Directory.GetDirectories(_root));
+        }
+        shot["still"] = pin.DeepClone();
+        Reject();
+        shot["still"] = still;
+        _film["overlays"]![0]!["image"] = pin;
+        Reject();
+    }
+
+    [Fact]
+    public void AviBufferCoversLowRatePcmChunks()
+    {
+        _film["fps"] = 1;
+        _film["audio"] = new JsonArray(new JsonObject
+        {
+            ["key"] = "ping",
+            ["start"] = 0,
+            ["sound"] = Pin("cue.wav", Convert.FromHexString("524946462600000057415645666D7420100000000100010080BB0000007701000200100064617461020000003412"))
+        });
+        Run("slow", """{"mode":"avi","count":1}""");
+        var bytes = File.ReadAllBytes(At("slow/movie.avi"));
+        var size = BitConverter.ToInt32(bytes, bytes.AsSpan().IndexOf("01wb"u8) + 4);
+        Assert.Equal(96000, size);
+        Assert.True(BitConverter.ToInt32(bytes, 60) >= size);
+    }
+
+    [Fact]
+    public void FilmBudgetsNameTheResourceLimit()
+    {
+        void Limit(int maximum)
+        {
+            var error = Assert.Throws<DocumentEngineException>(() => Run("bad"));
+            Assert.Equal(EngineErrors.ResourceLimit, error.Code);
+            Assert.Contains($"maximum {maximum}", error.Message);
+        }
+        _film["width"] = 1921;
+        Limit(1920);
+        _film["width"] = 1920;
+        _film["height"] = 1081;
+        Limit(1920 * 1080);
+        _film["height"] = 1080;
+        _film["shots"]![1]!["length"] = 1797;
+        Limit(1800);
+        _film["moments"] = JsonSerializer.SerializeToNode(Enumerable.Range(0, 33));
+        Limit(32);
+        _film["moments"] = new JsonArray(0);
+        var shots = _film["shots"]!.AsArray();
+        while (shots.Count < 65) shots.Add(shots[0]!.DeepClone());
+        Limit(64);
+        Assert.Empty(Directory.GetDirectories(_root));
+    }
+
+    [Fact]
     public void BoundsAndUnsafeBindingsLeaveNothing()
     {
         var title = _film["overlays"]![0]!;

@@ -28,7 +28,7 @@ internal sealed class MotionJpeg : IDisposable
         var main = Begin("avih");
         var buffer = width * height * 3 + 65536;
         Words(1000000 / fps, buffer * fps + (wave == null ? 0 : 96000), 0, 0x10, frames, 0,
-            wave == null ? 1 : 2, buffer, width, height, 0, 0, 0, 0);
+            wave == null ? 1 : 2, wave == null ? buffer : Math.Max(buffer, _stride), width, height, 0, 0, 0, 0);
         End(main);
         var track = StartList("strl");
         var descriptor = Begin("strh");
