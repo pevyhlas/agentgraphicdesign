@@ -11,13 +11,16 @@ public sealed partial class DesignService
 {
     private DesignResult ProduceFilm(FilmPlan plan, FilmOptions options, string output,
         Func<FilmPin, RgbaImage?> load, Dictionary<FilmOverlay, RgbaImage> overlays,
-        byte[]? wave, IPresentationRenderer renderer, string revision, AssetPathPolicy paths, CancellationToken ct)
+        byte[]? wave, IPresentationRenderer renderer, string revision, Func<string, string, byte[]?> reuse,
+        AssetPathPolicy paths, CancellationToken ct)
     {
         var film = plan.Source;
         var frames = plan.Frames;
         var movie = options.Mode == "avi";
         const string warning = "Motion JPEG quality 90 is lossy. Use frames for lossless PNGs.";
         var hashes = new Dictionary<string, string>();
+        var fingerprints = new Dictionary<string, string>();
+        int reused = 0;
         long remaining = MotionJpeg.Limit;
         var draw = new FilmWork();
         void Write(string stage, string name, byte[] bytes)
@@ -48,11 +51,19 @@ public sealed partial class DesignService
                     if (image == null) throw Invalid($"Missing {frame.Shot.Key} frame {frame.Local}. Review before production.");
                     if (previous != null && (previous.Width != image.Width || previous.Height != image.Height))
                         throw Invalid($"Dimensions changed in {frame.Shot.Key} at {frame.Local}.");
-                    var view = Compose(film, frame, image, overlays, outgoing);
+                    var pins = new List<string>();
+                    var view = Compose(film, frame, image, overlays, outgoing, pins);
                     draw.Charge(view);
-                    var encoded = renderer.Encode(view, movie ? "jpeg" : "png", 90, ct);
-                    if (avi != null) avi.Append(encoded);
-                    else Write(stage, FrameName(frame.Frame), encoded);
+                    if (avi != null) avi.Append(renderer.Encode(view, "jpeg", 90, ct));
+                    else
+                    {
+                        var name = FrameName(frame.Frame);
+                        var fingerprint = Fingerprint(view, pins, renderer);
+                        fingerprints.Add(name, fingerprint);
+                        var cached = reuse(name, fingerprint);
+                        if (cached != null) reused++;
+                        Write(stage, name, cached ?? renderer.Encode(view, "png", 90, ct));
+                    }
                     previous = image;
                 }
                 avi?.Complete();
@@ -72,25 +83,15 @@ public sealed partial class DesignService
                 }
             }
             if (!movie && wave != null) Write(stage, "audio.wav", wave);
-            var index = JsonSerializer.SerializeToUtf8Bytes(new
-            {
-                version = 1,
-                source = revision,
-                options.Mode,
-                film.Width,
-                film.Height,
-                film.Fps,
-                start = frames[0].Frame,
-                count = frames.Length,
-                audioSamples = wave == null ? 0 : (wave.Length - 44) / 2,
-                warning = movie ? warning : null,
-                files = hashes
-            }, JsonSyntax.Strict);
+            var index = JsonSerializer.SerializeToUtf8Bytes(new MasterIndex(1, revision, options.Mode,
+                film.Width, film.Height, film.Fps, frames[0].Frame, frames.Length, wave == null ? 0 : (wave.Length - 44) / 2,
+                hashes, movie ? null : fingerprints, movie ? warning : null), JsonSyntax.Strict);
+            if (index.Length > 524288) throw AssetManifest.Limit("master index bytes", 524288);
             Write(stage, "index.json", index);
             return hashes.Keys;
         });
         return new(new(hashes["index.json"], "", "pass", frames.Length, frames.Length, [],
-            new Dictionary<string, int> { ["frames"] = frames.Length, ["files"] = hashes.Count }, true,
+            new Dictionary<string, int> { ["frames"] = frames.Length, ["files"] = hashes.Count, ["reused"] = reused }, true,
             [], [], [], [], [], 0, null, output, [], ArtisticReview: movie ? warning : "Check the master before encoding."), null);
     }
 

@@ -88,6 +88,26 @@ internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Mo
         if (right * bottom > 4096 * 2160) throw AssetManifest.Limit("film input pixels", 4096 * 2160);
     }
 
+    private static Film Bind(Film film)
+    {
+        var templates = film.Templates ?? [];
+        if (templates.Count > 32) throw AssetManifest.Limit("film templates", 32);
+        if (templates.Any(t => t.Value == null || !JsonSyntax.Key().IsMatch(t.Key)))
+            throw Invalid("Use simple named templates.");
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        var shots = film.Shots.Select(shot =>
+        {
+            if (shot == null) throw Invalid("Expected a shot.");
+            if (shot.Template is not { } name) return shot with { FadeIn = shot.FadeIn ?? 0, FadeOut = shot.FadeOut ?? 0 };
+            if (!templates.TryGetValue(name, out var preset) || shot.Camera != null || shot.FadeIn != null || shot.FadeOut != null)
+                throw Invalid($"{shot.Key}: use one exact template name instead of camera or fades.");
+            used.Add(name);
+            return shot with { Camera = preset.Camera, FadeIn = preset.FadeIn, FadeOut = preset.FadeOut };
+        }).ToArray();
+        if (used.Count != templates.Count) throw Invalid("Remove unused film templates.");
+        return film with { Shots = shots };
+    }
+
     internal static FilmPlan Compile(Film film, FilmOptions options)
     {
         if (film.Width > 1920 || film.Height > 1920) throw AssetManifest.Limit("film output side", 1920);
@@ -99,6 +119,7 @@ internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Mo
             film.Shots.Length == 0 || film.Safe < 0 || film.Safe > (Math.Min(film.Width, film.Height) - 1) / 2 ||
             film.Freeze is < 2 or > 1800 || film.ChangePercent is < 1 or > 100)
             throw Invalid("Use film v1, HD canvas, fps 1..60 dividing 48000, 1..64 shots, safe inset, freeze 2..1800 and changePercent 1..100.");
+        film = Bind(film);
         var frames = new List<FilmFrame>();
         var names = new HashSet<string>(StringComparer.Ordinal);
         void Name(string key)
@@ -113,7 +134,7 @@ internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Mo
             if (shot.Length > 1800 - frames.Count) throw AssetManifest.Limit("film frames", 1800);
             Name(shot.Key);
             CheckCamera(shot);
-            if (shot.FadeIn is < 0 or 1 || shot.FadeOut is < 0 or 1 || (long)shot.FadeIn + shot.FadeOut > shot.Length)
+            if (shot.FadeIn is < 0 or 1 || shot.FadeOut is < 0 or 1 || (long?)shot.FadeIn + shot.FadeOut > shot.Length)
                 throw Invalid($"{shot.Key}: use disjoint fades of at least two frames or zero.");
             if (shot.Frames != null)
                 foreach (var (key, pin) in shot.Frames)
@@ -156,6 +177,9 @@ internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Mo
         foreach (var cue in film.Audio ?? [])
         {
             if (cue == null || cue.Start < 0 || cue.Start >= frames.Count) throw Invalid("Place each audio cue within the film.");
+            if (cue.Gain is < 0 or > 2000 || cue.FadeIn < 0 || cue.FadeOut < 0 ||
+                !film.Mix && (cue.Gain != 1000 || cue.FadeIn != 0 || cue.FadeOut != 0))
+                throw Invalid("Use mix:true for gain 0..2000 and nonnegative audio fades.");
             Name(cue.Key);
         }
         if (options.Start < 0 || options.Start >= frames.Count ||

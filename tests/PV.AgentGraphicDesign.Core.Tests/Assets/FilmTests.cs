@@ -37,12 +37,98 @@ public sealed class FilmTests : IDisposable
             """)!.AsObject();
     }
 
-    private DesignReport Run(string? output = null, string? options = null, CancellationToken ct = default)
+    private DesignReport Run(string? output = null, string? options = null, CancellationToken ct = default,
+        string? previous = null, string? expected = null)
     {
         var source = At("test.film.json");
         File.WriteAllText(source, _film.ToJsonString());
         return new DesignService(_fonts, new SkiaRenderer()).Run(new("film", source,
+            Previous: previous == null ? null : At(previous), Expected: expected,
             Output: output == null ? null : At(output), Input: options == null ? null : JsonSerializer.Deserialize<JsonElement>(options)), ct).Report;
+    }
+
+    [Fact]
+    public void TemplatesAreBoundOnceByExactNameAndValidatedForEveryUse()
+    {
+        _film["templates"] = JsonNode.Parse("""{"Open":{"fadeIn":2}}""");
+        var first = _film["shots"]![0]!;
+        var second = _film["shots"]![1]!;
+        first["template"] = "Open";
+        second["template"] = "Open";
+        Assert.Equal("pass", Run().Verdict);
+        second["template"] = "open";
+        Assert.Throws<DocumentEngineException>(() => Run());
+        second["template"] = "Open";
+        second["fadeOut"] = 0;
+        Assert.Throws<DocumentEngineException>(() => Run());
+        second.AsObject().Remove("fadeOut");
+        _film["templates"]!["Open"]!["fadeIn"] = 3;
+        Assert.Throws<DocumentEngineException>(() => Run());
+        second.AsObject().Remove("template");
+        first.AsObject().Remove("template");
+        Assert.Throws<DocumentEngineException>(() => Run());
+    }
+
+    [Fact]
+    public void IncrementalFramesMatchColdAndNeverBypassInputVerification()
+    {
+        const string frames = """{"mode":"frames"}""";
+        var original = Run("first", frames);
+        DesignReport Increment(string output, string? digest = null) =>
+            Run(output, frames, previous: "first", expected: digest ?? original.Revision);
+        Assert.Throws<DocumentEngineException>(() => Increment("stale", new string('0', 64)));
+        Assert.Equal(6, Increment("copy").Counts["reused"]);
+        _film["overlays"]![0]!["x"] = 4;
+        var result = Increment("warm");
+        Assert.Equal(4, result.Counts["reused"]);
+        Assert.Equal(Run("cold", frames).Revision, result.Revision);
+        Assert.Throws<DocumentEngineException>(() => Run("bad", frames, previous: "first"));
+        Assert.Throws<DocumentEngineException>(() => Run("bad", """{"mode":"avi"}""", previous: "first", expected: original.Revision));
+        Assert.Throws<DocumentEngineException>(() => Increment("first/child"));
+        File.WriteAllBytes(At("first/frame-0003.png"), [0]);
+        Assert.Throws<DocumentEngineException>(() => Increment("bad"));
+        File.Delete(At("first/frame-0003.png"));
+        File.CreateSymbolicLink(At("first/frame-0003.png"), At("copy/frame-0003.png"));
+        Assert.Throws<DocumentEngineException>(() => Increment("bad"));
+        File.Delete(At("first/frame-0003.png"));
+        File.Copy(At("copy/frame-0003.png"), At("first/frame-0003.png"));
+        File.WriteAllBytes(At("black.png"), [0]);
+        Assert.Throws<DocumentEngineException>(() => Increment("bad"));
+        Assert.False(Directory.Exists(At("bad")));
+        Assert.Empty(Directory.GetDirectories(_root, ".agd-*"));
+    }
+
+    [Fact]
+    public void MixUsesSampleEndpointsAndRejectsClippingOutsideTheSlice()
+    {
+        var data = new byte[44 + 6400];
+        Convert.FromHexString("524946462419000057415645666D7420100000000100010080BB000000770100020010006461746100190000").CopyTo(data, 0);
+        for (int i = 44; i < data.Length; i += 2)
+            System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(i), -20001);
+        var sound = Pin("pulse.wav", data);
+        _film["audio"] = JsonNode.Parse($$$"""
+            [{"key":"bed","start":1,"sound":{{{sound}}},"gain":500},
+             {"key":"hit","start":1,"sound":{{{sound}}},"gain":500,"fadeIn":1,"fadeOut":1}]
+            """);
+        Assert.Throws<DocumentEngineException>(() => Run());
+        _film["mix"] = true;
+        var original = Run("audio", """{"mode":"frames"}""");
+        var wave = File.ReadAllBytes(At("audio/audio.wav"));
+        int Value(int sample) => BitConverter.ToInt16(wave, 44 + 2 * (1600 + sample));
+        Assert.Equal(0, Value(-1));
+        Assert.Equal(-10001, Value(0));
+        Assert.Equal(-20002, Value(1599));
+        Assert.Equal(-20002, Value(1600));
+        Assert.Equal(-10001, Value(3199));
+        Assert.Equal(0, Value(3200));
+        _film["audio"]![1]!["gain"] = 1000;
+        Assert.Equal(6, Run("mixed", """{"mode":"frames"}""", previous: "audio", expected: original.Revision).Counts["reused"]);
+        Assert.NotEqual(wave, File.ReadAllBytes(At("mixed/audio.wav")));
+        _film["audio"]![1]!["gain"] = 2000;
+        Assert.Throws<DocumentEngineException>(() => Run("bad", """{"mode":"frames","start":4}"""));
+        _film["audio"]![1]!["gain"] = 10;
+        _film["audio"]![1]!["fadeIn"] = int.MaxValue;
+        Assert.Throws<DocumentEngineException>(() => Run());
     }
 
     [Fact]

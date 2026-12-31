@@ -17,7 +17,7 @@ public sealed partial class DesignService
     private DesignResult FilmReview(DesignRequest request, CancellationToken ct)
     {
         if (!request.Source.EndsWith(".film.json", StringComparison.Ordinal) || request.Target != null ||
-            request.Edits != null || request.Previous != null || request.Expected != null ||
+            request.Edits != null || (request.Previous == null) != (request.Expected == null) ||
             request.Preview || request.Compare != null || request.Widths != null || request.Themes != null || request.States != null ||
             renderer is not IPresentationRenderer presentation)
             throw Invalid("Use film FILE.film.json with optional -o NEW. See guide film.");
@@ -27,6 +27,8 @@ public sealed partial class DesignService
         var root = Path.GetDirectoryName(source)!;
         var bytes = AtomicDocumentFile.ReadAllBytesBounded(source, 524288, ct);
         var options = request.Input?.Deserialize<FilmOptions>(JsonSyntax.Strict) ?? new();
+        if (request.Previous != null && options.Mode != "frames")
+            throw Invalid("Use previous and its independently retained expected index digest only with frames.");
         var plan = FilmPlan.Compile(Read<Film>(bytes), options);
         var film = plan.Source;
         if (options.Mode is not ("review" or "avi" or "frames") || options.Mode != "review" && request.Output == null)
@@ -64,14 +66,15 @@ public sealed partial class DesignService
             budget -= (long)image.Width * image.Height;
             return image;
         }
-        var wave = FilmSound.Track(plan, pin => Load(pin, ".wav"));
+        var wave = FilmSound.Track(plan, pin => Load(pin, ".wav"), ct);
         long overlayPixels = 16_777_216;
         var overlays = new Dictionary<FilmOverlay, RgbaImage>();
         foreach (var overlay in film.Overlays ?? [])
             overlays.Add(overlay, Image(overlay.Image, ref overlayPixels) ?? throw Invalid($"Missing overlay {overlay.Key}."));
 
         if (options.Mode != "review")
-            return ProduceFilm(plan, options, request.Output!, pin => Image(pin, ref pixels), overlays, wave, presentation, Hash(bytes), paths, ct);
+            return ProduceFilm(plan, options, request.Output!, pin => Image(pin, ref pixels), overlays, wave, presentation,
+                Hash(bytes), ReadMaster(request, paths, ct), paths, ct);
 
         var files = new Dictionary<string, byte[]>();
         var rows = new List<FrameCheck>();
@@ -185,14 +188,14 @@ public sealed partial class DesignService
         double w = crop.Width * scale, h = crop.Height * scale;
         var shot = exposure.Shot;
         var opacity = 255;
-        if (exposure.Local < shot.FadeIn) opacity = 255 * exposure.Local / (shot.FadeIn - 1);
+        if (shot.FadeIn is int fadeIn && exposure.Local < fadeIn) opacity = 255 * exposure.Local / (fadeIn - 1);
         int left = shot.Length - 1 - exposure.Local;
-        if (left < shot.FadeOut) opacity = 255 * left / (shot.FadeOut - 1);
+        if (shot.FadeOut is int fadeOut && left < fadeOut) opacity = 255 * left / (fadeOut - 1);
         return new(image, crop, clip, (film.Width - w) / 2, (film.Height - h) / 2, w, h, Opacity: (byte)opacity);
     }
 
     private static Presentation Compose(Film film, FilmFrame exposure, RgbaImage image,
-        Dictionary<FilmOverlay, RgbaImage> overlays, RgbaImage? outgoing)
+        Dictionary<FilmOverlay, RgbaImage> overlays, RgbaImage? outgoing, List<string>? pins = null)
     {
         var canvas = new PixelBox(0, 0, film.Width, film.Height);
         var plates = new List<DrawPlate>();
@@ -202,13 +205,16 @@ public sealed partial class DesignService
             var reveal = film.Width * exposure.Local / (wipe.Length - 1);
             var right = wipe.Direction == "right";
             plates.Add(BasePlate(film, prior, outgoing!, new(right ? reveal : 0, 0, film.Width - reveal, film.Height)));
+            pins?.Add(prior.Image!.Sha256);
             plates.Add(BasePlate(film, exposure, image, new(right ? 0 : film.Width - reveal, 0, reveal, film.Height)));
         }
         else plates.Add(BasePlate(film, exposure, image, canvas));
+        pins?.Add(exposure.Image!.Sha256);
         foreach (var (overlay, layer) in overlays)
             if (exposure.Frame >= overlay.Start && exposure.Frame < overlay.Start + overlay.Length)
             {
                 var position = exposure.Position(overlay);
+                pins?.Add(overlay.Image.Sha256);
                 plates.Add(new(layer, new(0, 0, layer.Width, layer.Height), canvas,
                     position.X, position.Y, overlay.Width, overlay.Height, Opacity: position.Opacity));
             }
