@@ -66,6 +66,38 @@ public sealed class SemanticDesignTests : IDisposable
     }
 
     [Fact]
+    public void ImplicitZeroSpacingMatchesExplicitZeroButReportsNonzeroDrift()
+    {
+        var source = DesignCatalog.Example.Replace("\"row\":", "\"components\":{\"offer\":{\"defaults\":{}}},\"row\":")
+            .Replace("\"card\":", "\"use\":\"offer\",\"card\":");
+        var reference = Path.Combine(_root, "other.design.json");
+        File.WriteAllText(ThemeFile, DesignCatalog.Night.Replace("\"space.sm\":12", "\"space.none\":0,\"space.sm\":12")
+            .Replace(",\"padding\":\"space.md\",\"gap\":\"space.sm\",\"radius\":\"space.sm\"", ""));
+        File.WriteAllText(Source, source);
+        const string style = """{"gap":"space.none","padding":"space.none","radius":"space.none"}""";
+        File.WriteAllText(reference, source.Replace("{}", style));
+        var review = new DesignRequest("review", Source, Compare: [reference]);
+        Assert.Equal("pass", Service.Run(review).Report.Verdict);
+        File.WriteAllText(reference, source.Replace("{}", style.Replace("space.none", "space.sm")));
+        var drift = Service.Run(review).Report.Counts;
+        foreach (var rule in new[] { "reference.gap", "reference.padding", "reference.radius" })
+            Assert.Equal(3, drift[rule]);
+    }
+
+    [Theory]
+    [InlineData("{\"defaults\":{\"gap\":null}}")]
+    [InlineData("{\"defaults\":{},\"variants\":null}")]
+    [InlineData("{\"defaults\":{},\"variants\":{\"unused\":{\"bodyType\":null}}}")]
+    public void ExplicitNullComponentFieldsCannotBeSaved(string definition)
+    {
+        var target = Path.Combine(_root, "null.design.json");
+        var source = DesignCatalog.Example.Replace("\"row\":", "\"components\":{\"offer\":" + definition + "},\"row\":");
+        var request = new DesignRequest("create", target, Input: JsonSerializer.Deserialize<JsonElement>(source));
+        Assert.Throws<JsonException>(() => Service.Run(request));
+        Assert.False(File.Exists(target));
+    }
+
+    [Fact]
     public void EquivalentColorAndTypeSpellingsMatchTheReference()
     {
         var other = Path.Combine(_root, "other.design.json");

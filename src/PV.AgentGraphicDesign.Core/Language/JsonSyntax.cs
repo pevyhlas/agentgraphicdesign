@@ -42,9 +42,19 @@ public sealed partial class JsonSyntax : IDesignSyntax
                 !n.TryGetInt32(out var d) || d is < 1 or > 4096))
             throw new JsonException("canvas: expected [width,height] in 1..4096.");
         int count = 0;
-        var components = root.TryGetProperty("components", out var definitions)
-            ? definitions.Deserialize<Dictionary<string, Component>>(Strict) ?? throw new JsonException("Missing components.")
-            : [];
+        Dictionary<string, Component> components = [];
+        if (root.TryGetProperty("components", out var definitions))
+        {
+            // Optional style keys may be absent. No component field accepts an explicit null.
+            static void CheckPresence(JsonElement value)
+            {
+                if (value.ValueKind == JsonValueKind.Null) throw new JsonException("Omit unset component properties.");
+                if (value.ValueKind == JsonValueKind.Object)
+                    foreach (var field in value.EnumerateObject()) CheckPresence(field.Value);
+            }
+            CheckPresence(definitions);
+            components = definitions.Deserialize<Dictionary<string, Component>>(Strict) ?? throw new JsonException("Missing components.");
+        }
         if (components.Count > 32) throw new JsonException("Expected at most 32 components.");
         foreach (var (name, component) in components)
         {

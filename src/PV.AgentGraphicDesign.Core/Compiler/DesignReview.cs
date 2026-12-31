@@ -47,7 +47,8 @@ internal static class DesignReview
             foreach (var field in item.Effective.Keys.Union(other.Effective.Keys).Order(StringComparer.Ordinal))
             {
                 string Value(Binding node) => node.Effective.TryGetValue(field, out var token)
-                    ? JsonSerializer.SerializeToElement(token).GetProperty("value").GetRawText() : "unset";
+                    ? JsonSerializer.SerializeToElement(token).GetProperty("value").GetRawText()
+                    : field is "gap" or "padding" or "radius" ? "0" : "unset";
                 if (Value(item) != Value(other))
                     yield return new(item.Target, "reference." + field, Value(other), Value(item), item.Source, Case: label);
             }
