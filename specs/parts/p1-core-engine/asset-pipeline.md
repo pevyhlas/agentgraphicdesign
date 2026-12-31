@@ -14,6 +14,14 @@ and the [asset pipeline guide](../../../docs/asset-pipeline.md).
 
 ## Behaviors
 
+Selected previews share the P1.B-21 producer path and occurrence budgets.
+The workflow maps exact runtime names to manifest outputs. Trace reports
+declared dependencies, including other outputs of shared sources. Stage
+retains sprite order, renders selected direct routes in memory and publishes
+a detached comparison directory, disjoint from generated and baseline trees.
+Full inventory checks remain separate. See `WorkflowTests` and the
+[workflow guide](../../../docs/agent-guide.md#trace-and-stage-assets).
+
 - **P1.B-21 Declared outputs only**: build writes only the outputs the manifest declares, each
   published atomically per file; check never writes; outputs no longer declared are reported,
   never pruned. Before publishing, build checks that the union of existing entries and

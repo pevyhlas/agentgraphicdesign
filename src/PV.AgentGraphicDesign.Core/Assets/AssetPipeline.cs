@@ -48,10 +48,18 @@ public sealed class AssetPipeline
     public Task<AssetPipelineResult> CheckRuntimeAsync(string manifestPath, string runtimeRoot, CancellationToken ct = default) =>
         RunCoreAsync(manifestPath, true, runtimeRoot ?? throw new ArgumentNullException(nameof(runtimeRoot)), ct);
 
-    private async Task<AssetPipelineResult> RunCoreAsync(string manifestPath, bool check, string? runtimeRoot, CancellationToken ct)
+    // A selected preview uses the same planner, producer and budgets, with a detached memory sink.
+    // The full check below owns orphan detection and published-output comparison.
+    internal sealed record Preview(AssetManifest Manifest, Dictionary<string, byte[]> Files, AssetPathPolicy Paths);
+
+    internal Task<AssetPipelineResult> PreviewAsync(string manifestPath, Preview preview, CancellationToken ct) =>
+        RunCoreAsync(manifestPath, true, null, ct, preview);
+
+    private async Task<AssetPipelineResult> RunCoreAsync(string manifestPath, bool check, string? runtimeRoot, CancellationToken ct,
+        Preview? preview = null)
     {
         ct.ThrowIfCancellationRequested();
-        var paths = _pathPolicyFactory();
+        var paths = preview?.Paths ?? _pathPolicyFactory();
         try
         {
             if (string.IsNullOrWhiteSpace(manifestPath))
@@ -63,7 +71,7 @@ public sealed class AssetPipeline
             AssetPaths.Inspect(manifestPath, directory: false, required: true, PlatformCapability.AssetPipeline, ct);
             paths.Check(manifestPath, ct);
             var directory = Path.GetDirectoryName(manifestPath)!;
-            var manifest = AssetManifest.Parse(await ReadBoundedAsync(manifestPath, MaxManifestBytes, ct));
+            var manifest = preview?.Manifest ?? AssetManifest.Parse(await ReadBoundedAsync(manifestPath, MaxManifestBytes, ct));
             var outputRoot = AssetPaths.Resolve(directory, manifest.OutputRoot);
             if (runtimeRoot != null)
             {
@@ -152,8 +160,8 @@ public sealed class AssetPipeline
                 plans.Add(new PlannedAsset(sources, output, format, entry.Sprite, entry.Options, fonts));
             }
 
-            var inventory = AssetPaths.Inventory(outputRoot, PlatformCapability.AssetPipeline, ct,
-                check ? [] : outputComponents.Values);
+            var inventory = preview == null ? AssetPaths.Inventory(outputRoot, PlatformCapability.AssetPipeline, ct,
+                check ? [] : outputComponents.Values) : null;
             var generated = new List<byte[]>();
             var sourceGroups = new List<IReadOnlyList<AssetSource>>();
             var diagnostics = new List<AssetPipelineDiagnostic>();
@@ -252,7 +260,12 @@ public sealed class AssetPipeline
                 var output = plans[index].Output;
                 paths.CheckOutputAliases(directory, output, ct);
                 var status = "missing";
-                if (inventory.Contains(output))
+                if (preview != null)
+                {
+                    preview.Files.Add(Portable(output), generated[index]);
+                    status = "preview";
+                }
+                else if (inventory!.Contains(output))
                 {
                     AssetPaths.Inspect(output, directory: false, required: true, PlatformCapability.AssetPipeline, ct);
                     var expected = generated[index];
@@ -280,7 +293,7 @@ public sealed class AssetPipeline
                 }
                 identities.Add(new(sourceGroups[index], Portable(output), digest, observed));
             }
-            foreach (var orphan in inventory.Where(path => !plans.Any(plan => plan.Output == path)).Order(StringComparer.Ordinal))
+            foreach (var orphan in (inventory ?? []).Where(path => !plans.Any(plan => plan.Output == path)).Order(StringComparer.Ordinal))
                 files.Add(new AssetFileResult(PlatformPaths.RelativePath(directory, orphan).Replace(Path.DirectorySeparatorChar, '/'), "unexpected"));
 
             if (!check)

@@ -30,6 +30,7 @@ public static class DesignCatalog
             capabilities = new
             {
                 sources = new[] { ".design.json", ".agd.json" },
+                workflow = "setup for build requirements, trace/stage .workflow.json for selected manifest previews, link for pinned PNG copies",
                 output = "PNG, 1..4x, optional slice margins",
                 capture = "Equal-size noninterlaced RGB8 or RGBA8 PNG screenshots",
                 delivery = ".delivery.json: check/export compositions, WebP/JPEG, boards, paired comparisons, offline gallery and PNG legibility",
@@ -39,6 +40,16 @@ public static class DesignCatalog
         };
         if (!Skills.TryGetValue("agd-" + topic, out var instructions))
             throw new System.Text.Json.JsonException("Unknown topic. Read agd design guide index.");
+        if (topic == "workflow") return new
+        {
+            instructions,
+            requirements = Json("""{"version":1,"tool":"agd","requires":["assets.trace","assets.stage","image.link"]}"""),
+            workflow = Json("""
+                {"version":1,"manifest":"assets.json","routes":{"ui/mark.png":"generated/mark.png"},
+                "groups":{"icons":["ui/mark.png"]},"baseline":"installed","recipes":{"mark.agd.json":"mark artwork"}}
+                """),
+            manifest = Json("""{"version":1,"outputRoot":"generated","assets":[{"source":"mark.agd.json","output":"generated/mark.png"}]}""")
+        };
         if (topic == "project") return new
         {
             instructions,
@@ -93,6 +104,7 @@ public static class DesignCatalog
         """;
     public static readonly IReadOnlyDictionary<string, string> Skills = new Dictionary<string, string>
     {
+        ["agd-workflow"] = "Find a shipped asset and stage a selected comparison. Read guide target workflow. Run setup with project requirements; compare package and revision with trusted pins. Save workflow and manifest beside the sources. Trace ui.workflow.json with target ui/mark.png, group:icons or source:mark.agd.json. Check routes, shared dependencies and recipe labels before editing a copy. Stage the same selection with output set to a new directory. Inspect index.json, PNG sheets and diagnostics. External outputs need their own producer. Run full assets check separately. For a verified RGBA8 PNG use link with target icons.mark, expected set to the independent PNG SHA-256 and a fresh output. Inspect the proposed design.assets.json before adoption.",
         ["agd-delivery"] = "Compose rendered artwork and export responsive images. Get the recipe with design action guide, target delivery. Save recipe as site.delivery.json beside a verified RGBA8 mark.png. Replace PIN with its lowercase SHA-256. Run check, then export with output set to a fresh folder. Read index.json for srcset, imageSet and board cells. Set gallery to a title for offline index.html. On PNG groups use analyze:[\"#fff\",\"#181818\"] for silhouette and contrast advisories. Inspect small sizes by eye. Layers paint in order; fit contain, cover or circle. Use screenshot:true only for review inputs. Add comparisons:{\"phone.dark\":{\"reference\":\"approved\",\"actual\":\"current\"}} with pinned input names. Resolve drift before exporting. Use project for incremental PNGs and CLI assets build/check for manifest batches up to 512 documents.",
         ["agd-project"] = "Build asset families from an existing project. Use design with action guide and target project for examples. Save project, system, design and theme as ui.project.json, common.system.json, shop.design.json and night.theme.json. Inspect ui.project.json; impact with target components.notice or a project-relative file path. Build with output first. Keep the returned revision independently. After edits diff with previous:first and expected:<revision>, then build with those fields and output second. Damaged PNGs fail diff; build into a fresh directory to repair. If the index changed, omit both fields for a cold build. A target such as controls.shop builds only that subset. Review all affected states.",
         ["agd-capture"] = "Measure runtime PNG changes. Send design {\"action\":\"capture\",\"source\":\"actual.png\",\"compare\":[\"approved.png\"],\"preview\":true}. Read cases and inspect the first failing crop. For named regions set input to " + CaptureExample +

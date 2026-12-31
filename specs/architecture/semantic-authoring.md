@@ -2,6 +2,9 @@
 
 ## Production iteration
 
+P1.2 maps routes to [selected previews](../parts/p1-core-engine/asset-pipeline.md).
+`link` verifies detached copies. Proposed .7 contextual review precedes video.
+
 R-14: [delivery recipes](../../docs/delivery.md) turn pinned rendered RGBA
 inputs into presentation exports. Core checks PNG bytes, compiles placements,
 budgets, labels and conditions, and measures supplied screenshot pairs at

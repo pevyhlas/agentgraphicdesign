@@ -6,10 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Unreleased
 
-Candidate builds report version `1.0.0-experimental.5` followed by `+<commit>`; quote the
+Candidate builds report version `1.0.0-experimental.6` followed by `+<commit>`; quote the
 full `agd --version` string when reporting a problem.
 
 ### Changed
+
+- Experimental.6: [check build requirements, trace runtime paths and stage
+  selected previews](docs/agent-guide.md#trace-and-stage-assets). Prepare
+  a strict PNG copy and proposed pin with `design link`. CLI and MCP share
+  these actions and the `agd-workflow` Skill.
 
 - Experimental.5: rebuild according to resolved shared properties and referenced
   image pins. Full dependency files still guard edits. Add optional offline

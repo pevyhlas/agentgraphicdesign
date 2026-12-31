@@ -20,7 +20,7 @@ public sealed class CapabilitiesTools(PathConfinement confinement)
         platform = PlatformProfile.Current.ToCapabilitiesJson(),
         tools = Program.GetToolNames().ToArray(),
         templates = DocumentTemplates.All.Select(template => template.Id).ToArray(),
-        formats = new { vector = 1, nativePixels = 1, providedArtifact = 1, semanticDesign = 1, artwork = 1, sprite = 1, project = 1, designSystem = 1, delivery = 1 },
+        formats = new { vector = 1, nativePixels = 1, providedArtifact = 1, semanticDesign = 1, artwork = 1, sprite = 1, project = 1, designSystem = 1, delivery = 1, workflow = 1 },
         guide = new { action = "guide", target = "index" },
         domains = new
         {
@@ -29,6 +29,7 @@ public sealed class CapabilitiesTools(PathConfinement confinement)
             animation = PlatformProfile.Current.GateAdmits(PlatformCapability.NativePixels),
             proceduralArtwork = PlatformProfile.Current.GateAdmits(PlatformCapability.NativePixels),
             projectBuild = PlatformProfile.Current.GateAdmits(PlatformCapability.AssetPipeline),
+            assetWorkflow = PlatformProfile.Current.GateAdmits(PlatformCapability.AssetPipeline),
             captureReview = PlatformProfile.Current.GateAdmits(PlatformCapability.AssetPipeline),
             delivery = PlatformProfile.Current.GateAdmits(PlatformCapability.AssetPipeline),
             tiles = false,

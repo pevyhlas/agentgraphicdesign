@@ -48,6 +48,12 @@ public sealed class PathConfinement
             return PathConfinementResult.Fail($"Path exceeds the {MaxPathLength} character limit");
         }
 
+        // FullPath would erase the parent component, including a possible link/.. pair.
+        if (userPath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Contains(".."))
+        {
+            return PathConfinementResult.Fail("Parent traversal is outside the permitted path syntax");
+        }
+
         try
         {
             var absolutePath = PlatformPaths.FullPath(Path.IsPathRooted(userPath)
