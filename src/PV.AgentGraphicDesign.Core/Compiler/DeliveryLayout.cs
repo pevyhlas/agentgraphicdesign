@@ -18,7 +18,7 @@ internal sealed class DeliveryLayout(IReadOnlyDictionary<string, RgbaImage> imag
         if (width is < 1 or > 8192 || height is < 1 or > 8192 || area > 8388608 ||
             (_area += area) > 33554432 || (_work += plates.Sum(p =>
                 (long)p.Pixels.Width * p.Pixels.Height + (long)p.Clip.Width * p.Clip.Height)) > 134217728)
-            throw Invalid("Delivery exceeds the pixel or sampling budget. Split the recipe.");
+            throw new DocumentEngineException(EngineErrors.ResourceLimit, "Delivery exceeds the pixel or sampling budget. Split the recipe.");
     }
 
     internal RgbaImage Image(string key) => images.TryGetValue(key, out var image) ? image : throw Invalid($"Unknown input {key}.");
@@ -54,8 +54,7 @@ internal sealed class DeliveryLayout(IReadOnlyDictionary<string, RgbaImage> imag
         var natural = first.Trim ? Bounds(first.Input, original).Box : new PixelBox(0, 0, original.Width, original.Height);
         var canvas = output.Canvas ?? [natural.Width, natural.Height];
         if (canvas is not [>= 1 and <= 8192, >= 1 and <= 8192]) throw Invalid("Use canvas [width,height] in 1..8192.");
-        double scale = (double)width / canvas[0];
-        int Pixels(int n) => (int)Math.Round(n * scale);
+        int Pixels(int n) => (int)Math.Round((double)(n * width) / canvas[0], MidpointRounding.ToEven);
         int height = Pixels(canvas[1]);
         var layers = new List<DrawPlate>();
         foreach (var layer in output.Layers)
@@ -84,7 +83,8 @@ internal sealed class DeliveryLayout(IReadOnlyDictionary<string, RgbaImage> imag
             };
             double w = crop.Width * factor, h = crop.Height * factor;
             if (layer.Fit == "circle") w = h = Math.Floor(w / 2) * 2;
-            if (Math.Min(w, h) < .5 || Math.Max(w, h) > 65536) throw Invalid("Layer scale outside presentation limits.");
+            if (Math.Min(w, h) < .5 || Math.Max(w, h) > 65536)
+                throw new DocumentEngineException(EngineErrors.ResourceLimit, "Layer scale outside presentation limits.");
             layers.Add(new(image, crop, clip, x + (clip.Width - w) * focus[0], y + (clip.Height - h) * focus[1], w, h));
         }
         var plates = layers.ToArray();

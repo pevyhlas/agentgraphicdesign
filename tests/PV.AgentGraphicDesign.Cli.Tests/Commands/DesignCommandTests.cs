@@ -6,6 +6,32 @@ namespace PV.AgentGraphicDesign.Cli.Tests.Commands;
 public sealed class DesignCommandTests : CommandTestBase
 {
     [Fact]
+    public void DeliveryDriftAndLimitReturnSeparateDiagnosticsWithoutPublication()
+    {
+        const string recipe = """
+            {"version":1,"inputs":{
+              "a":{"file":"a.png","sha256":"c7512d308e042047f4be9c8660cd263194eae6d6663fb6938b71a5091b58167e"},
+              "b":{"file":"b.png","sha256":"866bee3057ee5db1b5c615a3c2fecbbf578ce6ca2ab3ff220941b79a8d267401"}},
+             "comparisons":{"ui.hover":{"reference":"a","actual":"b"}},
+             "outputs":{"icon":{"layers":[{"input":"a"}],"widths":[32]}}}
+            """;
+        File.WriteAllBytes(Path.Combine(TestDir, "a.png"), Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGPgZGBgAAAAKQAKuJp7QQAAAABJRU5ErkJggg=="));
+        File.WriteAllBytes(Path.Combine(TestDir, "b.png"), Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGPgYGBgAAAAJQAJdWWCkwAAAABJRU5ErkJggg=="));
+        const string source = "check.delivery.json";
+        File.WriteAllText(Path.Combine(TestDir, source), recipe);
+        var drift = RunCommand("design", "export", source, "-o", "site");
+        Assert.Equal(1, drift.ExitCode);
+        Assert.Contains("changedPixels", drift.Output);
+        Assert.Contains("ui.hover", drift.Output);
+        Assert.False(Directory.Exists(Path.Combine(TestDir, "site")));
+        File.WriteAllText(Path.Combine(TestDir, source), recipe.Replace("[32]", "[4096]"));
+        var limit = RunCommand("design", "export", source, "-o", "site");
+        Assert.Equal(2, limit.ExitCode);
+        Assert.Contains("RESOURCE_LIMIT", limit.Output);
+        Assert.False(Directory.Exists(Path.Combine(TestDir, "site")));
+    }
+
+    [Fact]
     public void InstalledDeliveryGuideExportsResponsiveFiles()
     {
         var bytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP8z8Dwn4GBgQEADQUCAOAHawIAAAAASUVORK5CYII=");

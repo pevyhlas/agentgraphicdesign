@@ -38,11 +38,11 @@ public sealed partial class DesignService
                 throw Invalid($"{key}: expected a relative .png file and sha256.");
             var path = Resolve(AssetPaths.Resolve(root, pin.File));
             Probe(path, ct, paths);
-            var data = AtomicDocumentFile.ReadAllBytesBounded(path, 40 * 1024 * 1024, ct);
-            if ((encoded += data.Length) > 67108864) throw Invalid("Delivery inputs exceed 64 MiB.");
+            var data = AtomicDocumentFile.ReadAllBytesBounded(path, Math.Min(40 * 1024 * 1024, 67108864 - encoded), ct);
+            encoded += data.Length;
             if (Hash(data) != pin.Sha256) throw Invalid($"{key}: SHA-256 mismatch. Verify the input before updating the pin.");
-            var image = pin.Screenshot ? RuntimeReview.DecodeScreenshot(data, ct) : RuntimeReview.DecodeCapture(data, ct);
-            if ((decoded += (long)image.Width * image.Height) > 33554432) throw Invalid("Too many decoded pixels.");
+            var image = RuntimeReview.Decode(data, ct, pin.Screenshot, 33554432 - decoded);
+            decoded += (long)image.Width * image.Height;
             images.Add(key, image);
         }
         var layout = new DeliveryLayout(images, ct);
@@ -56,7 +56,9 @@ public sealed partial class DesignService
             var expected = layout.Image(pair.Reference);
             var actual = layout.Image(pair.Actual);
             int area = expected.Width * expected.Height;
-            if (pair.Allow < 0 || pair.Allow > area || (compared += area) > 33554432) throw Invalid("Invalid allowance or comparison budget.");
+            if (pair.Allow < 0 || pair.Allow > area) throw Invalid("Invalid comparison allowance.");
+            if ((compared += area) > 33554432)
+                throw new DocumentEngineException(EngineErrors.ResourceLimit, "Comparison budget exceeded.");
             var delta = RuntimeReview.Compare(expected, actual, [new(0, 0, expected.Width, expected.Height)], pair.Tolerance, ct)[0];
             if (delta.ChangedPixels > pair.Allow)
                 findings.Add(new(key, "capture.pixels", $"at most {pair.Allow}", $"{delta.ChangedPixels}", pair.Actual));
@@ -83,11 +85,11 @@ public sealed partial class DesignService
                 foreach (var d in densities.Order())
                 {
                     int pixels = width * d;
-                    if (pixels > 8192) throw Invalid("Width times density exceeds 8192.");
+                    if (pixels > 8192) throw new DocumentEngineException(EngineErrors.ResourceLimit, "Width times density exceeds 8192.");
                     string file = $"{key}-{pixels}.{output.Format}";
                     if (byWidth.TryAdd(pixels, file))
                     {
-                        if (jobs.Count >= 128) throw Invalid("Use at most 128 rendition files.");
+                        if (jobs.Count >= 128) throw new DocumentEngineException(EngineErrors.ResourceLimit, "Use at most 128 rendition files.");
                         AssetPaths.Resolve(root, file);
                         jobs.Add(new(file, output.Format, output.Quality, layout.Compose(output, pixels)));
                     }
@@ -112,12 +114,13 @@ public sealed partial class DesignService
             if (renderer is not IPresentationRenderer presentation) throw Invalid("Renderer lacks presentation support.");
             var data = presentation.Encode(job.Plan, job.Format, job.Quality ?? 100, ct);
             if (data.Length > AssetPipeline.MaxAssetBytes || (total += data.Length) > AssetPipeline.MaxOutputBytes)
-                throw Invalid("Presentation byte budget exceeded.");
+                throw new DocumentEngineException(EngineErrors.ResourceLimit, "Presentation byte budget exceeded.");
             files.Add(new(job.File, job.Plan.Width, job.Plan.Height, job.Format, job.Quality, Hash(data), data.Length));
             if (export) payload.Add(job.File, data);
         }
         var index = JsonSerializer.SerializeToUtf8Bytes(new { version = 1, recipeSha256 = Hash(bytes), files, cases = rows }, JsonSyntax.Strict);
-        if (index.Length > 524288 || total + index.Length > AssetPipeline.MaxOutputBytes) throw Invalid("Delivery index exceeds budget.");
+        if (index.Length > 524288 || total + index.Length > AssetPipeline.MaxOutputBytes)
+            throw new DocumentEngineException(EngineErrors.ResourceLimit, "Delivery index exceeds budget.");
         var saved = export && findings.Count == 0;
         if (saved)
         {

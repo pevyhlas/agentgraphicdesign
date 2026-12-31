@@ -14,7 +14,8 @@ agd design export site.delivery.json -o ready
 jq '.cases, .files' ready/index.json
 ```
 
-In MCP, call `design` with `{"request":{"action":"guide","target":"delivery"}}`.
+In MCP, check `get_capabilities` for `formats.delivery:1` and `domains.delivery:true`.
+Call `design` with `{"request":{"action":"guide","target":"delivery"}}`.
 Save its `recipe` with the verified pin. Send `{"request":{"action":"check","source":"site.delivery.json"}}`
 and then `{"request":{"action":"export","source":"site.delivery.json","output":"ready"}}`.
 Both check and export render the same files and report the SHA-256 of the
@@ -26,7 +27,8 @@ directory under an existing parent. Use a new directory for the next run.
 The top level has `version:1`, `inputs` and at least one of `outputs`, `board`
 or `comparisons`. Use strict JSON and case-sensitive keys starting with a
 letter or underscore, then letters, digits, underscores or hyphens (ASCII,
-64 characters total). Output names must also be distinct ignoring case.
+64 characters total). Comparison names may join simple keys with dots, up
+to 256 characters total. Output names must also be distinct ignoring case.
 Use relative paths below the recipe, without links. Every input, even unused,
 has `file` and lowercase `sha256`. Use the original stored pixels; metadata
 including orientation is ignored and stripped. For supplied screenshots set

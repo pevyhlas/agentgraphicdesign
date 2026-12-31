@@ -71,6 +71,56 @@ public sealed class DeliveryTests : IDisposable
     }
 
     [Fact]
+    public void BudgetIsReservedBeforePixelDecodeAndAggregateSampling()
+    {
+        Pin("pixel", 1, 2, 3, 255);
+        var data = File.ReadAllBytes(At("pixel.png"));
+        Assert.Equal(1, RuntimeReview.Decode(data, default, false, 1).Width);
+        Assert.Equal(EngineErrors.ResourceLimit,
+            Assert.Throws<DocumentEngineException>(() => RuntimeReview.Decode(data, default, false, 0)).Code);
+        var recipe = Recipe("""
+            "outputs":{"large":{"layers":[{"input":"back"}],"widths":[4093,4094,4095,4096],"canvas":[4096,2048]},
+            "small":{"layers":[{"input":"back"}],"widths":[256]}}
+            """);
+        Assert.Equal(EngineErrors.ResourceLimit, Assert.Throws<DocumentEngineException>(() => Run(recipe)).Code);
+        Assert.False(Directory.Exists(At("out")));
+    }
+
+    [Fact]
+    public void HalfPixelEdgesAndHeightsRoundToEven()
+    {
+        var recipe = Recipe("""
+            "outputs":{"edge":{"layers":[{"input":"back","fit":"cover","rect":[0,0,90,90]}],"canvas":[100,90],"widths":[35]},
+            "half":{"layers":[{"input":"back"}],"canvas":[14,7],"widths":[29,115]}}
+            """);
+        Assert.True(Run(recipe).Saved);
+        RgbaImage Image(string file) => RuntimeReview.DecodeCapture(File.ReadAllBytes(At("out/" + file + ".png")));
+        var edge = Image("edge-35");
+        Assert.Equal(32, edge.Height);
+        Assert.Equal(255, edge.Alpha(31, 31));
+        Assert.Equal(0, edge.Alpha(32, 31));
+        Assert.Equal(14, Image("half-29").Height);
+        Assert.Equal(58, Image("half-115").Height);
+    }
+
+    [Fact]
+    public void CancellationDuringStagingLeavesNothingPublished()
+    {
+        using var cancel = new CancellationTokenSource();
+        string Resolve(string path)
+        {
+            if (Path.GetFileName(path) == "index.json" && Path.GetFileName(Path.GetDirectoryName(path))!.StartsWith(".agd-", StringComparison.Ordinal))
+                cancel.Cancel();
+            return path;
+        }
+        var recipe = Recipe(""" "outputs":{"a":{"layers":[{"input":"back"}],"widths":[16]}} """);
+        File.WriteAllText(At("ui.delivery.json"), recipe);
+        var service = new DesignService(_fonts, new SkiaRenderer(), Resolve);
+        Assert.Throws<OperationCanceledException>(() => service.Run(new("export", At("ui.delivery.json"), Output: At("out")), cancel.Token));
+        Assert.Empty(Directory.GetDirectories(_root));
+    }
+
+    [Fact]
     public void FocusClipsAndCircleUsesOnlyTheInsetArea()
     {
         var recipe = Recipe("""

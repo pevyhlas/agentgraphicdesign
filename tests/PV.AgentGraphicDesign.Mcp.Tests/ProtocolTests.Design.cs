@@ -9,6 +9,39 @@ namespace PV.AgentGraphicDesign.Mcp.Tests;
 public partial class ProtocolTests
 {
     [Fact]
+    public async Task DesignDeliveryDriftAndResourceLimitsBlockPublication()
+    {
+        await StartServerAsync();
+        await InitializeAsync();
+        const string source = "check.delivery.json";
+        var a = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGPgZGBgAAAAKQAKuJp7QQAAAABJRU5ErkJggg==");
+        var b = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGPgYGBgAAAAJQAJdWWCkwAAAABJRU5ErkJggg==");
+        File.WriteAllBytes(Path.Combine(_testDir, "a.png"), a);
+        File.WriteAllBytes(Path.Combine(_testDir, "b.png"), b);
+        async Task Failure(int size, params string[] expected)
+        {
+            var recipe = new
+            {
+                version = 1,
+                inputs = new
+                {
+                    a = new { file = "a.png", sha256 = Convert.ToHexStringLower(SHA256.HashData(a)) },
+                    b = new { file = "b.png", sha256 = Convert.ToHexStringLower(SHA256.HashData(b)) }
+                },
+                comparisons = new { hover = new { reference = "a", actual = "b" } },
+                outputs = new { icon = new { layers = new[] { new { input = "a" } }, widths = new[] { size } } }
+            };
+            File.WriteAllText(Path.Combine(_testDir, source), JsonSerializer.Serialize(recipe));
+            var result = await CallToolAsync("design", new { request = new { action = "export", source, output = "site" } });
+            Assert.True(result.GetProperty("isError").GetBoolean());
+            Assert.False(Directory.Exists(Path.Combine(_testDir, "site")));
+            foreach (var text in expected) Assert.Contains(text, result.GetRawText());
+        }
+        await Failure(32, "changedPixels", "hover");
+        await Failure(4096, "RESOURCE_LIMIT");
+    }
+
+    [Fact]
     public async Task DesignDeliveryGuideIsConfinedAndStable()
     {
         await StartServerAsync();
