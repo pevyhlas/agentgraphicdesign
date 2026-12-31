@@ -8,7 +8,7 @@ namespace PV.AgentGraphicDesign.Core.Compiler;
 
 public sealed partial class DesignService
 {
-    private sealed record Route(string Runtime, string Output, string[] Sources, string Status);
+    private sealed record Route(string Runtime, string Output, string[] Sources, string Status, bool CustomFonts);
     private sealed record Dependency(string Source, string? Recipe, bool Missing, string[] Outputs);
 
     private DesignResult SelectAssets(DesignRequest request, string source, AssetPathPolicy paths, CancellationToken ct)
@@ -103,7 +103,7 @@ public sealed partial class DesignService
             var output = workflow.Routes[runtime];
             if (!byOutput.TryGetValue(output, out var entry))
             {
-                routes.Add(new(runtime, output, [], "external"));
+                routes.Add(new(runtime, output, [], "external", false));
                 continue;
             }
             foreach (var name in entry.Sources)
@@ -112,9 +112,9 @@ public sealed partial class DesignService
                     dependencies.Add(name, new(name, workflow.Recipes?.GetValueOrDefault(name),
                         !Probe(Local(name), ct, paths, required: false), [.. uses[name]]));
             }
-            var status = entry.Sources.Any(s => dependencies[s].Missing) ? "missing" :
-                entry.Options.SystemFonts == true || entry.Options.FontDirs?.Length > 0 ? "customFonts" : "direct";
-            routes.Add(new(runtime, output, entry.Sources, status));
+            var customFonts = entry.Options.SystemFonts == true || entry.Options.FontDirs?.Length > 0;
+            var status = entry.Sources.Any(s => dependencies[s].Missing) ? "missing" : customFonts ? "customFonts" : "direct";
+            routes.Add(new(runtime, output, entry.Sources, status, customFonts));
             entries.Add(entry);
         }
         if (routes.Count == 0) throw Invalid("No runtime paths map to that source.");

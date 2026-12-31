@@ -83,7 +83,7 @@ public sealed partial class DesignService
             int? row = null;
             RegionReview? delta = null;
             var comparison = "bytesOnly";
-            if (extension == ".png")
+            if (extension == ".png" && (before == null || route.Runtime.EndsWith(".png", StringComparison.OrdinalIgnoreCase)))
             {
                 var original = before == null ? null : Decode(before);
                 var current = Decode(after);

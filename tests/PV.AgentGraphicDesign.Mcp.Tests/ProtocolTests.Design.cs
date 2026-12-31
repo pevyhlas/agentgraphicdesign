@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using PV.AgentGraphicDesign.Core;
 using PV.AgentGraphicDesign.Core.Compiler;
 using Xunit;
 
@@ -19,6 +20,8 @@ public partial class ProtocolTests
             File.WriteAllText(Path.Combine(_testDir, file), guide.GetProperty(key).GetRawText());
         var setup = ParseToolResult(await Run(new { action = "setup", source = "req.json" }));
         Assert.True(setup.GetProperty("cases")[0].GetProperty("pass").GetBoolean());
+        Directory.CreateDirectory(Path.Combine(_testDir, "sub"));
+        AssertWireError(await Run(new { action = "setup", source = "sub/../req.json" }), "PATH_ESCAPE");
         File.WriteAllText(Path.Combine(_testDir, "req.json"), """{"version":1,"tool":"agd","package":"old"}""");
         var mismatch = await Run(new { action = "setup", source = "req.json" });
         Assert.True(mismatch.GetProperty("isError").GetBoolean());
@@ -26,8 +29,22 @@ public partial class ProtocolTests
         const string source = "kit.workflow.json";
         var trace = ParseToolResult(await Run(new { action = "trace", source, target = "group:icons" }));
         Assert.Equal(1, trace.GetProperty("counts").GetProperty("missing").GetInt32());
-        Assert.True((await Run(new { action = "stage", source, output = "../escape" })).GetProperty("isError").GetBoolean());
-        Assert.True((await Run(new { action = "setup", source = "../req.json" })).GetProperty("isError").GetBoolean());
+        var engine = new DocumentEngine();
+        File.WriteAllText(Path.Combine(_testDir, "mark.agd.json"), engine.ToJson(engine.CreateDocument("mark", 16, 16)));
+        AssertWireError(await Run(new { action = "trace", source = "sub/../kit.workflow.json" }), "PATH_ESCAPE");
+        AssertWireError(await Run(new { action = "stage", source, output = "../escape" }), "PATH_ESCAPE");
+        AssertWireError(await Run(new { action = "stage", source, output = "sub/../review" }), "PATH_ESCAPE");
+        Assert.False(Directory.Exists(Path.Combine(_testDir, "review")));
+        AssertWireError(await Run(new { action = "setup", source = "../req.json" }), "PATH_ESCAPE");
+        var stage = ParseToolResult(await Run(new { action = "stage", source, output = "review" }));
+        var expected = stage.GetProperty("cases")[0].GetProperty("sha256").GetString();
+        const string image = "review/asset-001.png";
+        const string target = "icons.mark";
+        AssertWireError(await Run(new { action = "link", source = "sub/../" + image, target, expected, output = "copy" }), "PATH_ESCAPE");
+        AssertWireError(await Run(new { action = "link", source = image, target, expected, output = "sub/../copy" }), "PATH_ESCAPE");
+        Assert.False(Directory.Exists(Path.Combine(_testDir, "copy")));
+        ParseToolResult(await Run(new { action = "link", source = image, target, expected, output = "copy" }));
+        Assert.True(File.Exists(Path.Combine(_testDir, "copy", "image.png")));
     }
 
     [Fact]

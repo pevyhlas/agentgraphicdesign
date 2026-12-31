@@ -119,6 +119,41 @@ public sealed class WorkflowTests : IDisposable
     }
 
     [Fact]
+    public void MixedFormatsCompareBytesWhilePngPairsStillRequireValidPixels()
+    {
+        Write("assets.json", """
+            {"version":1,"outputRoot":"out","assets":[{"source":"icon.json","output":"out/a.png"},
+            {"source":"icon.json","output":"out/b.webp"},{"source":"icon.json","output":"out/c.png"}]}
+            """);
+        Write("kit.workflow.json", """
+            {"version":1,"manifest":"assets.json","baseline":"installed",
+            "routes":{"a.webp":"out/a.png","b.png":"out/b.webp","c.PNG":"out/c.png"},
+            "groups":{"icons":["a.webp","b.png","c.PNG"]}}
+            """);
+        var first = Run("stage", "group:icons", "first");
+        Assert.Equal(3, first.Changed.Length);
+        Directory.CreateDirectory(At("installed"));
+        File.Copy(At("first/asset-002.webp"), At("installed/a.webp"));
+        File.Copy(At("first/asset-001.png"), At("installed/b.png"));
+        File.Copy(At("first/asset-003.png"), At("installed/c.PNG"));
+        var result = Run("stage", "group:icons", "mixed");
+        Assert.Equal(["a.webp", "b.png"], result.Changed);
+        var rows = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(At("mixed/index.json"))).GetProperty("assets");
+        foreach (var index in new[] { 0, 1 })
+        {
+            Assert.Equal("bytesOnly", rows[index].GetProperty("comparison").GetString());
+            Assert.False(rows[index].TryGetProperty("sheet", out _));
+            Assert.Equal(rows[1 - index].GetProperty("sha256").GetString(), rows[index].GetProperty("baselineSha256").GetString());
+        }
+        Assert.Equal("rgba", rows[2].GetProperty("comparison").GetString());
+        Assert.Equal(0, rows[2].GetProperty("delta").GetProperty("changedPixels").GetInt32());
+        Assert.True(File.Exists(At("mixed/review-001.png")));
+        Write("installed/c.PNG", "damaged");
+        Assert.Throws<DocumentEngineException>(() => Run("stage", "group:icons", "refused"));
+        Assert.False(Directory.Exists(At("refused")));
+    }
+
+    [Fact]
     public void StrictSelectorsBudgetsAndCancellation()
     {
         Assert.Throws<DocumentEngineException>(() => Run("trace", "UI.png"));
@@ -127,6 +162,10 @@ public sealed class WorkflowTests : IDisposable
         Write("assets.json", Manifest.Replace("\"out/a.png\"", "\"out/a.png\",\"options\":{\"systemFonts\":true}"));
         Assert.Equal(1, Run("trace", "ui.png").Counts["customFonts"]);
         Assert.Throws<DocumentEngineException>(() => Run("stage", "ui.png", "preview"));
+        File.Delete(At("icon.json"));
+        var missing = JsonSerializer.SerializeToElement(Run("trace", "ui.png").Cases[0], JsonSerializerOptions.Web);
+        Assert.Equal("missing", missing.GetProperty("routes")[0].GetProperty("status").GetString());
+        Assert.True(missing.GetProperty("routes")[0].GetProperty("customFonts").GetBoolean());
         Write("kit.workflow.json", Workflow.PadRight(262145));
         Assert.Throws<DocumentEngineException>(() => Run("stage", "ui.png", "preview"));
         Assert.False(Directory.Exists(At("preview")));

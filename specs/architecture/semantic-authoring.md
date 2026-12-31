@@ -2,17 +2,9 @@
 
 ## Production iteration
 
-For existing manifests, D-08 keeps full checks separate from the selected
-workflow. P1.1 models project-owned routes. P1.2 resolves selection, labels
-and review plans, reusing P1 production and fresh publication. Under D-09,
-`link` independently verifies a pinned PNG and the sample equality of its
-proposed strict copy. Provenance describes observed transformations. No
-producer is required and neither admission nor existing design pins change.
-
-After experimental.6, proposed .7 contextual review covers screenshot
-matrices, difference overlays, actual-size readability, design consistency,
-unified offline galleries and actionable reports. Video production remains
-a later experiment. These plans do not close earlier review-analysis work.
+P1.2 resolves project-owned routes into [selected P1 previews](../parts/p1-core-engine/asset-pipeline.md#behaviors).
+Producer-neutral `link` verifies a detached PNG copy without changing admission or existing pins.
+Proposed .7 contextual review precedes any video pilot.
 
 R-14: [delivery recipes](../../docs/delivery.md) turn pinned rendered RGBA
 inputs into presentation exports. Core checks PNG bytes, compiles placements,

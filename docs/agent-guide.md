@@ -58,7 +58,8 @@ a unique output. Groups, recipe labels and baseline are optional. `trace`
 lists selected routes and, for each source, all its declared outputs. Select
 one exact runtime name, `source:mark.agd.json`, `group:icons` or omit the target
 for all routes. Trace lists missing sources, external steps (outputs outside
-the manifest) and requests for custom fonts. Labels identify recipes; the tool
+the manifest) and requests for custom fonts (`customFonts` stays visible
+even on a missing route). Labels identify recipes; the tool
 never runs them. Stage accepts direct routes with present sources and bundled
 fonts. It reads only the selected documents. Run `assets check` separately
 for complete validation and orphan detection.
@@ -67,8 +68,10 @@ Inspect `review/index.json`. Each numbered file maps to a runtime name and
 records source identities and output SHA-256. With `baseline:"installed"` the
 example compares `installed/ui/mark.png`. Status is `identical`, `different`,
 `missing` or `noBaseline`. Missing and different files appear in `changed`.
-Equal-size PNGs include changed RGBA pixel counts. Different dimensions are
-flagged and other formats compare bytes only. Each `review-NNN.png` shows
+When both filenames end in `.png`, equal-size images include changed RGBA
+pixel counts. Different dimensions are flagged. An invalid expected PNG
+stops staging. Mixed formats and other formats compare bytes only.
+Each `review-NNN.png` shows
 before on the left and after on the right, up to 12 pairs per page. Match
 the caption number to the asset filename or use the zero-based row in the
 index. Check diagnostics and inspect at actual size before adoption. Passing
@@ -84,7 +87,8 @@ share 64 MiB. Split large groups.
 
 MCP `design` takes `request`, for example
 `{"action":"stage","source":"ui.workflow.json","target":"group:icons","output":"review"}`.
-Paths stay inside the server workspace. Use `setup`, `trace` or `link` the
+Paths stay inside the server workspace and cannot contain `..` components.
+Use `setup`, `trace` or `link` the
 same way, passing `expected` for a link. Read the report in `data`.
 
 ### Prepare a linked PNG
