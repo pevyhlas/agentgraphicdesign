@@ -223,6 +223,38 @@ The agent flags inconsistent illustration style or hierarchy with named examples
 Keep that assessment separate from the machine verdict. A clean check does not
 establish that a new shield illustration belongs with the rest of the set.
 
+## Film review and production
+
+Keep v1 `.film.json` separate from sprite and vector documents. The
+syntax binds ordered, uniquely keyed shots at an integral rate dividing
+48,000. Each declares length independently of its PNG pins. A single
+still is an explicit hold. Sequences map zero-based frame numbers to
+relative paths and lowercase SHA-256. Missing slots are incomplete;
+changed pins, unsafe paths and malformed content refuse publication.
+Compare consecutive decoded samples within each sequence. Flag duplicates,
+freeze runs and large changes separately from intentional cuts. Report
+exact frame/time and selected moments in an offline storyboard and sheet.
+
+Compile frame ranges on an integer clock. Adjacent clips cut or fade
+through black. Composite pinned title and caption artwork in declared
+order with checked safe rectangles, linear position and opacity endpoints.
+Use the presentation renderer and document sampling and alpha behavior.
+Place canonical mono 48 kHz PCM16 WAV cues at exact frames; reject overlap,
+overrun and silent truncation. Publish a deterministic Motion JPEG AVI
+with explicit lossy warning and optional PCM, or numbered lossless PNGs
+and synchronized WAV for an independent editor. Record input revision,
+range and output hashes. No external executable dependency. A requested
+range renders the same frames and samples as slicing the complete output.
+
+Bound manifests to 512 KiB, 64 shots, 1,800 frames, 4K input and HD
+production, 32 overlays and 32 cues. Precharge aggregate decoded and
+drawn pixels, limit total bytes read and written, stream into private
+staging with cancellation checks, publish once to a new directory.
+Reuse the asset file gate and caller confinement for every source and
+destination. Return compact counts and bounded diagnostics. CLI and MCP
+share the operation. Capture, rights, acceptance and external encoding
+remain project responsibilities.
+
 ## Replaceable artwork producers
 
 `shop.rescue.icon` addresses a slot. Its value `icons.shield` addresses an asset

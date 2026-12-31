@@ -16,6 +16,9 @@ bounded steps (R-03, Q-03).
 
 ### Shared by both tools
 
+P4.B-02: `design film` and the design tool expose the same bounded
+film review, storyboard and explicit output modes. Discover via `agd-film`.
+
 P4.B-02: `design matrix` reports contextual regressions and missing cases.
 An explicit fresh output saves a diagnostic gallery even on a completed
 negative verdict. Invalid inputs never publish. Discover via `agd-matrix`.
