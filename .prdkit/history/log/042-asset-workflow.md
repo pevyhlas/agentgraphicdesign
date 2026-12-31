@@ -1,0 +1,1 @@
+- 2026-12-31 042-asset-workflow: Trace assets and stage detached comparisons and links — P1.B-21, P4.B-02 — Linux verified — #37 · **Tags**: production, setup
