@@ -42,8 +42,37 @@ public sealed class SemanticDesignTests : IDisposable
         Assert.Equal(source.Replace("\"defaults\":{\"gap\":\"space.sm\"}", "\"defaults\":{\"gap\":\"space.md\"}"), File.ReadAllText(Source));
         var next = Service.Run(new("uses", Source, "components.notice"));
         Assert.Equal(first.Report.Map.Select(m => m.Id), next.Report.Map.Select(m => m.Id));
-        Assert.Contains(next.Report.Findings, f => f.Target == "shop.recruit.title" && f.Rule == "color.role");
+        Assert.Contains(next.Report.Findings, f => f.Target == "shop.recruit.title" && f.Rule == "color.role" &&
+            f.Source == "/components/notice/variants/quiet/titleColor");
+        Assert.Contains(next.Report.Findings, f => f.Target == "shop.rescue" && f.Rule == "gap.role" &&
+            f.Source == "/components/notice/defaults/gap");
         Assert.Throws<DocumentEngineException>(() => Service.Run(change));
+    }
+
+    [Fact]
+    public void MaskedDefaultsAndUnusedVariantsAreCheckedBeforeSaving()
+    {
+        var source = DesignCatalog.Example.Replace("\"row\":", """
+            "components":{"offer":{"defaults":{"gap":"space.sm"},"variants":{"quiet":{"bodyType":"type.body"}}}},"row":
+            """).Replace("\"card\":", "\"use\":\"offer\",\"gap\":\"space.sm\",\"card\":");
+        File.WriteAllText(Source, source);
+        var revision = Check().Revision;
+        var request = new DesignRequest("edit", Source, Expected: revision,
+            Edits: [new("components.offer", new(Defaults: new(Gap: "ink.primary")))]);
+        Assert.Contains("/components/offer/defaults/gap", Assert.Throws<DocumentEngineException>(() => Service.Run(request)).Message);
+        Assert.Equal(source, File.ReadAllText(Source));
+        File.WriteAllText(Source, source.Replace("type.body", "space.sm"));
+        Assert.Contains("/variants/quiet/bodyType", Assert.Throws<DocumentEngineException>(() => Check()).Message);
+    }
+
+    [Fact]
+    public void EquivalentColorAndTypeSpellingsMatchTheReference()
+    {
+        var other = Path.Combine(_root, "other.design.json");
+        File.WriteAllText(other, DesignCatalog.Example.Replace("night", "other"));
+        File.WriteAllText(Path.Combine(_root, "other.theme.json"), DesignCatalog.Night.Replace("night", "other")
+            .Replace("#F9FAFB", "#f9fafb").Replace("\"weight\":700", "\"weight\":700,\"lineHeight\":1.3"));
+        Assert.Equal("pass", Service.Run(new("review", Source, Compare: [other])).Report.Verdict);
     }
 
     [Fact]
@@ -88,6 +117,26 @@ public sealed class SemanticDesignTests : IDisposable
     }
 
     private static JsonElement Sample(string name) => JsonSerializer.SerializeToElement(DesignCatalog.Guide).GetProperty(name);
+
+    [Fact]
+    public void FrameEditPreservesOtherBytesAndExportCannotOccupySourceLock()
+    {
+        var file = Path.Combine(_root, "clean.sprite.json");
+        var text = JsonSerializer.Serialize(Sample("sprite"), new JsonSerializerOptions { WriteIndented = true });
+        File.WriteAllText(file, text);
+        Assert.Throws<DocumentEngineException>(() => Service.Run(new("export", file, Output: file + ".lock")));
+        Assert.False(Directory.Exists(file + ".lock"));
+        if (LinuxX64)
+        {
+            var revision = Service.Run(new("inspect", file)).Report.Revision;
+            var edit = JsonSerializer.Deserialize<JsonElement>("""
+                [{"target":"idle.b","frame":{"key":"b","cel":"bright","ticks":14,"pivot":[24,24]}}]
+                """);
+            Service.Run(new("edit", file, Expected: revision, Input: edit));
+            var frame = JsonSerializer.Deserialize<JsonElement>(text).GetProperty("clips")[0].GetProperty("frames")[1];
+            Assert.Equal(text.Replace(frame.GetRawText(), edit[0].GetProperty("frame").GetRawText()), File.ReadAllText(file));
+        }
+    }
 
     [Fact]
     public void LinkedCelsRetimingOnionAndVerifiedSheetSurviveReopen()

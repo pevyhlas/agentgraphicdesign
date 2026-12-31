@@ -66,7 +66,7 @@ public sealed partial class JsonSyntax : IDesignSyntax
         }
         var tree = Read(root, "", components, ref count);
         if (components.Count != 0 && tree.Key == "components") throw new JsonException("Reserved root key: components.");
-        return new(theme, canvas[0].GetInt32(), canvas[1].GetInt32(), tree);
+        return new(theme, canvas[0].GetInt32(), canvas[1].GetInt32(), tree, components);
     }
 
     private static void Fields(JsonElement obj, string at, params string[] allowed)
@@ -110,10 +110,20 @@ public sealed partial class JsonSyntax : IDesignSyntax
         }
         var children = new List<Element>();
         var use = Ref(obj, "use", at);
+        var choice = Ref(obj, "variant", at);
         CardStyle? defaults = null, variant = null;
+        var origins = new Dictionary<string, string>();
+        string? Style(Dictionary<string, string> map, string field, string? local, string? selected, string? shared, string? slot = null)
+        {
+            if (local != null) return local;
+            if (selected == null && shared == null) return null;
+            var group = selected != null ? $"variants/{choice}" : "defaults";
+            var name = slot == null ? field : slot + char.ToUpperInvariant(field[0]) + field[1..];
+            map[field] = $"/components/{use}/{group}/{name}";
+            return selected ?? shared;
+        }
         if (tag == "card")
         {
-            var choice = Ref(obj, "variant", at);
             if (use != null)
             {
                 if (!components.TryGetValue(use, out var definition)) throw new JsonException($"Unknown component {use}.");
@@ -144,11 +154,15 @@ public sealed partial class JsonSyntax : IDesignSyntax
             {
                 var child = children[i];
                 var title = child.Key == "title";
+                var fields = new Dictionary<string, string>();
                 if (child.Kind == ElementKind.Text)
                     children[i] = child with
                     {
-                        Type = child.Type ?? (title ? variant?.TitleType ?? defaults?.TitleType : variant?.BodyType ?? defaults?.BodyType),
-                        Color = child.Color ?? (title ? variant?.TitleColor ?? defaults?.TitleColor : variant?.BodyColor ?? defaults?.BodyColor)
+                        Type = Style(fields, "type", child.Type, title ? variant?.TitleType : variant?.BodyType,
+                            title ? defaults?.TitleType : defaults?.BodyType, child.Key),
+                        Color = Style(fields, "color", child.Color, title ? variant?.TitleColor : variant?.BodyColor,
+                            title ? defaults?.TitleColor : defaults?.BodyColor, child.Key),
+                        Origins = fields
                     };
             }
             count += children.Count;
@@ -167,11 +181,11 @@ public sealed partial class JsonSyntax : IDesignSyntax
         }
         var kind = tag switch { "row" => ElementKind.Row, "column" => ElementKind.Column, _ => ElementKind.Card };
         return new(key, kind, at, [.. children],
-            Padding: Ref(obj, "padding", at) ?? variant?.Padding ?? defaults?.Padding,
-            Gap: Ref(obj, "gap", at) ?? variant?.Gap ?? defaults?.Gap,
-            Radius: Ref(obj, "radius", at) ?? variant?.Radius ?? defaults?.Radius,
-            Background: Ref(obj, "background", at) ?? variant?.Background ?? defaults?.Background,
-            State: state, Component: use);
+            Padding: Style(origins, "padding", Ref(obj, "padding", at), variant?.Padding, defaults?.Padding),
+            Gap: Style(origins, "gap", Ref(obj, "gap", at), variant?.Gap, defaults?.Gap),
+            Radius: Style(origins, "radius", Ref(obj, "radius", at), variant?.Radius, defaults?.Radius),
+            Background: Style(origins, "background", Ref(obj, "background", at), variant?.Background, defaults?.Background),
+            State: state, Component: use, Origins: origins);
     }
 
     public byte[] Edit(byte[] source, Design design, IReadOnlyList<DesignEdit> edits)
@@ -245,7 +259,12 @@ public sealed partial class JsonSyntax : IDesignSyntax
                 throw new JsonException($"Duplicate edit at {edit.Target}.");
         }
 
-        // Replace value tokens only. Escapes, whitespace and property order elsewhere survive.
+        return ReplaceValues(source, replacements, additions);
+    }
+
+    // Replace value tokens only. Escapes, whitespace and property order elsewhere survive.
+    internal static byte[] ReplaceValues(byte[] source, Dictionary<string, byte[]> replacements, Dictionary<string, byte[]> additions)
+    {
         var spans = new List<(int Start, int End, byte[] Value)>();
         var reader = new Utf8JsonReader(source);
         reader.Read();

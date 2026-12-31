@@ -74,16 +74,16 @@ is selected; Product-Kit 1.1 asks each deferred rule to name the stage it is due
 
 **If no answer**: keep them deferred until the mode is selected, as now.
 
-### Stage of the planned domains and the first one to build
+### Stage of remaining editor domains
 
 *2026-10-20 · agent · open*
 
-R-09 sprites, R-10 tiles, R-11 artifact admission and R-12 raster artwork are owner-decided but
-unscheduled, now planned on [change 014](changes/014-full-editor-domains.md); their journeys
-J-06 to J-08 are outlined hypotheses, and no stage marks them.
+On 2026-12-31 the owner selected sprites and advanced editing. [Change 014](changes/014-full-editor-domains.md)
+records the experimental R-09 and R-12 increment. The remaining scope includes R-10 tiles,
+R-11 admission and broader R-09 and R-12 features. Their stage is still open.
 
 1. **Unscheduled, no stage marker** (Recommended until a domain is chosen): build none early.
-2. **Pick a first domain** and the stage it is needed from; its journey is then shaped with you.
+2. **Pick the next domain** and the stage it is needed from; its journey is then shaped with you.
 
 **If no answer**: leave them unscheduled with no stage marker.
 

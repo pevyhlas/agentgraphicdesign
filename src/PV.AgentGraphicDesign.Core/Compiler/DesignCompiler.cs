@@ -75,6 +75,28 @@ public sealed class DesignCompiler(ITextMeasurer measurer, DesignReuse? reuse = 
                 throw Invalid($"Unresolved or mistyped token at roles.{name}.");
         }
 
+        void CheckStyle(CardStyle style, string location)
+        {
+            void Require(string? token, string field, Func<string, bool> exists)
+            {
+                if (token != null && !exists(token)) throw Invalid($"{location}/{field}: unresolved or mistyped token {token}.");
+            }
+            Require(style.Gap, "gap", theme.Spacing.ContainsKey);
+            Require(style.Padding, "padding", theme.Spacing.ContainsKey);
+            Require(style.Radius, "radius", theme.Spacing.ContainsKey);
+            Require(style.Background, "background", colors.ContainsKey);
+            Require(style.TitleColor, "titleColor", colors.ContainsKey);
+            Require(style.BodyColor, "bodyColor", colors.ContainsKey);
+            Require(style.TitleType, "titleType", theme.Type.ContainsKey);
+            Require(style.BodyType, "bodyType", theme.Type.ContainsKey);
+        }
+        if (design.Components != null)
+            foreach (var (key, component) in design.Components)
+            {
+                CheckStyle(component.Defaults, $"/components/{key}/defaults");
+                foreach (var (variant, style) in component.Variants ?? [])
+                    CheckStyle(style, $"/components/{key}/variants/{variant}");
+            }
         var map = new List<Binding>();
         var findings = new List<Finding>();
         var doc = new Document
@@ -124,8 +146,9 @@ public sealed class DesignCompiler(ITextMeasurer measurer, DesignReuse? reuse = 
             string? Bind(string rule, string? specified, string? required)
             {
                 var property = rule.Split('.')[0];
+                var origin = element.Origins?.GetValueOrDefault(property);
                 if (specified != null && required != null && specified != required)
-                    findings.Add(new(path, rule, required, specified, element.Location + "/" + property));
+                    findings.Add(new(path, rule, required, specified, origin ?? element.Location + "/" + property));
                 var name = specified ?? required;
                 if (name != null)
                 {
@@ -133,11 +156,12 @@ public sealed class DesignCompiler(ITextMeasurer measurer, DesignReuse? reuse = 
                     effective[property] = new
                     {
                         token = name,
-                        inherited = specified == null,
+                        inherited = specified == null || origin != null,
+                        source = origin ?? (specified == null ? null : element.Location + "/" + property),
                         value = property switch
                         {
-                            "type" => (object?)theme.Type.GetValueOrDefault(name),
-                            "color" or "background" => colors.GetValueOrDefault(name),
+                            "type" => theme.Type.TryGetValue(name, out var face) ? (object)(face with { LineHeight = face.LineHeight ?? 1.3 }) : null,
+                            "color" or "background" => colors.GetValueOrDefault(name)?.ToUpperInvariant(),
                             _ => theme.Spacing.GetValueOrDefault(name)
                         }
                     };

@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using PV.AgentGraphicDesign.Core.Artifacts;
 using PV.AgentGraphicDesign.Core.Assets;
+using PV.AgentGraphicDesign.Core.Authoring;
 using PV.AgentGraphicDesign.Core.Compiler;
 using PV.AgentGraphicDesign.Core.Language;
 using PV.AgentGraphicDesign.Core.Persistence;
@@ -89,30 +90,49 @@ internal static class MotionService
             [new("still", art.Key, 1, [art.Width / 2, art.Height / 2])])]);
     }
 
-    private static void Edit(Sprite sprite, RevisionEdit[] edits, bool still)
+    private static byte[] Edit(Sprite sprite, RevisionEdit[] edits, bool still, byte[] source, JsonElement input)
     {
         if (edits.Length is < 1 or > 32) throw Invalid("Expected 1..32 edits.");
         var names = new HashSet<string>();
-        foreach (var e in edits)
+        var replacements = new Dictionary<string, byte[]>();
+        for (int i = 0; i < edits.Length; i++)
         {
+            var e = edits[i];
             if (e == null || !names.Add(e.Target) || new object?[] { e.Layer, e.Frame, e.Cel, e.Clip }.Count(v => v != null) != 1)
                 throw Invalid("Use one replacement per unique target.");
             var parts = e.Target.Split('.');
             var cel = sprite.Cels.SingleOrDefault(a => a.Key == parts[0]);
             var clip = sprite.Clips.SingleOrDefault(a => a.Key == parts[0]);
+            string celPath = still ? "" : $"/cels/{Array.IndexOf(sprite.Cels, cel)}";
+            string clipPath = $"/clips/{Array.IndexOf(sprite.Clips, clip)}";
+            void Replace(string path, string field) =>
+                replacements.Add(path, Encoding.UTF8.GetBytes(input[i].GetProperty(field).GetRawText()));
             if (e.Layer != null && cel != null && parts.Length == 2 && e.Layer.Key == parts[1] &&
                 Array.FindIndex(cel.Layers, a => a.Key == parts[1]) is >= 0 and var l)
+            {
+                Replace($"{celPath}/layers/{l}", "layer");
                 cel.Layers[l] = e.Layer;
+            }
             else if (!still && e.Frame != null && clip != null && parts.Length == 2 && e.Frame.Key == parts[1] &&
                 Array.FindIndex(clip.Frames, a => a.Key == parts[1]) is >= 0 and var f)
+            {
+                Replace($"{clipPath}/frames/{f}", "frame");
                 clip.Frames[f] = e.Frame;
+            }
             else if (e.Cel != null && cel != null && e.Cel.Key == e.Target)
+            {
+                Replace(celPath, "cel");
                 sprite.Cels[Array.IndexOf(sprite.Cels, cel)] = e.Cel;
+            }
             else if (!still && e.Clip != null && clip != null && e.Clip.Key == e.Target)
+            {
+                Replace(clipPath, "clip");
                 sprite.Clips[Array.IndexOf(sprite.Clips, clip)] = e.Clip;
+            }
             else throw Invalid("Unknown target. Replace a named cel, cel.layer, clip or clip.frame with the same key.");
             Validate(sprite);
         }
+        return JsonSyntax.ReplaceValues(source, replacements, []);
     }
 
     internal static DesignResult Run(DesignRequest request, Func<string, string> resolve, CancellationToken ct)
@@ -144,9 +164,7 @@ internal static class MotionService
         {
             before = Parse(source, still);
             edits = input.Deserialize<RevisionEdit[]>(JsonSyntax.Strict) ?? throw Invalid("Expected an edit array.");
-            Edit(sprite, edits, still);
-            source = still ? JsonSerializer.SerializeToUtf8Bytes(sprite.Cels[0], JsonSyntax.Strict)
-                : JsonSerializer.SerializeToUtf8Bytes(sprite, JsonSyntax.Strict);
+            source = Edit(sprite, edits, still, source, input);
             if (source.Length > 262144) throw Invalid("Edited source exceeds 256 KiB.");
         }
         var target = request.Target?.Split('.');
@@ -262,9 +280,11 @@ internal static class MotionService
             null, request.Output, [details]), thumbnail);
     }
 
-    private static void Publish(string output, Sprite sprite, Clip clip, Exposure[] frames, Dictionary<string, byte[]> cells,
+    internal static void Publish(string output, Sprite sprite, Clip clip, Exposure[] frames, Dictionary<string, byte[]> cells,
         byte[] sheet, object map, string revision, bool still, CancellationToken ct)
     {
+        if (Path.TrimEndingDirectorySeparator(output).EndsWith(".lock", StringComparison.OrdinalIgnoreCase))
+            throw Invalid("A .lock path is reserved for guarded writes.");
         var parent = Path.GetDirectoryName(output) ?? throw Invalid("Missing output parent.");
         AssetPaths.Inspect(parent, true, true, PlatformCapability.NativePixels, ct);
         if (AssetPaths.Inspect(output, true, false, PlatformCapability.NativePixels, ct))
@@ -312,10 +332,58 @@ internal static class MotionService
             };
             var file = Path.Combine(payload, "artifact.json");
             File.WriteAllBytes(file, ArtifactDescriptorContract.SerializeCanonical(descriptor));
-            ArtifactVerification.CheckAsync(file, ct).GetAwaiter().GetResult();
+            var verified = ArtifactVerification.CheckAsync(file, ct).GetAwaiter().GetResult();
+            VerifySheet(stage, sprite, clip, frames, sequence, verified, ct);
             ct.ThrowIfCancellationRequested();
             Directory.Move(stage, output);
         }
         finally { if (Directory.Exists(stage)) Directory.Delete(stage, true); }
+    }
+
+    private static void VerifySheet(string stage, Sprite sprite, Clip clip, Exposure[] frames,
+        List<ArtifactFrame> sequence, ArtifactVerificationResult verified, CancellationToken ct)
+    {
+        using var map = Read<JsonDocument>(AtomicDocumentFile.ReadAllBytesBounded(Path.Combine(stage, "map.json"), 1048576, ct));
+        var root = map.RootElement;
+        var timeline = root.GetProperty("timeline");
+        var sheet = RuntimeReview.DecodeCapture(AtomicDocumentFile.ReadAllBytesBounded(
+            Path.Combine(stage, "sheet.png"), 24 * 1024 * 1024, ct), ct);
+        var art = sprite.Cels[0];
+        var (w, h) = SheetSize(art, frames.Length);
+        if (sheet.Width != w || sheet.Height != h || timeline.GetArrayLength() != frames.Length ||
+            root.GetProperty("width").GetInt32() != art.Width || root.GetProperty("height").GetInt32() != art.Height ||
+            root.GetProperty("key").GetString() != sprite.Key || root.GetProperty("clip").GetString() != clip.Key ||
+            root.GetProperty("direction").GetString() != clip.Direction || root.GetProperty("variant").GetString() != clip.Variant ||
+            root.GetProperty("loop").GetBoolean() != clip.Loop || root.GetProperty("ticksPerSecond").GetInt32() != sprite.TicksPerSecond)
+            throw Invalid("Sheet or map does not match the clip.");
+        long tick = clip.Frames.TakeWhile(f => f.Key != frames[0].Key).Sum(f => (long)f.Ticks);
+        var pixels = new byte[art.Width * art.Height * 4];
+        for (int i = 0; i < frames.Length; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var frame = frames[i];
+            int x = i % (w / art.Width) * art.Width, y = i / (w / art.Width) * art.Height;
+            for (int row = 0; row < art.Height; row++)
+                sheet.Pixels.Span.Slice(4 * ((y + row) * w + x), art.Width * 4).CopyTo(pixels.AsSpan(row * art.Width * 4));
+            var rgbaSha256 = Hash(pixels);
+            var expected = JsonSerializer.SerializeToElement(new
+            {
+                frame.Key,
+                frame.Cel,
+                tick,
+                frame.Ticks,
+                frame.Pivot,
+                frame.Sockets,
+                x,
+                y,
+                rgbaSha256
+            }, JsonSyntax.Strict);
+            var claim = sequence[i];
+            if (!JsonElement.DeepEquals(expected, timeline[i]) || claim.Name != frame.Key || claim.DurationTicks != frame.Ticks ||
+                claim.Pivot != new ArtifactPivot(frame.Pivot[0], frame.Pivot[1]) ||
+                !verified.Files.Any(f => f.FileSha256 == claim.FileSha256 && f.RgbaSha256 == rgbaSha256))
+                throw Invalid($"Sheet, map or payload mismatch at {frame.Key}.");
+            tick += frame.Ticks;
+        }
     }
 }

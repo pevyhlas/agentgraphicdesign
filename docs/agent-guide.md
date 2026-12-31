@@ -83,7 +83,8 @@ from inspection and `input` containing 1–32 keyed replacements. Use `layer` at
 `frame` at `clip.frame`, `cel` at a cel key or `clip` at a clip key. Replace with the same
 key. Example: `[{"target":"idle.b","frame":{"key":"b","cel":"bright","ticks":12,"pivot":[24,24]}}]`.
 The report's first case shows previous ticks, changed pixels and sheet coordinates.
-Save rewrites the structured file. Export requires a fresh directory; `map.json` retains
+Save replaces only the named objects. Submit non-overlapping replacements.
+Export requires a fresh directory outside reserved `.lock` paths; `map.json` retains
 socket and timeline data alongside `sheet.png` and the verified `payload` directory.
 Keep the editable source separately. Verification checks bytes and decoded samples;
 it grants no provenance or admission status.
@@ -186,10 +187,10 @@ The current tools have these limits:
 - **Art direction stays with you.** Supply the hierarchy and copy or author individual shapes; the engine validates, composes and renders deterministically.
 - **Native layered still-pixel authoring is implemented.** The separate `agd pixels`
   commands and ten native MCP tools in development source edit flat RGBA8 layers and coverage masks with
-  guarded snapshots. See the complete recipe below. Brushes, transforms, animation
-  remain separate follow-ups. Development source adds [preserved still import](native-still-import.md); vector `image` nodes retain
+  guarded snapshots. See the complete recipe below. Procedural brushes and layer transforms
+  use `.art.json`. See [preserved still import](native-still-import.md); vector `image` nodes retain
   their bounded embedded-image/path-placeholder rendering contract.
-- **Sprite animation is not implemented yet.** Current documents are still scenes; spatial frames are not animation frames. Timelines/cels/clips and separate tile-connectivity authoring are first-class planned domains.
+- **Animated sprites** use [`.sprite.json` clips and linked cels](#layered-procedural-artwork-and-sprites) on Linux x64. Vector frames are spatial containers and native pixel files are stills. Tile-connectivity authoring remains planned.
 
 ## The loop
 

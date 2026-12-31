@@ -39,8 +39,9 @@ flowchart LR
   evaluation, PNG export and check, and still import (P1.B-09 to P1.B-14, P1.I-04 to P1.I-08).
 - [Provided artifacts](p1-core-engine/provided-artifacts.md): descriptor metadata v1, preflight
   and managed decoded verification.
-- [Planned domains](p1-core-engine/planned-domains.md): animation and sprites, tiles, artifact
-  admission and raster artwork (hypothesis, planned: 014-full-editor-domains).
+- [Motion and procedural artwork](p1-core-engine/motion.md): experimental linked cels, clips and layered stills.
+- [Planned domains](p1-core-engine/planned-domains.md): broader animation and raster editing, tiles and artifact
+  admission (014-full-editor-domains).
 
 Solid edges carry data: vector documents and their rendering feed the asset pipeline, and
 still import reads provided artifacts into native pixels. Dotted edges labelled "shared file

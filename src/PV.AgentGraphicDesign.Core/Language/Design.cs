@@ -6,14 +6,15 @@ public enum ElementKind { Row, Column, Card, Text, Image }
 public sealed record Element(string Key, ElementKind Kind, string Location, Element[] Children,
     string? Value = null, string? Type = null, string? Color = null, string? Padding = null,
     string? Gap = null, string? Radius = null, string? Background = null, string State = "default",
-    string? Component = null);
+    string? Component = null, IReadOnlyDictionary<string, string>? Origins = null);
 
 public sealed record CardStyle(string? Padding = null, string? Gap = null, string? Radius = null,
     string? Background = null, string? TitleType = null, string? TitleColor = null,
     string? BodyType = null, string? BodyColor = null);
 public sealed record Component(CardStyle Defaults, Dictionary<string, CardStyle>? Variants = null);
 
-public sealed record Design(string Theme, int Width, int Height, Element Root);
+public sealed record Design(string Theme, int Width, int Height, Element Root,
+    IReadOnlyDictionary<string, Component>? Components = null);
 public sealed record Typeface(string Family, int Size, int Weight, double? LineHeight = null);
 public sealed record Role(string? Type = null, string? Color = null, string? Background = null,
     string? Gap = null, string? Padding = null, string? Radius = null);
