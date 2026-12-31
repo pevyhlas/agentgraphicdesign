@@ -17,13 +17,14 @@ per-pixel scripts and a hand-made export and check pipeline in every project.
 | Design changes reach review as noisy diffs that hide what changed | owner direction | J-02 |
 | Each project rebuilds its own export, sprite-sheet and drift-check scripts | observed: consumer projects carried such pipelines | J-03 |
 | Getting the tools running for an agent costs hours | observed in consumer projects | J-05 |
-| Animated sprites, tile sets and raster artwork have no agent-native editor | owner direction | J-06, J-07, J-08 |
+| Sprites and raster artwork need richer editing beyond the [procedural increment](parts/p1-core-engine/motion.md); tiles remain planned | owner direction | J-06, J-07, J-08 |
 
 ```mermaid
 flowchart LR
   A([Agent]) -->|MCP or CLI| J1[J-01 Author a vector asset]
   A -->|MCP or CLI| J4[J-04 Edit pixel art]
-  A -.->|planned| J6["J-06..J-08 Sprites, tiles, raster artwork"]
+  A -->|experimental| J6["J-06, J-08 Sprites and procedural artwork"]
+  A -.->|planned| J7["J-07 Tiles"]
   M([Project maintainer]) -->|pull request| J2[J-02 Review a design change]
   M -->|asset manifest| J3[J-03 Build the asset set]
   M -->|install| J5[J-05 Set up the tools]
@@ -48,7 +49,7 @@ packages or self-hosts it (C-02 and the operations topic).
 
 | Area | Public preview (now) |
 |------|----------------------|
-| Authoring | [J-01 Author a vector asset](product/journeys/j-01-author-vector-asset.md), [J-04 Edit pixel art](product/journeys/j-04-edit-pixel-art.md); planned: [J-06 Animate a sprite](product/journeys/j-06-animate-sprite.md), [J-07 Author a tile set](product/journeys/j-07-author-tile-set.md), [J-08 Edit raster artwork](product/journeys/j-08-edit-raster-artwork.md) |
+| Authoring | [J-01 Author a vector asset](product/journeys/j-01-author-vector-asset.md), [J-04 Edit pixel art](product/journeys/j-04-edit-pixel-art.md); experimental subset: [J-06 Animate a sprite](product/journeys/j-06-animate-sprite.md), [J-08 Edit raster artwork](product/journeys/j-08-edit-raster-artwork.md); planned: [J-07 Author a tile set](product/journeys/j-07-author-tile-set.md) |
 | Review and delivery | [J-02 Review a design change](product/journeys/j-02-review-design-change.md), [J-03 Build the asset set](product/journeys/j-03-build-asset-set.md) |
 | Setup | [J-05 Set up the tools](product/journeys/j-05-set-up-tools.md) |
 

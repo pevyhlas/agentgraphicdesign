@@ -14,21 +14,18 @@ is not a published binary release, a completed full editor, or proof of macOS qu
 - Public Product-Kit **3.14.1**, vendored with manifest integrity and full upstream notices.
 - Exact SDK **10.0.113**, including the repository audit check and its fixtures.
 
-The baseline main run passed the required Linux checks:
-[GitHub Actions](https://github.com/pevyhlas/agentgraphicdesign/actions/runs/39885425381).
-It predates this maintenance and does not qualify it. Maintenance exact-head CI is **pending**:
-the current GitHub App credential cannot push to this repository (403). No PR or release is
-claimed; restore repository access, publish the branch and run every required Linux check.
+The [first public experimental bundle](https://github.com/pevyhlas/agentgraphicdesign/releases/tag/v1.0.0-experimental.1)
+was published for Linux x64. No additional platform has been qualified.
 
 ## What “ready” means next
 
 | Outcome | Remaining work | Source / authority |
 |---|---|---|
-| First public release bundle | Select the exact version/source, run clean-archive bundle qualification and authorize the tag/assets | Maintainer; [release process](../REFERENCE.md#release-bundle) |
+| Subsequent prereleases | Qualify clean-archive bundles and authorize each tag and asset set | Maintainer; [release process](../REFERENCE.md#release-bundle) |
 | Apple silicon support | Finish the platform registry, file-safety/codec qualification and real harness run; choose the hosted macOS runner profile | [Change 008](../specs/changes/008-macos-qualification.md), [inbox](../specs/inbox.md) |
 | Agent onboarding | Implement and qualify doctor, MCP setup and discovery increments, after their dependencies | [Change 009](../specs/changes/009-agent-onboarding.md) |
 | End-to-end brand/logo kits | Finish geometry, review/legibility, export targets, variants and kit build/check, then run the integrated macOS journey | [Change 013](../specs/changes/013-brand-workflow-uptake.md) and its child changes |
-| Complete editor domains | Select and deliver animation/sprites, tiles, artifact admission/preservation and the broader raster editor | [Change 014](../specs/changes/014-full-editor-domains.md); not implemented claims |
+| Complete editor domains | Expand procedural artwork and sprite interchange; deliver tiles and artifact admission/preservation | [Change 014](../specs/changes/014-full-editor-domains.md) |
 
 The public history already contains the MCP usability and sub-node-token fixes (PRs #5 and #4).
 Do not re-port those completed fixes from pre-public branches. Remaining change records still

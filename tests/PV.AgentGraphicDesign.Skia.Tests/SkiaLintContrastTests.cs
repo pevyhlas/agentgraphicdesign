@@ -50,7 +50,9 @@ public class SkiaLintContrastTests
         Assert.NotNull(bitmap);
 
         var background = bitmap.GetPixel(5, 5);
-        Assert.InRange(background.Red, (byte)127, (byte)128);
+        // The arm64 Skia layer composite can truncate one additional channel unit.
+        // Check the actual WCAG ratio and both thresholds below on every platform.
+        Assert.InRange(background.Red, OperatingSystem.IsMacOS() ? (byte)126 : (byte)127, (byte)128);
         Assert.Equal(background.Red, background.Green);
         Assert.Equal(background.Red, background.Blue);
         Assert.Equal((byte)255, background.Alpha);

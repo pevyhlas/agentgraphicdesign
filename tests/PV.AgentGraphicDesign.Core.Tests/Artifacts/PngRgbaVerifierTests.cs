@@ -10,6 +10,8 @@ using Xunit;
 
 namespace PV.AgentGraphicDesign.Core.Tests.Artifacts;
 
+// The UHD fixture exercises a real wall-clock budget under coverage instrumentation.
+[Collection("Artifact verification")]
 public sealed class PngRgbaVerifierTests
 {
     private const string Invalid = "ARTIFACT_PNG_INVALID";

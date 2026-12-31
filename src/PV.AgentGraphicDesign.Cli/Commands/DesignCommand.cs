@@ -14,7 +14,7 @@ public sealed class DesignCommand(IRenderer renderer) : Command<DesignCommand.Se
     public sealed class Settings : CommandSettings
     {
         [CommandArgument(0, "<ACTION>")]
-        [Description("guide, schema, create, inspect, uses, preview, edit, check, test or export")]
+        [Description("guide, schema, create, inspect, uses, preview, onion, edit, check, review, test or export")]
         public required string Action { get; init; }
         [CommandArgument(1, "[SOURCE]")] public string? Source { get; init; }
         [CommandOption("--target <KEY>")] public string? Target { get; init; }
@@ -38,7 +38,7 @@ public sealed class DesignCommand(IRenderer renderer) : Command<DesignCommand.Se
         }
         try
         {
-            if (settings.Source == null) throw new JsonException("A .design.json source is required.");
+            if (settings.Source == null) throw new JsonException("A .design.json, .sprite.json or .art.json source is required.");
             var args = new Dictionary<string, object> { ["action"] = settings.Action, ["source"] = settings.Source, ["preview"] = settings.Preview };
             if (settings.Target != null) args.Add("target", settings.Target);
             if (settings.Expected != null) args.Add("expected", settings.Expected);
@@ -53,7 +53,7 @@ public sealed class DesignCommand(IRenderer renderer) : Command<DesignCommand.Se
             var request = DesignService.ReadRequest(JsonSerializer.Serialize(args));
             var result = new DesignService(fonts, renderer, sheets: new SkiaContactSheetRenderer(renderer)).Run(request, ct);
             Console.WriteLine(JsonSerializer.Serialize(result, JsonSerializerOptions.Web));
-            return settings.Action is "check" or "test" && result.Report.Verdict != "pass" ? 1 : 0;
+            return settings.Action is "check" or "test" or "review" && result.Report.Verdict != "pass" ? 1 : 0;
         }
         catch (Exception ex) when (ex is JsonException or DocumentEngineException or FormatException or OverflowException or IOException or UnauthorizedAccessException)
         {

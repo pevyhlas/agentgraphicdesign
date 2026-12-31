@@ -42,8 +42,41 @@ public sealed partial class JsonSyntax : IDesignSyntax
                 !n.TryGetInt32(out var d) || d is < 1 or > 4096))
             throw new JsonException("canvas: expected [width,height] in 1..4096.");
         int count = 0;
-        var tree = Read(root, "", ref count);
-        return new(theme, canvas[0].GetInt32(), canvas[1].GetInt32(), tree);
+        Dictionary<string, Component> components = [];
+        if (root.TryGetProperty("components", out var definitions))
+        {
+            // Optional style keys may be absent. No component field accepts an explicit null.
+            static void CheckPresence(JsonElement value)
+            {
+                if (value.ValueKind == JsonValueKind.Null) throw new JsonException("Omit unset component properties.");
+                if (value.ValueKind == JsonValueKind.Object)
+                    foreach (var field in value.EnumerateObject()) CheckPresence(field.Value);
+            }
+            CheckPresence(definitions);
+            components = definitions.Deserialize<Dictionary<string, Component>>(Strict) ?? throw new JsonException("Missing components.");
+        }
+        if (components.Count > 32) throw new JsonException("Expected at most 32 components.");
+        foreach (var (name, component) in components)
+        {
+            if (!Key().IsMatch(name) || component == null || component.Variants?.Count > 16)
+                throw new JsonException("Expected a named component with up to 16 variants.");
+            void Validate(CardStyle? style)
+            {
+                if (style == null) throw new JsonException("Expected a card style.");
+                foreach (var token in new[] { style.Padding, style.Gap, style.Radius, style.Background,
+                    style.TitleColor, style.TitleType, style.BodyColor, style.BodyType })
+                    if (token != null) Name(token, name);
+            }
+            Validate(component.Defaults);
+            foreach (var (key, style) in component.Variants ?? [])
+            {
+                if (!Key().IsMatch(key)) throw new JsonException("Expected a simple variant key.");
+                Validate(style);
+            }
+        }
+        var tree = Read(root, "", components, ref count);
+        if (components.Count != 0 && tree.Key == "components") throw new JsonException("Reserved root key: components.");
+        return new(theme, canvas[0].GetInt32(), canvas[1].GetInt32(), tree, components);
     }
 
     private static void Fields(JsonElement obj, string at, params string[] allowed)
@@ -64,7 +97,7 @@ public sealed partial class JsonSyntax : IDesignSyntax
     private static string? Ref(JsonElement obj, string key, string at) =>
         obj.TryGetProperty(key, out _) ? Name(String(obj, key, at), at + "/" + key) : null;
 
-    private static Element Read(JsonElement obj, string at, ref int count)
+    private static Element Read(JsonElement obj, string at, Dictionary<string, Component> components, ref int count)
     {
         if (++count > 128 || obj.ValueKind != JsonValueKind.Object) throw new JsonException($"Expected at most 128 element objects at {at}.");
         var kinds = DesignSchema.Slots.Keys;
@@ -73,7 +106,7 @@ public sealed partial class JsonSyntax : IDesignSyntax
         var tag = tags[0];
         var key = String(obj, tag, at);
         if (!Key().IsMatch(key)) throw new JsonException($"Invalid key at {at}/{tag}.");
-        string[] common = at == "" ? ["version", "theme", "canvas", "state"] : ["state"];
+        string[] common = at == "" ? ["version", "theme", "canvas", "state", "components"] : ["state"];
         Fields(obj, at, [.. common, tag, .. DesignSchema.Slots[tag]]);
         var state = Ref(obj, "state", at) ?? "default";
         if (!Key().IsMatch(state)) throw new JsonException($"{at}/state: expected a simple key.");
@@ -86,8 +119,29 @@ public sealed partial class JsonSyntax : IDesignSyntax
             return new(key, ElementKind.Image, at + "/asset", [], Ref(obj, "asset", at) ?? throw new JsonException($"{at}: missing asset"), State: state);
         }
         var children = new List<Element>();
+        var use = Ref(obj, "use", at);
+        var choice = Ref(obj, "variant", at);
+        CardStyle? defaults = null, variant = null;
+        var origins = new Dictionary<string, string>();
+        string? Style(Dictionary<string, string> map, string field, string? local, string? selected, string? shared, string? slot = null)
+        {
+            if (local != null) return local;
+            if (selected == null && shared == null) return null;
+            var group = selected != null ? $"variants/{choice}" : "defaults";
+            var name = slot == null ? field : slot + char.ToUpperInvariant(field[0]) + field[1..];
+            map[field] = $"/components/{use}/{group}/{name}";
+            return selected ?? shared;
+        }
         if (tag == "card")
         {
+            if (use != null)
+            {
+                if (!components.TryGetValue(use, out var definition)) throw new JsonException($"Unknown component {use}.");
+                defaults = definition.Defaults;
+                if (choice != null && definition.Variants?.TryGetValue(choice, out variant) != true)
+                    throw new JsonException($"Unknown variant {choice}.");
+            }
+            else if (choice != null) throw new JsonException("variant requires use.");
             if (Ref(obj, "icon", at) is { } icon) children.Add(new("icon", ElementKind.Image, at + "/icon", [], icon, State: state));
             foreach (var slot in new[] { "title", "body" })
             {
@@ -106,6 +160,21 @@ public sealed partial class JsonSyntax : IDesignSyntax
                         Ref(child, "type", location), Ref(child, "color", location), State: state));
                 }
             }
+            for (int i = 0; i < children.Count; i++)
+            {
+                var child = children[i];
+                var title = child.Key == "title";
+                var fields = new Dictionary<string, string>();
+                if (child.Kind == ElementKind.Text)
+                    children[i] = child with
+                    {
+                        Type = Style(fields, "type", child.Type, title ? variant?.TitleType : variant?.BodyType,
+                            title ? defaults?.TitleType : defaults?.BodyType, child.Key),
+                        Color = Style(fields, "color", child.Color, title ? variant?.TitleColor : variant?.BodyColor,
+                            title ? defaults?.TitleColor : defaults?.BodyColor, child.Key),
+                        Origins = fields
+                    };
+            }
             count += children.Count;
             if (count > 128) throw new JsonException("Expansion exceeds 128 elements.");
         }
@@ -115,14 +184,18 @@ public sealed partial class JsonSyntax : IDesignSyntax
                 throw new JsonException($"{at}/children: expected nonempty array.");
             foreach (var item in items.EnumerateArray())
             {
-                var child = Read(item, $"{at}/children/{children.Count}", ref count);
+                var child = Read(item, $"{at}/children/{children.Count}", components, ref count);
                 if (children.Any(c => c.Key == child.Key)) throw new JsonException($"Duplicate key {child.Key} at {at}.");
                 children.Add(child);
             }
         }
         var kind = tag switch { "row" => ElementKind.Row, "column" => ElementKind.Column, _ => ElementKind.Card };
-        return new(key, kind, at, [.. children], Padding: Ref(obj, "padding", at), Gap: Ref(obj, "gap", at),
-            Radius: Ref(obj, "radius", at), Background: Ref(obj, "background", at), State: state);
+        return new(key, kind, at, [.. children],
+            Padding: Style(origins, "padding", Ref(obj, "padding", at), variant?.Padding, defaults?.Padding),
+            Gap: Style(origins, "gap", Ref(obj, "gap", at), variant?.Gap, defaults?.Gap),
+            Radius: Style(origins, "radius", Ref(obj, "radius", at), variant?.Radius, defaults?.Radius),
+            Background: Style(origins, "background", Ref(obj, "background", at), variant?.Background, defaults?.Background),
+            State: state, Component: use, Origins: origins);
     }
 
     public byte[] Edit(byte[] source, Design design, IReadOnlyList<DesignEdit> edits)
@@ -137,6 +210,14 @@ public sealed partial class JsonSyntax : IDesignSyntax
             if (edit is null || edit.Set is null) throw new JsonException("Missing edit.");
             if (!targets.Add(edit.Target)) throw new JsonException($"Duplicate edit at {edit.Target}.");
             var path = Name(edit.Target, "target").Split('.');
+            if (edit.Set.Defaults is { } style)
+            {
+                if (path.Length != 2 || path[0] != "components" || edit.Set != new ChangeSet(Defaults: style) ||
+                    !original.RootElement.TryGetProperty("components", out var components) || !components.TryGetProperty(path[1], out _))
+                    throw new JsonException("Set defaults at components.NAME.");
+                replacements.Add($"/components/{path[1]}/defaults", JsonSerializer.SerializeToUtf8Bytes(style, Strict));
+                continue;
+            }
             var node = design.Root;
             if (path[0] != node.Key) throw new JsonException($"Expected root {node.Key}.");
             foreach (var part in path.Skip(1))
@@ -181,14 +262,19 @@ public sealed partial class JsonSyntax : IDesignSyntax
                     continue;
                 }
                 else value = set.Inherit || set.Type == null && set.Color == null
-                    ? text : new { text, type = set.Type ?? node.Type, color = set.Color ?? node.Color };
+                    ? text : new { text, type = set.Type, color = set.Color };
             }
             else throw new JsonException($"Unsupported edit at {edit.Target}; set text or asset on a matching slot.");
             if (!replacements.TryAdd(location, JsonSerializer.SerializeToUtf8Bytes(value, Strict)))
                 throw new JsonException($"Duplicate edit at {edit.Target}.");
         }
 
-        // Replace value tokens only. Escapes, whitespace and property order elsewhere survive.
+        return ReplaceValues(source, replacements, additions);
+    }
+
+    // Replace value tokens only. Escapes, whitespace and property order elsewhere survive.
+    internal static byte[] ReplaceValues(byte[] source, Dictionary<string, byte[]> replacements, Dictionary<string, byte[]> additions)
+    {
         var spans = new List<(int Start, int End, byte[] Value)>();
         var reader = new Utf8JsonReader(source);
         reader.Read();

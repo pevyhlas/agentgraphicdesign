@@ -1,0 +1,1 @@
+- 2026-12-31 037-design-production: Reusable design systems, procedural art and sprite clips — R-14, R-09, R-12 — Linux package and producer interchange verified; macOS open — PR #32

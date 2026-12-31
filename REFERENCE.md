@@ -44,8 +44,7 @@ agd-mcp --working-directory /path/to/designs
 ```
 
 See [MCP Server](#mcp-server) for client configuration. The [installation
-guide](docs/installation.md) for verified release bundles applies once a release is published
-in this repository; until then, build from source as above.
+guide](docs/installation.md) covers verification of public prereleases.
 
 ## Direction
 
@@ -53,14 +52,14 @@ The confirmed product direction is a **full agent-native graphics editor**,
 with vector, raster/pixel, animated-sprite and tile-authoring domains, shared project
 services, and a later UI over the same contracts. These expanded capabilities are
 partly delivered: native layered still-pixel editing first shipped in `0.2.0-preview.2` and is in `0.3.0`;
-animation, tiles and the broader [architecture](specs/architecture.md)
-remain future work. Production workflows and supported recipes use .NET/C#,
+experimental.2 adds [layered procedural art and animated sprites](docs/agent-guide.md#production-workflows).
+Tiles remain future work. Production workflows and supported recipes use .NET/C#,
 without Python; consumer implementations are requirements evidence, not code to port.
 
 [Blender interoperability](specs/architecture/why-it-works.md#external-producers-instead-of-hosted-blender-r-11-c-07)
 uses a separate external Blender producer project,
 AgentBlender, not AGD's native engine. Provided-artifact
-verification exists; admission/preservation and the producer handoff remain planned.
+verification supports the independent still producers. Admission and preservation remain planned.
 See the planned requirements in the [product spec](specs/product.md).
 
 The implemented interoperability foundation includes a [pure Core metadata contract
@@ -94,9 +93,7 @@ MCP requests, limits, theme review and independent PNG inputs.
 
 ## Status
 
-**Lifecycle: experimental (Public preview).** 0.3.0 (2026-10-01) was released before this
-repository became public and is not available here; until a public release is published, build
-and install from source (see [Local Tools](#local-tools)). Experimental prereleases may
+**Lifecycle: experimental (Public preview).** [Experimental prereleases](https://github.com/pevyhlas/agentgraphicdesign/releases) may
 introduce breaking changes. The supported authoring profile is .NET 10 Linux x64 only, and
 the delivered scope is a subset of the full-editor roadmap. Document format version `1` remains
 the vector contract. See the [product spec](specs/product.md) and
@@ -104,8 +101,8 @@ the vector contract. See the [product spec](specs/product.md) and
 
 The source in this repository is ahead of 0.3.0: it adds preserved still import
 (`agd pixels import` / `import-layer`, MCP `import_pixel_asset` / `import_pixel_layer`) and
-authoring reliability fixes, listed under *Unreleased* in the changelog. Source builds still
-report version `1.0.0-experimental.1`, followed by `+<commit>`; quote that full string from `agd --version`
+authoring reliability fixes. Current source builds
+report version `1.0.0-experimental.2`, followed by `+<commit>`; quote that full string from `agd --version`
 in bug reports.
 
 The 0.3.0 release includes a [manifest-driven asset pipeline](docs/asset-pipeline.md), arc geometry, sub-node export, bounded local SVG `<use>`/`<symbol>`/rectangular-clip import, and a unified font policy across the read paths. Downstream projects perform their own pin/install verification using the [installation guide](docs/installation.md); no consumer adoption is claimed here.

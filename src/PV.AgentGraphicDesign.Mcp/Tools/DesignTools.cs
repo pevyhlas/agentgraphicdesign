@@ -12,8 +12,9 @@ namespace PV.AgentGraphicDesign.Mcp.Tools;
 [McpServerToolType]
 public sealed class DesignTools(PathConfinement paths, IRenderer renderer)
 {
+    private static readonly DesignReuse BundledFonts = new();
     [McpServerTool(Name = "design", Title = "Semantic Design")]
-    [Description("Use request with action guide, schema, create, inspect, uses, preview, edit, check, test or export. Provide source ending .design.json. Inspect before edit; send expected revision, edits with target and set, and optional preview:true.")]
+    [Description("Use guide, schema, create, inspect, uses, preview, review, edit, check, test or export on .design.json. Compare reference screens with review. For .art.json and .sprite.json use create/inspect/edit/preview/export or onion on clip.frame. Inspect before edit; provide expected revision.")]
     public CallToolResult Design([Description("Object with action, source, optional target, expected, edits, preview, output, input, compare, widths, themes or states.")] JsonElement request, CancellationToken ct = default)
     {
         string Resolve(string path)
@@ -31,8 +32,8 @@ public sealed class DesignTools(PathConfinement paths, IRenderer renderer)
             }
             var input = DesignService.ReadRequest(request.GetRawText());
             using var fonts = new SkiaTextMeasurer(new FontPolicy { SystemFonts = false });
-            var result = new DesignService(fonts, renderer, Resolve, sheets: new SkiaContactSheetRenderer(renderer)).Run(input, ct);
-            var response = input.Action is "check" or "test" && result.Report.Verdict != "pass"
+            var result = new DesignService(fonts, renderer, Resolve, sheets: new SkiaContactSheetRenderer(renderer), reuse: BundledFonts).Run(input, ct);
+            var response = input.Action is "check" or "test" or "review" && result.Report.Verdict != "pass"
                 ? ToolResult.CompletedFailure("DESIGN_" + result.Report.Verdict.ToUpperInvariant(), "Design gate did not pass.", result.Report)
                 : ToolResult.Success(result.Report);
             if (result.Thumbnail != null) response.Content.Add(ImageContentBlock.FromBytes(result.Thumbnail, "image/png"));

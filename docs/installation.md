@@ -4,10 +4,8 @@ AGD releases are published as GitHub Release assets: the CLI and MCP .NET tool
 packages, `SHA256SUMS` and `provenance.json`. There is no public package feed. A
 source version or a green pull request is not a release.
 
-> The 0.3.0 release was published before this repository became public, and its
-> assets are not available from this repository. Until a release is published here,
-> build and install from source (`./scripts/install-local.sh`); the verification steps
-> below apply once a public release exists.
+Choose an [experimental prerelease](https://github.com/pevyhlas/agentgraphicdesign/releases)
+and verify it as described below, or build from source (`./scripts/install-local.sh`).
 
 ## Verify the release
 
@@ -31,7 +29,7 @@ trusted pin values, an existing parent directory and a fresh local tool director
 ```sh
 bash /path/to/agd-checkout/scripts/restore-approved-tools.sh \
   /path/to/downloaded-bundle /path/to/local-tools/agd-0.3 \
-  0.3.0 <SOURCE_COMMIT> <CLI_PACKAGE_SHA256> <MCP_PACKAGE_SHA256>
+  <VERSION> <SOURCE_COMMIT> <CLI_PACKAGE_SHA256> <MCP_PACKAGE_SHA256>
 /path/to/local-tools/agd-0.3/cli/agd --version
 /path/to/local-tools/agd-0.3/mcp/agd-mcp --version
 ```
