@@ -5,9 +5,9 @@ public static class DesignCatalog
     public const string DeliveryExample = """
         {"version":1,"inputs":{"mark":{"file":"mark.png","sha256":"PIN"}},
         "outputs":{"card":{"layers":[{"input":"mark","trim":true}],"widths":[244,360,488,800],"format":"webp","quality":89},
-        "icon":{"layers":[{"input":"mark","trim":true,"padding":4}],"canvas":[64,64],"widths":[16,32,64],"densities":[1,2]},
+        "icon":{"layers":[{"input":"mark","trim":true,"padding":4}],"canvas":[64,64],"widths":[16,32,64],"densities":[1,2],"analyze":["#ffffff","#181818"]},
         "social":{"layers":[{"input":"mark","fit":"cover","focus":[0.5,0.3]}],"canvas":[1200,630],"background":"#ffffff","widths":[1200],"format":"jpeg","quality":90}},
-        "board":{"rows":["mark"],"columns":[{"key":"small","size":16,"zoom":4},{"key":"dark","size":64,"background":"#181818"}]}}
+        "gallery":"Site artwork","board":{"rows":["mark"],"columns":[{"key":"small","size":16,"zoom":4},{"key":"dark","size":64,"background":"#181818"}]}}
         """;
     public const string Project = """
         {"version":1,"families":{"controls":{"subjects":{"shop":"shop.design.json"},
@@ -32,7 +32,7 @@ public static class DesignCatalog
                 sources = new[] { ".design.json", ".agd.json" },
                 output = "PNG, 1..4x, optional slice margins",
                 capture = "Equal-size noninterlaced RGB8 or RGBA8 PNG screenshots",
-                delivery = ".delivery.json: check/export PNG compositions, WebP/JPEG, boards and paired comparisons",
+                delivery = ".delivery.json: check/export compositions, WebP/JPEG, boards, paired comparisons, offline gallery and PNG legibility",
                 system = "card styles, colors, type, spacing, radii, states",
                 unsupported = "custom shaders, animated families, automatic art approval"
             }
@@ -93,7 +93,7 @@ public static class DesignCatalog
         """;
     public static readonly IReadOnlyDictionary<string, string> Skills = new Dictionary<string, string>
     {
-        ["agd-delivery"] = "Compose rendered artwork and export responsive images. Get the recipe with design action guide, target delivery. Save recipe as site.delivery.json beside a verified RGBA8 mark.png. Replace PIN with its lowercase SHA-256. Run check, then export with output set to a fresh folder. Read index.json for srcset, imageSet and board cells. Layers paint in order; fit contain, cover or circle. Use screenshot:true only for review inputs. Add comparisons:{\"phone.dark\":{\"reference\":\"approved\",\"actual\":\"current\"}} with pinned input names. Resolve drift before exporting. Use project for incremental PNGs and CLI assets build/check for manifest batches up to 512 documents.",
+        ["agd-delivery"] = "Compose rendered artwork and export responsive images. Get the recipe with design action guide, target delivery. Save recipe as site.delivery.json beside a verified RGBA8 mark.png. Replace PIN with its lowercase SHA-256. Run check, then export with output set to a fresh folder. Read index.json for srcset, imageSet and board cells. Set gallery to a title for offline index.html. On PNG groups use analyze:[\"#fff\",\"#181818\"] for silhouette and contrast advisories. Inspect small sizes by eye. Layers paint in order; fit contain, cover or circle. Use screenshot:true only for review inputs. Add comparisons:{\"phone.dark\":{\"reference\":\"approved\",\"actual\":\"current\"}} with pinned input names. Resolve drift before exporting. Use project for incremental PNGs and CLI assets build/check for manifest batches up to 512 documents.",
         ["agd-project"] = "Build asset families from an existing project. Use design with action guide and target project for examples. Save project, system, design and theme as ui.project.json, common.system.json, shop.design.json and night.theme.json. Inspect ui.project.json; impact with target components.notice or a project-relative file path. Build with output first. Keep the returned revision independently. After edits diff with previous:first and expected:<revision>, then build with those fields and output second. Damaged PNGs fail diff; build into a fresh directory to repair. If the index changed, omit both fields for a cold build. A target such as controls.shop builds only that subset. Review all affected states.",
         ["agd-capture"] = "Measure runtime PNG changes. Send design {\"action\":\"capture\",\"source\":\"actual.png\",\"compare\":[\"approved.png\"],\"preview\":true}. Read cases and inspect the first failing crop. For named regions set input to " + CaptureExample +
             " Use equal-size noninterlaced RGB8 or RGBA8 PNGs. Match viewport, state and theme before changing tolerances. Recheck failures and judge readability separately.",

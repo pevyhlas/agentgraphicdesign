@@ -58,6 +58,8 @@ public partial class ProtocolTests
         var export = ParseToolResult(await Run(new { action = "export", source, output = "site" }));
         Assert.Equal(check.GetProperty("revision").GetString(), export.GetProperty("revision").GetString());
         Assert.True(File.Exists(Path.Combine(_testDir, "site", "board.png")));
+        Assert.True(File.Exists(Path.Combine(_testDir, "site", "index.html")));
+        Assert.Contains("agd.raster-legibility.v1", export.GetRawText());
     }
 
     [Fact]

@@ -96,6 +96,44 @@ no directory is published. To inspect differences visually, export the board
 alone or use `design capture` with a crop. Invalid input returns exit 2.
 For pin drift, verify the upstream change before updating any hash.
 
+## Inspect final PNGs offline (experimental.5)
+
+Set `gallery` to a title (1–120 UTF-16 units, no controls) alongside `inputs`
+and include a board or outputs. Open `ready/index.html` locally. Keep its
+generated images beside it. The page uses no scripts or remote dependencies.
+Open the image links for full resolution. The `index.json` cases include
+the HTML hash and byte count. Regenerate in a fresh directory.
+
+On any PNG group set `"analyze":["#ffffff","#181818"]` for measurements on
+each distinct encoded width. Choose one to four distinct opaque grounds.
+This option works without a gallery too. Inspect the machine results:
+
+```sh
+jq '.cases[] | select(.algorithm) | {file,reference,advisories,metrics}' ready/index.json
+```
+
+`agd.raster-legibility.v1` includes pixels with alpha ≥ 128. It reports:
+
+- Coverage as foreground and total pixel counts. For each ground, minimum
+  WCAG contrast ratio after compositing the actual pixels in sRGB, and count
+  below 3:1. The minimum rounds to six decimals after thresholding. This
+  measures figure against ground; interior details, text and accessibility
+  need separate checks. Empty and full masks lack silhouette contrast and
+  span evidence. Try a transparent foreground export before flattening.
+- Counts of horizontal and vertical single-pixel foreground spans and
+  single-pixel gaps between foreground pixels. Corners and diagonals can
+  contribute short spans. An isolated pixel counts once on each axis.
+- 8-connected foreground islands and enclosed 4-connected background holes.
+  Deltas subtract counts at the widest physical width in the same group.
+  A decrease may mean loss or merging. Matching counts cannot prove that
+  particular details survived. Single sizes have no comparison. Full masks
+  and empty references also leave comparisons unavailable.
+
+Advisories alone allow export. Screenshot drift still blocks publication.
+Each analyzed PNG is limited to 4,194,304 pixels. Sum pixel counts multiplied
+by (1 + ground count) across analyzed files: at most 16,777,216. The gallery
+is limited to 512 KiB and counts toward the total byte limit.
+
 ## Limits
 
 256 KiB recipe, 64 inputs (64 MiB total, 40 MiB each), 32 comparisons,

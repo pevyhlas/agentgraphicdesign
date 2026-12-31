@@ -6,6 +6,10 @@ R-14: [delivery recipes](../../docs/delivery.md) turn pinned rendered RGBA
 inputs into presentation exports. Core checks PNG bytes, compiles placements,
 budgets, labels and conditions, and measures supplied screenshot pairs at
 original resolution. Skia samples and encodes the resulting presentation.
+Optional `agd.raster-legibility.v1` measures decoded PNG renditions against
+declared grounds and their widest sibling. Counts flag possible loss or merging.
+Core can emit a static, index-bound gallery. These advisories never waive or
+trigger a screenshot failure. See `RasterLegibilityTests`.
 This operation leaves native pixel evaluation (D-19), artifact admission and
 vector-reference sheets (D-26) unchanged. CLI and MCP call one design service.
 
@@ -15,9 +19,11 @@ P1.1 resolves named systems via a supplied byte reader. P1.2 expands family
 targets and binds dependency identities to producer settings; P1 renders with
 bundled fonts. Only an independently pinned earlier generation permits reuse.
 CLI and MCP share this service. A cold generation is the parity oracle.
-Project renders bind the resolved properties of each compiled slot. Revalidate
+Project renders bind the resolved properties of each compiled slot and full
+pins of referenced images. Ignore unrelated pins and unused shared defaults
+when computing the product identity. Revalidate
 the entire selected design before reuse. Guarded edits, cached evaluations and
-previews retain full theme revisions. Text measurements and line layouts can
+previews retain full theme, system and loaded manifest revisions. Text measurements and line layouts can
 still be reused when their own inputs match.
 The [capture operation](../../docs/agent-guide.md#compare-runtime-captures)
 measures supplied runtime evidence independently of the source language.

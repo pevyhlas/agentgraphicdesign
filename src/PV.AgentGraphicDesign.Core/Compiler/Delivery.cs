@@ -11,7 +11,8 @@ namespace PV.AgentGraphicDesign.Core.Compiler;
 public sealed partial class DesignService
 {
     private sealed record DeliveryFile(string File, int Width, int Height, string Format, int? Quality, string Sha256, int Bytes);
-    private sealed record DeliveryJob(string File, string Format, int? Quality, Presentation Plan);
+    private sealed record DeliveryJob(string File, string Format, int? Quality, Presentation Plan,
+        string? Group = null, string[]? Grounds = null);
 
     private DesignResult Delivery(DesignRequest request, CancellationToken ct)
     {
@@ -65,6 +66,10 @@ public sealed partial class DesignService
             rows.Add(new { target = key, pair, delta });
         }
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long analysisWork = 0;
+        if (recipe.Gallery != null && (string.IsNullOrWhiteSpace(recipe.Gallery) || recipe.Gallery.Length > 120 ||
+            recipe.Gallery.Any(char.IsControl) || recipe.Outputs == null && recipe.Board == null))
+            throw Invalid("Use a gallery title of 1..120 characters and include outputs or a board.");
         foreach (var (key, output) in (recipe.Outputs ?? []).OrderBy(p => p.Key, StringComparer.Ordinal))
         {
             Simple(key);
@@ -76,6 +81,11 @@ public sealed partial class DesignService
                 (output.Format == "png" ? output.Quality != null : output.Quality is not (>= 1 and <= 100)))
                 throw Invalid($"{key}: use distinct names, 1..16 artwork layers and widths, png or jpeg/webp with quality 1..100.");
             var densities = output.Densities ?? [1];
+            if (output.Analyze != null && (output.Format != "png" || output.Analyze.Length is < 1 or > 4))
+                throw Invalid("Analyze a PNG group against 1..4 opaque backgrounds.");
+            var grounds = output.Analyze?.Select(ReviewColor.ParseOpaque).ToArray();
+            if (grounds != null && grounds.Distinct().Count() != grounds.Length)
+                throw Invalid("Use distinct analysis grounds.");
             if (densities.Length is < 1 or > 4 || densities.Any(d => d is < 1 or > 4) || densities.Distinct().Count() != densities.Length)
                 throw Invalid("Use distinct densities 1..4.");
             var byWidth = new SortedDictionary<int, string>();
@@ -91,7 +101,12 @@ public sealed partial class DesignService
                     {
                         if (jobs.Count >= 128) throw new DocumentEngineException(EngineErrors.ResourceLimit, "Use at most 128 rendition files.");
                         AssetPaths.Resolve(root, file);
-                        jobs.Add(new(file, output.Format, output.Quality, layout.Compose(output, pixels)));
+                        var plan = layout.Compose(output, pixels);
+                        long area = (long)plan.Width * plan.Height;
+                        if (grounds != null && (area > 4194304 || (analysisWork += area * (1 + grounds.Length)) > 16777216))
+                            throw new DocumentEngineException(EngineErrors.ResourceLimit,
+                                "Split analysis: 4,194,304 pixels per image, 16,777,216 including grounds.");
+                        jobs.Add(new(file, output.Format, output.Quality, plan, key, grounds));
                     }
                     css.Add($"url(\"{file}\") {d}x");
                 }
@@ -106,6 +121,7 @@ public sealed partial class DesignService
             rows.Add(new { file = "board.png", cells });
         }
         var files = new List<DeliveryFile>();
+        var readings = new List<Reading>();
         var payload = new Dictionary<string, byte[]>();
         long total = 0;
         foreach (var job in jobs)
@@ -116,7 +132,24 @@ public sealed partial class DesignService
             if (data.Length > AssetPipeline.MaxAssetBytes || (total += data.Length) > AssetPipeline.MaxOutputBytes)
                 throw new DocumentEngineException(EngineErrors.ResourceLimit, "Presentation byte budget exceeded.");
             files.Add(new(job.File, job.Plan.Width, job.Plan.Height, job.Format, job.Quality, Hash(data), data.Length));
+            if (job.Grounds != null)
+            {
+                var raster = RuntimeReview.DecodeCapture(data, ct);
+                if (raster.Width != job.Plan.Width || raster.Height != job.Plan.Height)
+                    throw Invalid("Encoded dimensions disagree with the presentation plan.");
+                readings.Add(new(job.Group!, job.File, raster.Width, RasterLegibility.Measure(raster, job.Grounds, ct)));
+            }
             if (export) payload.Add(job.File, data);
+        }
+        var reviews = CompareSizes(readings);
+        rows.AddRange(reviews);
+        if (recipe.Gallery != null)
+        {
+            var html = Gallery(recipe.Gallery, files, reviews);
+            if (html.Length > 524288) throw new DocumentEngineException(EngineErrors.ResourceLimit, "Gallery exceeds 512 KiB.");
+            total += html.Length;
+            rows.Add(new { file = "index.html", sha256 = Hash(html), bytes = html.Length });
+            if (export) payload.Add("index.html", html);
         }
         var index = JsonSerializer.SerializeToUtf8Bytes(new { version = 1, recipeSha256 = Hash(bytes), files, cases = rows }, JsonSyntax.Strict);
         if (index.Length > 524288 || total + index.Length > AssetPipeline.MaxOutputBytes)
