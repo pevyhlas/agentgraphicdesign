@@ -50,13 +50,13 @@ Prove no writes on refusal, cold export parity, selected-only production, shared
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
-| A1 | R-01, P4.B-02 | Setup match, mismatch and discovery | 0 | NOT_RUN |
-| A2 | Q-01, Q-03, R-03 | Selected stage and comparison tests | 0 | NOT_RUN |
-| A3 | Q-02, Q-04, P1.2.I-01 | Link sample equality, pin, path and publication controls | 0 | NOT_RUN |
-| A4 | R-01, R-14 | Installation, Skill and CLI/MCP examples | 0 | NOT_RUN |
+| A1 | R-01, P4.B-02 | Exact installed build pin, mismatches and guide discovery, CLI/MCP | 1 | PASS |
+| A2 | Q-01, Q-03, R-03 | WorkflowTests, ordered sprite parity, all 127 mapped products in seven groups matched full build | 2 | PASS |
+| A3 | Q-02, Q-04, P1.2.I-01 | Hidden samples, strict reopen, altered pins, unsafe paths and bounded publication | 2 | PASS |
+| A4 | R-01, R-14 | 7460ee7 Linux x64 isolated packages, 3,818 source tests and 119 installed checks, ten Skills | 1 | PASS |
 
 ## State
 
-**Step**: design
-**Waiting on**: independent design review
-**Next**: Check setup and mapping, then exercise detached publication. Branch 042-asset-workflow; constitution permits branch publication and gated integration. No release or rollout. No applicable holds found.
+**Step**: review
+**Waiting on**: exact-head independent review and required CI
+**Next**: PR #37. Independent design passed at 5744b80. Corrected test expectations for two absent baselines and used an encoded hidden-color fixture. No release, rollout or platform promotion. No applicable holds found.
