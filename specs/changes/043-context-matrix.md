@@ -14,7 +14,7 @@ its acceptance criteria. No inbox item is closed.
 
 | Level | ID | Edit | Note |
 |-------|----|------|------|
-| L1 | D-08 | Project-owned matrix | No capture execution |
+| L1 | Semantic authoring under D-08 | Project-owned matrix | No capture execution |
 | L2 | P1.2.B-02 | Compare contextual evidence | Separate measured and declared facts |
 | L2 | P4.B-02 | Matrix verdict and diagnostic output | CLI and MCP |
 
@@ -52,6 +52,8 @@ and one offline HTML gallery on request, including on completed negative
 assessments. Missing evidence and mismatches make CLI exit 1 and MCP signal
 failure with the report. Invalid inputs never publish. Existing delivery
 gates and image admission remain unchanged. No server, auto-approval or video.
+Highlight weak foreground pixels even without drift. Preserve v1 bounds
+and evidence semantics in the published contract linked from P1.2.
 
 ## Tasks
 
@@ -59,10 +61,17 @@ gates and image admission remain unchanged. No server, auto-approval or video.
 - [ ] T002 Measure pixel drift, style evidence and readability after T001; MatrixTests
 - [ ] T003 Save one offline gallery with overlays and actionable index after T002; browser and limits
 - [ ] T004 Expose installed guide and shared CLI and MCP contract after T003; wire and package checks
+- [ ] T005 Compare agent work on the same isolated edits before and after T004; paired workflow trial
 
 ## Checks
 
 All review lenses apply. Use synthetic controls and isolated project copies.
+The implementing agent will compare installed .6 and .7 on copies of the
+same edited source, captures and controls. Record actual agent tool turns
+with their counting convention, custom preparation steps, elapsed time,
+clean export parity and missing diagnostics. Include preparation on both
+sides. Preserve results with PR evidence. No speed threshold. External
+agent adoption and live project feedback remain separate observations.
 
 ## Acceptance
 
@@ -72,9 +81,10 @@ All review lenses apply. Use synthetic controls and isolated project copies.
 | A2 | Q-02, P1.2.B-02 | Changed crop, masks, style rules, baseline distinction and next checks | 0 | NOT_RUN |
 | A3 | Q-03, Q-04 | Gallery in offline browser, limits, unsafe paths and refusal without publication | 0 | NOT_RUN |
 | A4 | R-01, P4.B-02 | Installed Skills, CLI and MCP parity and independent producer inputs | 0 | NOT_RUN |
+| A5 | R-03, Q-01 | Paired workflow trial: turns, script steps, elapsed time and cold parity | 0 | NOT_RUN |
 
 ## State
 
 **Step**: design
-**Waiting on**: independent design review
+**Waiting on**: independent design follow-up after adding the comparative trial (first correction)
 **Next**: Implement and verify on 043-context-matrix. Branch publication and gated merge authorized. No holds, release or rollout.
