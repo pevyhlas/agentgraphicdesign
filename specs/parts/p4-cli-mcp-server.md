@@ -21,6 +21,8 @@ film review, storyboard and explicit output modes. Discover via `agd-film`.
 Both accept a previous PNG master with its independently retained index
 digest for incremental production, and return the actual reuse count.
 Master, checkpoint and decoded review options share the same film request.
+Expose named artwork and optional viewing-size review through the same
+guide, bounded result and on-disk files on both surfaces.
 
 P4.B-02: `design matrix` reports contextual regressions and missing cases.
 An explicit fresh output saves a diagnostic gallery even on a completed
