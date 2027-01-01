@@ -311,9 +311,10 @@ Focus narrows slot comparisons; full-canvas checks and changed pixel counts rema
 `index.json` v1 binds both input revisions and lists SHA-256 digests of the HTML
 and PNGs. The returned revision is the index digest. Compare it with an independently
 retained copy. `added`, `continuing` and `resolved` identify active findings by
-case, key and rule. An undeclared state leaves a gap. Its fallback rendering
-cannot establish a regression or repair for that subtree. Framing still checks
-the selected image directly. Inspect exceptions separately. Changed pixels alone do not fail
+case, key and rule. An undeclared state leaves a gap for layout and contrast
+throughout its subtree. A child’s role changes still count when both themes
+cover the child’s own state and check the same property. Framing checks the
+selected image directly. Inspect exceptions separately. Changed pixels alone do not fail
 a check. Gallery renders use the project's full-precision layout. A detached native
 save rounds coordinates to four decimal places, which can change sampled edge pixels.
 Type values reflect theme resolution; check font diagnostics for fallback.

@@ -12,8 +12,6 @@
 
 **Parent**: none
 
-<!-- For a decision delivery carrier only: **Implements**: specs/changes/<change-id>.md#Tasks T003 -->
-
 ## Intent
 
 An agent should be able to revise a shared illustration once, review the affected layouts,
@@ -26,14 +24,23 @@ Owner, 2027-01-01, art tools conversation on the proposed roadmap:
 
 > approved, please continue - also follow the same rules, consider all in plan approved and you can merge once green.
 
-Release experimental.15 first. Each subsequent milestone needs its own design, delivery
-and review. The [owner review](https://github.com/pevyhlas/agentgraphicdesign/pull/42#pullrequestreview-6583507022)
-resolved IN-ba48a8633a14 r1. The planned work and green merges are authorized under
-existing policy. Keep publication decisions separate from integration.
+After .15, design, deliver and review each milestone separately. Publication is separate.
+[#42](https://github.com/pevyhlas/agentgraphicdesign/pull/42#pullrequestreview-6583507022)
+resolved IN-ba48a8633a14 r1.
 
 Owner, 2027-01-01, art tools conversation after #43, through 2027-01-02 14:05 UTC:
 
 > I grant approval for next 24h for the discussed work, merge them once green
+
+[#43](https://github.com/pevyhlas/agentgraphicdesign/pull/43#pullrequestreview-6583782929)
+resolved IN-025309b3c585 r1. Keep independent reviews, CI and host protections.
+
+Owner, 2027-01-01, art tools conversation, IN-4e627e3c2034 r1 for #44:
+
+> Extend one round (Recommended)
+
+One additional correction and verification round for A3, including independent review.
+Retain measured local role changes and leave contrast unpaired under missing state.
 
 ## Spec edits
 
@@ -58,16 +65,11 @@ Owner, 2027-01-01, art tools conversation after #43, through 2027-01-02 14:05 UT
 
 ## Approach
 
-Build on [semantic authoring](../architecture/semantic-authoring.md) and
-[film artwork](../architecture/film.md#artwork-and-viewing-size). The existing project
-already expands theme and state combinations. Film definitions are local to one timeline.
-First prove cross-file reuse and targeted editing. Carry the same edited example into the
-gallery and later delivery trials. Preserve the replaceable syntax, compiler and engine split.
-
-T002 baseline: `82eadeb`. Extend the [sibling map](../architecture/semantic-authoring.md#replaceable-artwork-producers)
-for authored, test and project cases. Keep broad selectors and permit exact impact across
-libraries. Inspect, preview and edit one existing pin. Add entries directly in the file.
-Keep film unchanged.
+Carry one edited example from cross-file reuse into the gallery and delivery trials.
+Keep syntax, compiler and engine distinct. Leave [film](../architecture/film.md) unchanged.
+T002 (`82eadeb`): extend the [map](../architecture/semantic-authoring.md#replaceable-artwork-producers)
+for authored, test and project cases. Keep broad and exact selectors. Inspect, preview
+and edit one existing pin. Add entries directly in the file.
 
 | Candidate | Outcome and existing work | Dependency |
 |-----------|---------------------------|------------|
@@ -79,7 +81,8 @@ Keep film unchanged.
 
 ## Tasks
 
-- [ ] T004 Animate a reusable illustration and edit its still layers; T003; A4
+- [ ] T007 Distinguish local role changes from missing ancestor state in #44; owner extension; A3
+- [ ] T004 Animate a reusable illustration and edit its still layers; T003, T007; A4
 - [ ] T005 Produce and verify a family of platform assets; T004 and 013 prerequisites; A5
 - [ ] T006 Substitute an external producer and verify the handoff; T005; A6
 
@@ -93,13 +96,11 @@ installed experimental.16. Verify cold parity after editing each branch independ
 
 ## Acceptance
 
-<!-- Result: NOT_RUN, PASS, FAIL, BLOCKED or NOT_APPLICABLE; evidence in Check or below. -->
-
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
 | A1 | Q-06 | [Four downloads, revision, CLI/MCP and receiver](https://github.com/pevyhlas/agentgraphicdesign/pull/42#issuecomment-8282052696) | 1 | PASS |
 | A2 | R-14, Q-04 | [Installed CLI and MCP](https://github.com/pevyhlas/agentgraphicdesign/pull/43): exact impact, stale refusal, cold equality | 2 | PASS |
-| A3 | R-03, R-04 | [Installed gallery](https://github.com/pevyhlas/agentgraphicdesign/pull/44): narrow overflow, contrast, repair and missing evidence | 2 | PASS |
+| A3 | R-03, R-04 | [Gallery](https://github.com/pevyhlas/agentgraphicdesign/pull/44): overflow, contrast, repair, missing evidence and local roles | 3 | BLOCKED |
 | A4 | R-09, R-12 | Verify exact ticks, pivots, linked and independent cels, unchanged pixels outside a selection | 0 | NOT_RUN |
 | A5 | R-05, R-13 | Decode packaged targets independently, verify repeatable archive, refuse altered inventory | 0 | NOT_RUN |
 | A6 | R-11, Q-02 | Compare two independent producers with neither installed. Reject changed media and mismatched evidence | 0 | NOT_RUN |
@@ -107,18 +108,18 @@ installed experimental.16. Verify cold parity after editing each branch independ
 ## State
 
 **Step**: build
-**Waiting on**: #44 integration
-**Next**: Design T004 using both reviewed marks. [#43 owner review](https://github.com/pevyhlas/agentgraphicdesign/pull/43#pullrequestreview-6583782929)
-resolved IN-025309b3c585 r1. Keep independent reviews, CI and host protections.
-**Evidence**: A3 on Linux x64 at `7599258`: 20 findings added then resolved, 32 exact image matches and five refusals.
+**Waiting on**: T007 verification
+**Next**: Round 4 of 4. [Review](https://github.com/pevyhlas/agentgraphicdesign/pull/44#pullrequestreview-6584079257)
+at `00bfeab`: a missing parent state hides child color changes. Compare each binding's
+own state and checked properties in both trees. Keep ancestor checks for rendered results.
 
 ### Outcome checkpoint
 **Outcome**: Owner direction above. Public preview, one editable source through review and verified production.
-**Milestone**: A4. Animate a reusable illustration and edit selected raster regions.
-**Critical path**: Integrate #44. Complete T004 through T006 in order.
+**Milestone**: A3. Resolve missing-state comparisons.
+**Critical path**: T007 and #44 integration, then T004 through T006.
 **Allocation**: One sequential delivery at a time from 2027-01-01. No additional spending or deadline authorized.
-**Progress**: Public .15 verified. Installed .16 edits and .17 layout review verified.
+**Progress**: .15 public, .16 edits verified. Linux x64 .17: 20 findings added and resolved; local role gap open.
 **No-progress changes**: 0
 **Progress limit**: 3
-**Selection**: T004 tests sharing and local adjustments on the A3 marks. Defer consumer and worker changes.
+**Selection**: T007 blocks A3. Defer T004, consumer and worker changes.
 <!-- Verdicts live in publisher-authored PR reviews, never in this record (workflows/review.md). -->

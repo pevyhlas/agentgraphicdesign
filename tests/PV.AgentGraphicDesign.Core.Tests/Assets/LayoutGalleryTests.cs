@@ -219,6 +219,51 @@ public sealed class LayoutGalleryTests : IDisposable
     }
 
     [InspectionFact]
+    public void ChildRolesNeedTheirOwnStateAndPolicyEvenWhenTheParentFallsBack()
+    {
+        const string design = """
+            {"version":1,"theme":"night","canvas":[960,400],"row":"shop","children":[
+              {"column":"first","state":"hover","children":[{"text":"label","value":"First"}]},
+              {"column":"firstextra","children":[{"text":"label","value":"Second"}]}]}
+            """;
+        const string label = "shop.first.label";
+        var dir = Directory.CreateDirectory(Full("current")).FullName;
+        var current = Path.Combine(dir, "shop.design.json");
+        var changed = design.Replace("\"First\"", "\"First\",\"color\":\"ink.muted\"");
+        File.WriteAllText(Previous, design);
+        File.WriteAllText(current, changed);
+        File.WriteAllText(Full("night.theme.json"), DesignCatalog.Night.Replace("\"column\":{\"background\":\"surface.canvas\"",
+            "\"column.hover\":{\"background\":\"ink.muted\"},\"column\":{\"background\":\"ink.muted\""));
+        var forward = Pair with { Source = current };
+        var reverse = Pair with { Source = Previous, Compare = [current], Output = Full("reverse") };
+        var regression = Service.Run(forward).Report;
+        Assert.Equal("fail", regression.Verdict);
+        Assert.Contains(regression.Findings, f => f.Target == "shop.first" && f.Rule == "state" && f.Incomplete);
+        var color = Assert.Single(regression.Added);
+        Assert.Equal((label, "color.role"), (color.Target, color.Rule));
+        var contrast = Assert.Single(regression.Resolved);
+        Assert.Equal(("shop.firstextra.label", "contrast"), (contrast.Target, contrast.Rule));
+        var repair = Service.Run(reverse).Report;
+        Assert.Equal(color, Assert.Single(repair.Resolved));
+        Assert.Equal(contrast, Assert.Single(repair.Added));
+
+        File.WriteAllText(Previous, changed);
+        var focused = forward with { Target = label, Output = Full("focused") };
+        Service.Run(focused);
+        var row = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(Full("focused/index.json"))).GetProperty("cases")[0];
+        Assert.Equal("color.role", Assert.Single(row.GetProperty("continuing").EnumerateArray()).GetProperty("rule").GetString());
+        Assert.Empty(row.GetProperty("resolved").EnumerateArray());
+
+        // A missing state on the label itself leaves even its fallback policy unpaired.
+        File.WriteAllText(current, changed.Replace("\"First\"", "\"First\",\"state\":\"hover\""));
+        Service.Run(focused with { Output = Full("fallback") });
+        Assert.DoesNotContain("Continuing", File.ReadAllText(Full("fallback/index.html")));
+        File.WriteAllText(Previous, design);
+        Assert.Empty(Service.Run(forward with { Output = Full("unknown-current") }).Report.Added);
+        Assert.Empty(Service.Run(reverse with { Output = Full("unknown-reference") }).Report.Resolved);
+    }
+
+    [InspectionFact]
     public void WaiverIsVisibleEscapedAndDistinctFromARepair()
     {
         File.WriteAllText(Previous, Long);

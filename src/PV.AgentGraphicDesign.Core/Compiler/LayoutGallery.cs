@@ -198,18 +198,24 @@ public sealed partial class DesignService
 
             var old = prior!.Findings.Where(f => f.Target == a.Target).ToArray();
             var now = current.Findings.Where(f => f.Target == b.Target).ToArray();
-            // A fallback render cannot establish a transition for the missing state.
-            // An ancestor may supply the background or layout. Framing checks the pin itself.
-            bool statesCovered = HasState(prior, a) && HasState(current, b);
-            bool Comparable(Finding finding) => Active(finding) && (statesCovered || finding.Rule == "framing");
+            // Ancestors supply geometry and background. Role policies bind on the slot itself.
+            bool renderCovered = HasState(prior, a) && HasState(current, b);
+            bool Comparable(Finding finding)
+            {
+                if (!Active(finding)) return false;
+                if (finding.Rule == "framing") return true; // Measures the pin directly.
+                if (finding.Rule.EndsWith(".role", StringComparison.Ordinal))
+                    return RoleCovered(a, old, finding.Rule) && RoleCovered(b, now, finding.Rule);
+                return renderCovered;
+            }
             // A waiver or missing measurement blocks only the rule it affects.
             foreach (var f in now.Where(Comparable).DistinctBy(f => f.Rule))
             {
                 if (old.Any(p => p.Rule == f.Rule && Active(p))) continuing.Add(f);
-                else if (MeasuredWithoutFinding(a, old, f.Rule)) added.Add(f);
+                else if (MeasuredWithoutFinding(old, f.Rule)) added.Add(f);
             }
             foreach (var f in old.Where(Comparable).DistinctBy(f => f.Rule))
-                if (MeasuredWithoutFinding(b, now, f.Rule)) resolved.Add(f with { Target = target });
+                if (MeasuredWithoutFinding(now, f.Rule)) resolved.Add(f with { Target = target });
         }
         if (slots.Count == 0 && focus != null) Gap(focus, "unknown focus");
         return new(label, theme, state, current.Width, Verdict([.. current.Findings, .. gaps]),
@@ -218,12 +224,11 @@ public sealed partial class DesignService
         static bool Active(Finding f) => !f.Incomplete && f.Exception == null;
         static bool HasState(LayoutView view, Binding slot) =>
             !view.Findings.Any(f => f.Incomplete && f.Rule == "state" && Includes(slot.Target, f.Target));
-        static bool MeasuredWithoutFinding(Binding slot, Finding[] evidence, string rule)
-        {
-            if (rule.EndsWith(".role", StringComparison.Ordinal) && !slot.CheckedRoles.Contains(rule)) return false;
-            return !evidence.Any(f => f.Rule == rule ||
+        static bool RoleCovered(Binding slot, Finding[] evidence, string rule) =>
+            slot.CheckedRoles.Contains(rule) && !evidence.Any(f => f.Incomplete && f.Rule == "state");
+        static bool MeasuredWithoutFinding(Finding[] evidence, string rule) =>
+            !evidence.Any(f => f.Rule == rule ||
                 f.Incomplete && (f.Rule, rule) is ("glyph", "ink") or ("font", "font.weight"));
-        }
         static string StyleValues(Binding item) => JsonSerializer.Serialize(item.Effective.OrderBy(p => p.Key, StringComparer.Ordinal)
             .Select(p => new { p.Key, value = JsonSerializer.SerializeToElement(p.Value).GetProperty("value") }));
         static LayoutSlot? Slot(Binding? item)
