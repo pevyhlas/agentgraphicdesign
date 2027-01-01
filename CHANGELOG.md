@@ -6,10 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Unreleased
 
-Candidate builds report version `1.0.0-experimental.16` followed by `+<commit>`; quote the
+Candidate builds report version `1.0.0-experimental.17` followed by `+<commit>`; quote the
 full `agd --version` string when reporting a problem.
 
 ### Changed
+
+- Experimental.17: [compare authored layouts](docs/agent-guide.md#compare-authored-layouts).
+  Review paired PNGs with type, bounds and findings for each width, theme and state.
+  The new `review.gallery` capability includes the `agd-gallery` Skill.
 
 - Experimental.16: [share artwork across designs](docs/agent-guide.md#share-artwork-across-designs).
   Trace which project outputs use the default or a theme override, preview a new

@@ -12,8 +12,6 @@
 
 **Parent**: none
 
-<!-- For a decision delivery carrier only: **Implements**: specs/changes/<change-id>.md#Tasks T003 -->
-
 ## Intent
 
 An agent should be able to revise a shared illustration once, review the affected layouts,
@@ -26,10 +24,23 @@ Owner, 2027-01-01, art tools conversation on the proposed roadmap:
 
 > approved, please continue - also follow the same rules, consider all in plan approved and you can merge once green.
 
-Release experimental.15 first. Each subsequent milestone needs its own design, delivery
-and review. The [owner review](https://github.com/pevyhlas/agentgraphicdesign/pull/42#pullrequestreview-6583507022)
-resolved IN-ba48a8633a14 r1. The planned work and green merges are authorized under
-existing policy. Keep publication decisions separate from integration.
+After .15, design, deliver and review each milestone separately. Publication is separate.
+[#42](https://github.com/pevyhlas/agentgraphicdesign/pull/42#pullrequestreview-6583507022)
+resolved IN-ba48a8633a14 r1.
+
+Owner, 2027-01-01, art tools conversation after #43, through 2027-01-02 14:05 UTC:
+
+> I grant approval for next 24h for the discussed work, merge them once green
+
+[#43](https://github.com/pevyhlas/agentgraphicdesign/pull/43#pullrequestreview-6583782929)
+resolved IN-025309b3c585 r1. Keep independent reviews, CI and host protections.
+
+Owner, 2027-01-01, art tools conversation, IN-4e627e3c2034 r1 for #44:
+
+> Extend one round (Recommended)
+
+One additional correction and verification round for A3, including independent review.
+Retain measured local role changes and leave contrast unpaired under missing state.
 
 ## Spec edits
 
@@ -52,33 +63,25 @@ existing policy. Keep publication decisions separate from integration.
   keep visual judgment, pin checks and provenance claims separate.
 - Others in scope: hold.
 
-<!-- For delegated delivery, see Delivery paths, Stays owner and Escalate if in workflows/review.md#approval-and-delegated-delivery. -->
-
 ## Approach
 
-Build on [semantic authoring](../architecture/semantic-authoring.md) and
-[film artwork](../architecture/film.md#artwork-and-viewing-size). The existing project
-already expands theme and state combinations. Film definitions are local to one timeline.
-First prove cross-file reuse and targeted editing. Carry the same edited example into the
-gallery and later delivery trials. Preserve the replaceable syntax, compiler and engine split.
-
-T002 baseline: `82eadeb`. Extend the [sibling map](../architecture/semantic-authoring.md#replaceable-artwork-producers)
-for authored, test and project cases. Keep broad selectors and permit exact impact across
-libraries. Inspect, preview and edit one existing pin. Add entries directly in the file.
-Keep film unchanged.
+Carry one edited example from cross-file reuse into the gallery and delivery trials.
+Keep syntax, compiler and engine distinct. Leave [film](../architecture/film.md) unchanged.
+T002 (`82eadeb`): extend the [map](../architecture/semantic-authoring.md#replaceable-artwork-producers)
+for authored, test and project cases. Keep broad and exact selectors. Inspect, preview
+and edit one existing pin. Add entries directly in the file.
 
 | Candidate | Outcome and existing work | Dependency |
 |-----------|---------------------------|------------|
 | .16 | Shared artwork library, theme variants and guarded edits. Trace exact uses across two sources, including an override. | Public .15 verified |
-| .17 | Compare before and after by key, theme, state and width. Show type and layout findings beside renders. Reuse existing capture evidence and reconcile [012](012-review-analysis.md). | .16 edit trial |
+| .17 | [Paired layout review](https://github.com/pevyhlas/agentgraphicdesign/pull/44) | .16 edit trial |
 | .18 | Reuse illustrations across sprite cels and edit raster layers. Review linked exposures, frame timing and standalone stills using the [motion engine](../parts/p1-core-engine/motion.md). | .17 review trial |
 | .19 | Optical masters, platform targets and deterministic kits. Reconcile [013](013-brand-workflow-uptake.md) S06–S09 and D-22 through D-25, including their prerequisites, before opening those deliveries. | .18 assets and required review, geometry and platform work |
 | .20 | Compose verified 2D and external 3D outputs using the same asset slots. Trace descriptor and media digests to project-approved pins. Coordinate [014](014-full-editor-domains.md). | .19 inventory |
 
 ## Tasks
 
-- [ ] T003 Compare the affected layouts at viewing size; T002; A3
-- [ ] T004 Animate a reusable illustration and edit its still layers; T003; A4
+- [ ] T004 Animate a reusable illustration and edit its still layers; T003, T007; A4
 - [ ] T005 Produce and verify a family of platform assets; T004 and 013 prerequisites; A5
 - [ ] T006 Substitute an external producer and verify the handoff; T005; A6
 
@@ -92,32 +95,31 @@ installed experimental.16. Verify cold parity after editing each branch independ
 
 ## Acceptance
 
-<!-- Result: NOT_RUN, PASS, FAIL, BLOCKED or NOT_APPLICABLE; evidence in Check or below. -->
-
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
 | A1 | Q-06 | [Four downloads, revision, CLI/MCP and receiver](https://github.com/pevyhlas/agentgraphicdesign/pull/42#issuecomment-8282052696) | 1 | PASS |
 | A2 | R-14, Q-04 | [Installed CLI and MCP](https://github.com/pevyhlas/agentgraphicdesign/pull/43): exact impact, stale refusal, cold equality | 2 | PASS |
-| A3 | R-03, R-04 | Catch narrow-width overflow and contrast regression, show repair and distinguish missing evidence | 0 | NOT_RUN |
+| A3 | R-03, R-04 | [Gallery](https://github.com/pevyhlas/agentgraphicdesign/pull/44): narrow overflow, contrast, repair, missing evidence and local roles | 4 | PASS |
 | A4 | R-09, R-12 | Verify exact ticks, pivots, linked and independent cels, unchanged pixels outside a selection | 0 | NOT_RUN |
 | A5 | R-05, R-13 | Decode packaged targets independently, verify repeatable archive, refuse altered inventory | 0 | NOT_RUN |
 | A6 | R-11, Q-02 | Compare two independent producers with neither installed. Reject changed media and mismatched evidence | 0 | NOT_RUN |
 
 ## State
 
-**Step**: review
-**Waiting on**: [#43](https://github.com/pevyhlas/agentgraphicdesign/pull/43) final review and integration
-**Next**: Design T003 against the integrated library and reconcile 012 before implementation.
-**Evidence**: A2 passed on `13b32f8` and after the first review correction on `a60f345`.
-Each pin changed four outputs and reused four. Both incremental builds matched cold builds.
+**Step**: build
+**Waiting on**: #44 independent re-review, CI and approvals
+**Next**: Round 4 of 4 used. Resolve the [review](https://github.com/pevyhlas/agentgraphicdesign/pull/44#pullrequestreview-6584079257)
+before integration. No further correction authorized.
+**Evidence**: `57b7c48`, Linux x64, installed CLI and MCP: nine local role comparisons,
+20 regressions and repairs, 32 exact image matches and five refusals.
 
 ### Outcome checkpoint
 **Outcome**: Owner direction above. Public preview, one editable source through review and verified production.
-**Milestone**: A3. Compare the affected layouts across themes, states and widths.
-**Critical path**: Integrate #43, then T003 through T006.
+**Milestone**: A4. Animate a reusable illustration and edit selected raster regions.
+**Critical path**: Integrate #44, then T004 through T006.
 **Allocation**: One sequential delivery at a time from 2027-01-01. No additional spending or deadline authorized.
-**Progress**: Public .15 verified. Installed .16 edits verified. [Design review](https://github.com/pevyhlas/agentgraphicdesign/pull/43#issuecomment-8281956346).
+**Progress**: .15 public, .16 edits and .17 gallery verified on Linux x64.
 **No-progress changes**: 0
 **Progress limit**: 3
-**Selection**: T003 uses the A2 example for visual review. Defer consumer and worker changes.
+**Selection**: T004 uses the A3 marks after integration. Defer consumer and worker changes.
 <!-- Verdicts live in publisher-authored PR reviews, never in this record (workflows/review.md). -->

@@ -1,0 +1,1 @@
+- 2027-01-01 049-layout-review: Compare authored layouts and keyed findings offline — R-03, R-04, R-14 — delivered — #44 · **Tags**: artwork, layout, review

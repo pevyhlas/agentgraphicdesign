@@ -28,7 +28,8 @@ public sealed record DesignResult(DesignReport Report, byte[]? Thumbnail);
 
 /// <summary>One operation over project files. All resolution, including derived paths, uses the caller's root policy.</summary>
 public sealed partial class DesignService(ITextMeasurer measurer, IRenderer renderer, Func<string, string>? confine = null,
-    IDesignSyntax? syntax = null, IContactSheetRenderer? sheets = null, DesignReuse? reuse = null)
+    IDesignSyntax? syntax = null, IContactSheetRenderer? sheets = null, DesignReuse? reuse = null,
+    Func<DesignReport, int>? galleryResponseBytes = null)
 {
     private readonly IDesignSyntax _syntax = syntax ?? new JsonSyntax();
     private sealed record Inputs(Design Design, Theme Theme, Dictionary<string, LinkedPng> Images,
@@ -177,6 +178,7 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
         var action = request.Action;
         if (action == "film") return FilmReview(request, ct);
         if (action == "matrix") return Matrix(request, ct);
+        if (action == "gallery") return Gallery(request, ct, paths);
         if (action is "setup" or "link" or "trace" or "stage")
             return Workflow(request, ct);
         if (request.Source.EndsWith(".delivery.json", StringComparison.Ordinal))

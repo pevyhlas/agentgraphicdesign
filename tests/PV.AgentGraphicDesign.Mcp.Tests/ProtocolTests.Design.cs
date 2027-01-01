@@ -10,6 +10,65 @@ namespace PV.AgentGraphicDesign.Mcp.Tests;
 public partial class ProtocolTests
 {
     [Fact]
+    public async Task GalleryMeasuresTheWholeToolResultBeforePublishing()
+    {
+        await StartServerAsync();
+        await InitializeAsync();
+        const string source = "large.design.json";
+        Task<JsonElement> Run(string output) => CallToolAsync("design", new
+        {
+            request = new { action = "gallery", source, compare = new[] { source }, widths = Enumerable.Range(240, 8), output }
+        });
+        void WriteColumn(int count)
+        {
+            var design = new
+            {
+                version = 1,
+                theme = "night",
+                canvas = new[] { 240, 4096 },
+                column = new string('a', 64),
+                children = Enumerable.Range(0, count).Select(i => new { text = new string('b', 62) + $"{i:D2}", value = "i" })
+            };
+            File.WriteAllText(Path.Combine(_testDir, source), JsonSerializer.Serialize(design));
+        }
+        WriteColumn(36);
+        var allowed = await Run("small");
+        AssertWireError(allowed, "DESIGN_INCOMPLETE");
+        Assert.InRange(Encoding.UTF8.GetByteCount(allowed.GetRawText()), 262144, 524288);
+        Assert.True(File.Exists(Path.Combine(_testDir, "small", "index.json")));
+        WriteColumn(72);
+        var refused = await Run("oversize");
+        AssertWireError(refused, EngineErrors.ResourceLimit);
+        Assert.Contains("gallery result bytes", refused.GetRawText());
+        Assert.False(Directory.Exists(Path.Combine(_testDir, "oversize")));
+    }
+
+    [Fact]
+    public async Task GalleryConfinesBothTreesAndReturnsNegativeEvidence()
+    {
+        await StartServerAsync();
+        await InitializeAsync();
+        var capabilities = ParseToolResult(await CallToolAsync("get_capabilities", new { }));
+        Assert.Equal(1, capabilities.GetProperty("formats").GetProperty("layoutGallery").GetInt32());
+        Assert.True(capabilities.GetProperty("domains").GetProperty("layoutGallery").GetBoolean());
+        Task<JsonElement> Run(object request) => CallToolAsync("design", new { request });
+        var guide = ParseToolResult(await Run(new { action = "guide", target = "gallery" }));
+        const string action = "gallery", source = "shop.design.json", output = "layouts";
+        var design = guide.GetProperty("design").GetRawText();
+        File.WriteAllText(Path.Combine(_testDir, source), design.Replace("Recruit", "Recruitment"));
+        File.WriteAllText(Path.Combine(_testDir, "before.design.json"), design);
+        AssertWireError(await Run(new { action, source, output, compare = new[] { "../before.design.json" } }), "PATH_ESCAPE");
+        AssertWireError(await Run(new { action, source, output = "../out", compare = new[] { "before.design.json" } }), "PATH_ESCAPE");
+        var result = await Run(guide.GetProperty("request"));
+        AssertWireError(result, "DESIGN_FAIL");
+        Assert.Contains("shop.recruit.title", result.GetRawText());
+        Assert.True(File.Exists(Path.Combine(_testDir, output, "index.html")));
+        var missing = await Run(new { action, source, output = "gap", compare = new[] { "missing.design.json" } });
+        AssertWireError(missing, "DESIGN_INCOMPLETE");
+        Assert.True(File.Exists(Path.Combine(_testDir, "gap", "index.json")));
+    }
+
+    [Fact]
     public async Task DesignArtworkLibraryVerifiesReplacementInsideRootAndRejectsStaleWrite()
     {
         await StartServerAsync();

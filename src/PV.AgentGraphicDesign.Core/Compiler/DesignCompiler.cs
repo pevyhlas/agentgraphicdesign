@@ -12,7 +12,11 @@ namespace PV.AgentGraphicDesign.Core.Compiler;
 
 public sealed record Box(double X, double Y, double Width, double Height);
 public sealed record Binding(string Target, string Source, Guid Id, string Kind, Box Bounds,
-    string[] Uses, string? Value, string State, IReadOnlyDictionary<string, object> Effective, Guid? BackgroundId);
+    string[] Uses, string? Value, string State, IReadOnlyDictionary<string, object> Effective, Guid? BackgroundId)
+{
+    // Explicit overrides can supply a value even when there is no policy to check it against.
+    internal string[] CheckedRoles { get; init; } = [];
+}
 public sealed record Finding(string Target, string Rule, string Expected, string Actual,
     string Source, bool Incomplete = false, string? Exception = null, string? Case = null);
 public sealed record Compilation(Document Document, Binding[] Map, List<Finding> Findings);
@@ -121,13 +125,19 @@ public sealed class DesignCompiler(ITextMeasurer measurer, DesignReuse? reuse = 
         var embedded = 0L;
         var work = 0;
         var pixels = 0L;
+        DocumentEngineException? layoutError = null;
         var ids = new HashSet<Guid> { doc.Id, doc.Root.Id };
         void Place(Element element, string path, string roleName, Box box, FrameNode parent, double originX, double originY)
         {
             ct.ThrowIfCancellationRequested();
             if (ids.Count >= 258 || path.Length > 256) throw Invalid($"{path}: expansion too large.");
             if (box.Width <= 0 || box.Height <= 0)
-                throw new DocumentEngineException("DESIGN_LAYOUT", $"{path}: no layout space.") { Data = { ["source"] = element.Location } };
+            {
+                // Finish binding the tree. A missing token or invalid expansion must take
+                // precedence over a reportable lack of space, including in later siblings.
+                layoutError ??= new("DESIGN_LAYOUT", $"{path}: no layout space.") { Data = { ["source"] = element.Location } };
+                box = box with { Width = Math.Max(1, box.Width), Height = Math.Max(1, box.Height) };
+            }
             var id = Identity(path);
             if (!ids.Add(id)) throw Invalid($"Duplicate identity at {path}.");
             var stateRole = $"{roleName}.{element.State}";
@@ -135,6 +145,7 @@ public sealed class DesignCompiler(ITextMeasurer measurer, DesignReuse? reuse = 
             var appliedRole = !BaseRole(stateRole) && theme.Roles.ContainsKey(stateRole) ? stateRole : roleName;
             var role = theme.Roles.GetValueOrDefault(appliedRole);
             var uses = new List<string>();
+            var checkedRoles = new List<string>();
             if (element.Component != null) uses.Add("components." + element.Component);
             var effective = new Dictionary<string, object>();
             Guid? backgroundId = null;
@@ -147,6 +158,7 @@ public sealed class DesignCompiler(ITextMeasurer measurer, DesignReuse? reuse = 
             {
                 var property = rule.Split('.')[0];
                 var origin = element.Origins?.GetValueOrDefault(property);
+                if (required != null) checkedRoles.Add(rule);
                 if (specified != null && required != null && specified != required)
                     findings.Add(new(path, rule, required, specified, origin ?? element.Location + "/" + property));
                 var name = specified ?? required;
@@ -334,12 +346,16 @@ public sealed class DesignCompiler(ITextMeasurer measurer, DesignReuse? reuse = 
             node.Transform = new() { X = box.X - originX, Y = box.Y - originY };
             node.Order = FractionalIndex.Between(parent.Children.LastOrDefault()?.Order, null);
             parent.Children.Add(node);
-            map.Add(new(path, element.Location, id, element.Kind.ToString(), box, [.. uses], element.Value, element.State, effective, backgroundId));
+            map.Add(new(path, element.Location, id, element.Kind.ToString(), box, [.. uses], element.Value, element.State, effective, backgroundId)
+            {
+                CheckedRoles = [.. checkedRoles]
+            });
         }
         Place(design.Root, design.Root.Key, design.Root.Kind.ToString().ToLowerInvariant(), new(0, 0, design.Width, design.Height), doc.Root, 0, 0);
         AuthoringBounds.Check(doc.Root);
         var validation = DocumentValidator.Validate(doc);
         if (!validation.IsValid) throw Invalid(validation.Errors[0].Message);
+        if (layoutError != null) throw layoutError;
         return new(doc, [.. map.OrderBy(m => m.Target, StringComparer.Ordinal)], findings);
     }
 }

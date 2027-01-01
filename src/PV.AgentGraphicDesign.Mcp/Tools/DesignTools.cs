@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json;
+using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using PV.AgentGraphicDesign.Core;
@@ -14,7 +15,7 @@ public sealed class DesignTools(PathConfinement paths, IRenderer renderer)
 {
     private static readonly DesignReuse BundledFonts = new();
     [McpServerTool(Name = "design", Title = "Semantic Design")]
-    [Description("Start with guide and target index. Use matrix on .matrix.json for contextual PNG comparisons and optional diagnostic gallery. Use setup for requirements, trace/stage on .workflow.json, link for pinned PNG copies. Use check/export on .delivery.json for responsive images and comparisons, inspect/impact/build/diff on .project.json, capture for PNG regression. Use schema, create, inspect, uses, preview, review, edit, check, test or export on .design.json. For .art.json and .sprite.json use create/inspect/edit/preview/export or onion on clip.frame. Inspect before edit; provide expected revision.")]
+    [Description("Start with guide and target index. Use gallery with one compare design and fresh output for paired layout review. Use matrix on .matrix.json for contextual PNG comparisons. Use setup for requirements, trace/stage on .workflow.json, link for pinned PNG copies. Use check/export on .delivery.json for responsive images and comparisons, inspect/impact/build/diff on .project.json, capture for PNG regression. Use schema, create, inspect, uses, preview, review, edit, check, test or export on .design.json. For .art.json and .sprite.json use create/inspect/edit/preview/export or onion on clip.frame. Inspect before edit; provide expected revision.")]
     public CallToolResult Design([Description("Object with action, source, optional target, expected, previous, edits, preview, output, input, compare, widths, themes or states. Inspect, preview or edit design.assets.json with one target and optional theme. See guide project. Action film on .film.json supports review, avi, frames, master and assess. See guide film for shared artwork and viewing-size samples.")] JsonElement request, CancellationToken ct = default)
     {
         string Resolve(string path)
@@ -36,11 +37,18 @@ public sealed class DesignTools(PathConfinement paths, IRenderer renderer)
             }
             var input = DesignService.ReadRequest(request.GetRawText());
             using var fonts = new SkiaTextMeasurer(new FontPolicy { SystemFonts = false });
-            var result = new DesignService(fonts, renderer, Resolve, sheets: new SkiaContactSheetRenderer(renderer), reuse: BundledFonts).Run(input, ct);
-            var response = (input.Action is "setup" or "check" or "test" or "review" or "capture" or "diff" or "matrix" or "film" ||
-                input.Source.EndsWith(".delivery.json", StringComparison.Ordinal)) && result.Report.Verdict != "pass"
-                ? ToolResult.CompletedFailure("DESIGN_" + result.Report.Verdict.ToUpperInvariant(), "Design gate did not pass.", result.Report)
-                : ToolResult.Success(result.Report);
+            CallToolResult Response(DesignReport report) =>
+                (input.Action is "setup" or "check" or "test" or "review" or "capture" or "diff" or "matrix" or "gallery" or "film" ||
+                 input.Source.EndsWith(".delivery.json", StringComparison.Ordinal)) && report.Verdict != "pass"
+                    ? ToolResult.CompletedFailure("DESIGN_" + report.Verdict.ToUpperInvariant(), "Design gate did not pass.", report)
+                    : ToolResult.Success(report);
+            // Measure both structured content and the escaped text copy before publishing.
+            CallToolResult? prepared = null;
+            int Measure(DesignReport report) =>
+                JsonSerializer.SerializeToUtf8Bytes(prepared = Response(report), McpJsonUtilities.DefaultOptions).Length;
+            var result = new DesignService(fonts, renderer, Resolve, sheets: new SkiaContactSheetRenderer(renderer),
+                reuse: BundledFonts, galleryResponseBytes: Measure).Run(input, ct);
+            var response = prepared ?? Response(result.Report);
             if (result.Thumbnail != null) response.Content.Add(ImageContentBlock.FromBytes(result.Thumbnail, "image/png"));
             return response;
         }
