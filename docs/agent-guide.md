@@ -206,7 +206,16 @@ its `start` from that shot. Its sound can cross cuts.
 externally. For web, use even dimensions, constant frame rate, BT.709,
 H.264 4:2:0 and MP4 with AAC mono at 48 kHz when sound is present.
 Decode the result externally to opaque RGB8 or RGBA8 PNGs in a separate
-directory, using the master's absolute frame filenames. Keep the master
+directory, using the master's absolute frame filenames. Apply the color
+conversion first, then write plain PNGs without embedded color profiles
+or `cICP` chunks. For example, for the BT.709 limited-range web target
+starting at frame 0, use this FFmpeg filter and output numbering:
+
+```sh
+ffmpeg -i movie.mp4 -vf 'scale=in_color_matrix=bt709:in_range=tv:out_range=full,format=rgba,setparams=color_primaries=unknown:color_trc=unknown:colorspace=unknown' -fps_mode passthrough -start_number 0 decoded/frame-%04d.png
+```
+
+Keep the master
 revision independently. Example for the first 32 frames:
 
 ```sh
