@@ -237,4 +237,26 @@ this public MIT repository.
 
 **If no answer**: the reviewers stay as they are.
 
+### Owner review for the experimental.15 baseline
+*2027-01-01 · agent · open*
+
+**ID**: IN-ba48a8633a14
+**Revision**: 1
+**Kind**: decision
+**Tags**: review, release
+**Related**: [#42](https://github.com/pevyhlas/agentgraphicdesign/pull/42), [048](changes/048-artwork-production.md)
+
+Publication is authorized. The T3 gate requires the separate owner review of
+`0a92fed48e3073d2c702e9b7d8cfe8f3050cec08`. The independent review passed.
+
+1. **approve — Approve this revision on GitHub (Recommended)**: retain all gates and verify the merged packages before release.
+2. **revise — Request changes**: identify the remaining issue and repeat the affected checks before integration.
+
+**If no answer**: keep #42 open and .15 unpublished.
+
+**Answer**:
+**Answer date**:
+**Answer source**:
+**Answer revision**:
+
 ## Your direction
