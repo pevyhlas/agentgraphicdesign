@@ -762,7 +762,9 @@ variant and `loop` boolean. Reusing the cel key links exposures. Frame `ticks` a
 positive integers at `ticksPerSecond` (1–1000000). `pivot` and optional named
 `sockets` use integer XY edge coordinates. Use lowercase keys beginning with a letter.
 Up to 64 frames per clip, 256 total, 4,194,304 sheet pixels and 32 million combined
-layer and stamp pixels. Inputs are limited to 256 KiB. Preview defaults to the first clip.
+layer and stamp pixels. The original and edited source must each fit in 256 KiB,
+including whitespace. On a source `RESOURCE_LIMIT`, reduce the file or replacement.
+Preview defaults to the first clip.
 Select `clip.frame` for one still. `onion` overlays that exposure on a 30% previous cel.
 
 Use `create` with `input` for a new file. For `edit` or trial `preview`, send `expected`

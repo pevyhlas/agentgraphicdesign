@@ -17,8 +17,9 @@ by integer pixels and clip. Count the placement as one of 16 layers. No nesting.
 For stills, definitions and cels, apply ordered regional adjustments to the completed
 RGBA8 composite. Preserve alpha, transparent pixels and samples outside each selection.
 Validate unused and hidden inputs. Precharge definitions once, placements and adjustments
-per destination canvas. Refuse exhausted pixel and sheet budgets with `RESOURCE_LIMIT`
-before drawing. Use separate caches for each side of a comparison.
+per destination canvas. Check the source byte limit before and after edits.
+Refuse exceeded byte, pixel and sheet limits with `RESOURCE_LIMIT` before drawing.
+Use separate caches for each side of a comparison.
 
 Replace only named, non-overlapping objects. List uses across clips, but measure
 changes within the selected timeline. Match by frame key and compare absolute start,

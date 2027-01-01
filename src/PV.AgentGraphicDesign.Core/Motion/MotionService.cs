@@ -21,6 +21,8 @@ internal sealed record RevisionEdit(string Target, Paint? Layer = null, Exposure
 
 internal static class MotionService
 {
+    private const int MaxSourceBytes = 256 * 1024;
+
     public const string Example = """
         {"version":1,"key":"pulse","ticksPerSecond":60,"cels":[
           {"version":1,"key":"dim","width":48,"height":48,"layers":[{"key":"glow","shape":"ellipse","rect":[12,12,24,24],"color":"#20C997FF"}]},
@@ -92,7 +94,8 @@ internal static class MotionService
 
     private static Sprite Parse(byte[] bytes, bool still)
     {
-        if (bytes.Length > 262144) throw Invalid("Source exceeds 256 KiB.");
+        if (bytes.Length > MaxSourceBytes)
+            throw new DocumentEngineException(EngineErrors.ResourceLimit, "Motion source exceeds 256 KiB. Reduce the source or replacement.");
         if (!still) return Read<Sprite>(bytes);
         var art = Read<Illustration>(bytes);
         return new(1, art.Key, 1, [art], [new("still", "front", "normal", false,
@@ -182,7 +185,7 @@ internal static class MotionService
         var path = resolve(request.Source);
         void Probe(string file, bool required) => AssetPaths.Inspect(file, false, required, PlatformCapability.NativePixels, ct);
         Probe(path, !create);
-        byte[] ReadSource() => AtomicDocumentFile.ReadAllBytesBounded(path, 262144, ct);
+        byte[] ReadSource() => AtomicDocumentFile.ReadAllBytesBounded(path, MaxSourceBytes, ct);
         byte[] source = create ? Encoding.UTF8.GetBytes(request.Input!.Value.GetRawText()) : ReadSource();
         var revision = Hash(source);
         if (request.Expected != null && request.Expected != revision ||

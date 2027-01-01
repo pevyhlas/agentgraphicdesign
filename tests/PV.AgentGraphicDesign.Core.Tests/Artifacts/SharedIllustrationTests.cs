@@ -101,6 +101,46 @@ public sealed class SharedIllustrationTests : IDisposable
     }
 
     [Fact]
+    public void GuardedAdjustmentAcceptsExactly256KiBAndRefusesOneMoreByte()
+    {
+        var file = Path.Combine(_root.FullName, "edge.art.json");
+        const string source = """
+            {"version":1,"key":"mark","width":1,"height":1,
+             "layers":[{"key":"ink","shape":"rect","rect":[0,0,1,1],"color":"#010203FF"}],
+             "adjustments":[{"key":"edge","rect":[0,0,1,1],"filter":"invert"}]}
+            """;
+        var batch = JsonSerializer.Deserialize<JsonElement>("""
+            [{"target":"mark.adjustments.edge","adjustment":{"key":"edge","rect":[0,0,1,1],"filter":"grayscale"}}]
+            """);
+        // The replacement grows the ASCII source by three bytes, preserving its whitespace.
+        foreach (var size in new[] { 262144, 262145 })
+        {
+            var original = source.PadRight(size - 3);
+            File.WriteAllText(file, original);
+            var edit = new DesignRequest("edit", file, Expected: DesignCompiler.Hash(File.ReadAllBytes(file)), Input: batch);
+            if (!Native)
+            {
+                Assert.Throws<DocumentEngineException>(() => Run(edit));
+                Assert.Equal(original, File.ReadAllText(file));
+            }
+            else if (size == 262144)
+            {
+                var saved = Run(edit);
+                Assert.Equal(original.Replace("invert", "grayscale"), File.ReadAllText(file));
+                Assert.Equal(size, File.ReadAllBytes(file).Length);
+                Assert.Equal(saved.Report.Revision, Run(new("inspect", file)).Report.Revision);
+            }
+            else
+            {
+                var error = Assert.Throws<DocumentEngineException>(() => Run(edit));
+                Assert.Equal(EngineErrors.ResourceLimit, error.Code);
+                Assert.Contains("256 KiB", error.Message);
+                Assert.Equal(original, File.ReadAllText(file));
+            }
+        }
+    }
+
+    [Fact]
     public void InvalidUnusedArtworkAndUnselectedCelsNeverPublish()
     {
         var model = Example;

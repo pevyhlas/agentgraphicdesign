@@ -99,7 +99,7 @@ installed experimental.16. Verify cold parity after editing each branch independ
 | A1 | Q-06 | [Four downloads, revision, CLI/MCP and receiver](https://github.com/pevyhlas/agentgraphicdesign/pull/42#issuecomment-8282052696) | 1 | PASS |
 | A2 | R-14, Q-04 | [Installed CLI and MCP](https://github.com/pevyhlas/agentgraphicdesign/pull/43): exact impact, stale refusal, cold equality | 2 | PASS |
 | A3 | R-03, R-04 | [Gallery](https://github.com/pevyhlas/agentgraphicdesign/pull/44): narrow overflow, contrast, repair, missing evidence and local roles | 4 | PASS |
-| A4 | R-09, R-12 | [Installed CLI and MCP](https://github.com/pevyhlas/agentgraphicdesign/pull/45): exact ticks, pivots, linked and independent cels, unchanged outside pixels and structured limit refusal | 2 | PASS |
+| A4 | R-09, R-12 | [Installed CLI and MCP](https://github.com/pevyhlas/agentgraphicdesign/pull/45): exact ticks, pivots, linked and independent cels, unchanged outside pixels and structured limit refusal | 2 | FAIL |
 | A5 | R-05, R-13 | Decode packaged targets independently, verify repeatable archive, refuse altered inventory | 0 | NOT_RUN |
 | A6 | R-11, Q-02 | Compare two independent producers with neither installed. Reject changed media and mismatched evidence | 0 | NOT_RUN |
 
@@ -107,18 +107,18 @@ installed experimental.16. Verify cold parity after editing each branch independ
 
 **Step**: build
 **Waiting on**: nothing
-**Next**: After [#45](https://github.com/pevyhlas/agentgraphicdesign/pull/45) integrates, take up
-the [012](012-review-analysis.md) matrix compositor for T005. At `161e670`, Linux x64,
-both tools preserved all outside samples, changed 823 selected pixels and moved the
-last exposure from tick 21 to 26 on retiming. Pixel limits now give `RESOURCE_LIMIT`.
+**Next**: Verify correction 2 for A4 and 050 A3 on [#45](https://github.com/pevyhlas/agentgraphicdesign/pull/45).
+The [implementation review](https://github.com/pevyhlas/agentgraphicdesign/pull/45#pullrequestreview-6585689886)
+found a missing byte-limit check in acceptance. At `04920d4` both tools accepted
+262144 bytes but reported `INVALID_ARGUMENTS` at 262145. One acceptance attempt remains.
 
 ### Outcome checkpoint
 **Outcome**: Owner direction above. Public preview, one editable source through review and verified production.
-**Milestone**: A5. Verify packaged platform assets against a family of optical masters.
+**Milestone**: A4. Animate a reusable illustration and edit selected raster regions.
 **Critical path**: Integrate #45, satisfy 013 prerequisites for S06–S09, then T005 and T006 in order.
 **Allocation**: One sequential delivery at a time from 2027-01-01. No additional spending or deadline authorized.
-**Progress**: .15 public, .16 edits and .17 gallery integrated. .18 installed trial passed.
+**Progress**: .15 public, .16 edits and .17 gallery integrated. .18 pixel work and timing verified.
 **No-progress changes**: 0
 **Progress limit**: 3
-**Selection**: 012 supplies D-26 size and background comparisons for the A4 marks before target export. Keep consumer and worker changes separate.
+**Selection**: Complete structured limit refusal before T005. Keep consumer and worker changes separate.
 <!-- Verdicts live in publisher-authored PR reviews, never in this record (workflows/review.md). -->
