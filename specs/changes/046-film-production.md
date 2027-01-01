@@ -26,7 +26,7 @@ independent review, private production trials and publication. Preserve workers.
 
 | Level | ID | Edit | Note |
 |-------|----|------|------|
-| L1 | R-14 | Extend film production | Source-owned options, replaceable encoder |
+| L1 | [Film production](../architecture/film.md#production-and-delivery) | Extend film production | R-14 unchanged |
 | L2 | P1.2.B-02, P4.B-02 | Plan and expose new modes | Same Core, additive film v1 |
 
 ## Bounds
@@ -65,10 +65,10 @@ cancelled or failed publication, CLI and MCP checks, package and repository gate
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
-| A1 | Q-01, Q-04 | Partition, resume, compare assembled bytes and refuse tampering | 0 | NOT_RUN |
+| A1 | Q-01, Q-03, Q-04 | Partition, resume, compare assembled bytes and refuse tampering. Enforce per-part and total draw and I/O limits including checkpoint reads and writes, cold and resumed, with structured refusal and no partial master | 0 | NOT_RUN |
 | A2 | P1.2.B-02 | Check anchored effects, title pixels, range and invalidation | 0 | NOT_RUN |
 | A3 | Q-02 | Check envelope samples, synchronization and clipping | 0 | NOT_RUN |
-| A4 | Q-02, Q-03 | Check profiles and decoded damage, readability and pacing reports | 0 | NOT_RUN |
+| A4 | Q-02, Q-03 | Check profiles, decoded damage, readability and pacing reports; refuse excess decoded pixels and bytes with structured limits and no partial output | 0 | NOT_RUN |
 | A5 | P4.B-02, R-03 | Installed guide and parity, private long HD trial and encode round trip | 0 | NOT_RUN |
 
 ## State
@@ -76,7 +76,8 @@ cancelled or failed publication, CLI and MCP checks, package and repository gate
 **Step**: design
 **Waiting on**: independent design review
 **Next**: T001 first to unblock the production trial. Branch 046-film-production;
-no PR yet. No attempts or holds. Branch, PR and gated merge under standing
+no PR yet. Design fix 1: make resource refusals explicit obligations.
+No runtime attempts or holds. Branch, PR and gated merge under standing
 policy; release by owner direction above.
 <!-- Keep remaining obligations here. Link evidence; don't transcribe the PR timeline. -->
 <!-- Set Step to specified for a spec-only PR that leaves delivery tasks open (workflows/change.md). -->

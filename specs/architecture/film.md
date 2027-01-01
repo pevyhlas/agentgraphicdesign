@@ -86,7 +86,9 @@ private staging. Optional checkpoints are separate fresh publications of
 complete ranges only; a failed master never becomes visible. Derive part
 and frame names internally. Resume only from explicit, independently trusted
 part index digests, checking range, renderer, current effective inputs and
-payload hashes. Bound all checkpoint I/O. Rebuilding cold is always possible.
+payload hashes. Limit checkpoint reads and writes separately to 8 GiB each,
+1 GiB per part including its index, charging even on resume. Rebuilding cold
+is always possible.
 
 Generate bounded title and effect plates in the presentation backend.
 Use bundled fonts, gradient fill, outline and bevel; expose glow, highlight
@@ -99,7 +101,8 @@ optional shot-relative synchronization. Apply on the full timeline.
 
 Offer machine-readable encoding profiles with numbered frames, dimensions,
 rate, audio and caption requirements. Assess independent decoded RGBA8
-frames against a separately pinned master, with explicit scope, timing and
+frames against a separately pinned master (at most 64 pairs per call,
+1 GiB and 300 million decoded pixels combined), with explicit scope, timing and
 loss metrics. Report pacing, repeated frames, small or short titles and
 contrast risks as advisories. Never infer container, rights, mux timing or
 artistic acceptance from decoded pixels. Keep external encoding replaceable.
