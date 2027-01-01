@@ -97,6 +97,21 @@ public sealed class LayoutGalleryTests : IDisposable
     }
 
     [InspectionFact]
+    public void LackOfSpaceCannotHideInvalidBindingsInEitherTree()
+    {
+        var invalid = Long.Replace("\"Rescue\"", """{"text":"Rescue","type":"undefined"}""");
+        foreach (var bad in new[] { Source, Previous })
+        {
+            File.WriteAllText(bad, invalid);
+            var error = Assert.Throws<DocumentEngineException>(() => Service.Run(Pair with { Widths = [1] }));
+            Assert.Equal(EngineErrors.InvalidArguments, error.Code);
+            Assert.Contains("rescue.title", error.Message);
+            Assert.Empty(Directory.GetDirectories(_root));
+            File.WriteAllText(bad, Long);
+        }
+    }
+
+    [InspectionFact]
     public void WaiverIsVisibleEscapedAndDistinctFromARepair()
     {
         File.WriteAllText(Previous, Long);
@@ -119,13 +134,22 @@ public sealed class LayoutGalleryTests : IDisposable
     {
         var design = DesignCatalog.Example.Replace("960,400", "960,1200");
         File.WriteAllText(Previous, design);
-        File.WriteAllText(Source, design);
-        var result = Service.Run(Pair with { Widths = [960, 970, 980, 990, 1000] }).Report;
-        Assert.Equal("incomplete", result.Verdict);
-        Assert.Equal(4, result.Checked);
-        Assert.All(result.Findings, f => Assert.Equal("night (authored) 1000", f.Case));
-        Assert.Contains(result.Findings, f => f.Actual == "probe budget exhausted");
-        Assert.Contains(result.Findings, f => f.Actual == "incomplete reference: contrast");
+        File.WriteAllText(Source, design.Replace("\"Rescue\"", """{"text":"Rescue","color":"ink.muted"}"""));
+        var request = Pair with { Widths = [960, 970, 980, 990, 1000] };
+        var regression = Service.Run(request).Report;
+        var repair = Service.Run(request with { Source = Previous, Compare = [Source], Output = Full("fixed") }).Report;
+        Assert.Equal("fail", regression.Verdict);
+        Assert.Equal("incomplete", repair.Verdict);
+        foreach (var result in new[] { regression, repair })
+        {
+            Assert.Equal(4, result.Checked);
+            Assert.All(result.Findings.Where(f => f.Incomplete), f => Assert.Equal("night (authored) 1000", f.Case));
+            Assert.Contains(result.Findings, f => f.Target == "shop.rescue.title" && f.Actual == "probe budget exhausted");
+            Assert.Contains(result.Findings, f => f.Target == "shop.rescue.title" && f.Actual == "incomplete reference: contrast");
+        }
+        Assert.Equal(5, regression.Added.Length);
+        Assert.All(regression.Added, f => Assert.Equal("color.role", f.Rule));
+        Assert.Equal(regression.Added, repair.Resolved);
     }
 
     [InspectionFact]

@@ -121,13 +121,19 @@ public sealed class DesignCompiler(ITextMeasurer measurer, DesignReuse? reuse = 
         var embedded = 0L;
         var work = 0;
         var pixels = 0L;
+        DocumentEngineException? layoutError = null;
         var ids = new HashSet<Guid> { doc.Id, doc.Root.Id };
         void Place(Element element, string path, string roleName, Box box, FrameNode parent, double originX, double originY)
         {
             ct.ThrowIfCancellationRequested();
             if (ids.Count >= 258 || path.Length > 256) throw Invalid($"{path}: expansion too large.");
             if (box.Width <= 0 || box.Height <= 0)
-                throw new DocumentEngineException("DESIGN_LAYOUT", $"{path}: no layout space.") { Data = { ["source"] = element.Location } };
+            {
+                // Finish binding the tree. A missing token or invalid expansion must take
+                // precedence over a reportable lack of space, including in later siblings.
+                layoutError ??= new("DESIGN_LAYOUT", $"{path}: no layout space.") { Data = { ["source"] = element.Location } };
+                box = box with { Width = Math.Max(1, box.Width), Height = Math.Max(1, box.Height) };
+            }
             var id = Identity(path);
             if (!ids.Add(id)) throw Invalid($"Duplicate identity at {path}.");
             var stateRole = $"{roleName}.{element.State}";
@@ -337,6 +343,7 @@ public sealed class DesignCompiler(ITextMeasurer measurer, DesignReuse? reuse = 
             map.Add(new(path, element.Location, id, element.Kind.ToString(), box, [.. uses], element.Value, element.State, effective, backgroundId));
         }
         Place(design.Root, design.Root.Key, design.Root.Kind.ToString().ToLowerInvariant(), new(0, 0, design.Width, design.Height), doc.Root, 0, 0);
+        if (layoutError != null) throw layoutError;
         AuthoringBounds.Check(doc.Root);
         var validation = DocumentValidator.Validate(doc);
         if (!validation.IsValid) throw Invalid(validation.Errors[0].Message);

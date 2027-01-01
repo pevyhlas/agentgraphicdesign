@@ -22,6 +22,7 @@ Publish paired PNGs and a static HTML view with a versioned digest index. Use ge
 filenames and escaped text. Never embed host paths, scripts or external resources.
 Return the index digest and case summaries. Use P4.B-06 result signaling on completed
 failures, still publishing their evidence. Invalid requests publish nothing.
+Bound the serialized result before publication, including both MCP content copies.
 
 P4.B-02: expose shared artwork inspection, preview and revision-guarded pin replacement
 through `design` on both surfaces. Project impact identifies selected slots.

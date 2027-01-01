@@ -10,6 +10,40 @@ namespace PV.AgentGraphicDesign.Mcp.Tests;
 public partial class ProtocolTests
 {
     [Fact]
+    public async Task GalleryMeasuresTheWholeToolResultBeforePublishing()
+    {
+        await StartServerAsync();
+        await InitializeAsync();
+        const string source = "large.design.json";
+        Task<JsonElement> Run(string output) => CallToolAsync("design", new
+        {
+            request = new { action = "gallery", source, compare = new[] { source }, widths = Enumerable.Range(240, 8), output }
+        });
+        void WriteColumn(int count)
+        {
+            var design = new
+            {
+                version = 1,
+                theme = "night",
+                canvas = new[] { 240, 4096 },
+                column = new string('a', 64),
+                children = Enumerable.Range(0, count).Select(i => new { text = new string('b', 62) + $"{i:D2}", value = "i" })
+            };
+            File.WriteAllText(Path.Combine(_testDir, source), JsonSerializer.Serialize(design));
+        }
+        WriteColumn(36);
+        var allowed = await Run("small");
+        AssertWireError(allowed, "DESIGN_INCOMPLETE");
+        Assert.InRange(Encoding.UTF8.GetByteCount(allowed.GetRawText()), 262144, 524288);
+        Assert.True(File.Exists(Path.Combine(_testDir, "small", "index.json")));
+        WriteColumn(72);
+        var refused = await Run("oversize");
+        AssertWireError(refused, EngineErrors.ResourceLimit);
+        Assert.Contains("gallery result bytes", refused.GetRawText());
+        Assert.False(Directory.Exists(Path.Combine(_testDir, "oversize")));
+    }
+
+    [Fact]
     public async Task GalleryConfinesBothTreesAndReturnsNegativeEvidence()
     {
         await StartServerAsync();

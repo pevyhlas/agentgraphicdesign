@@ -128,7 +128,8 @@ public sealed partial class DesignService
             files = files.ToDictionary(p => p.Key, p => Hash(p.Value))
         }, JsonSyntax.Strict));
         var result = new DesignResult(report with { Revision = Hash(files["index.json"]) }, null);
-        if (JsonSerializer.SerializeToUtf8Bytes(result, JsonSerializerOptions.Web).Length > 524288)
+        if (JsonSerializer.SerializeToUtf8Bytes(result, JsonSerializerOptions.Web).Length > 524288 ||
+            galleryResponseBytes?.Invoke(result.Report) > 524288)
             throw AssetManifest.Limit("gallery result bytes", 524288);
         ct.ThrowIfCancellationRequested();
         PublishDelivery(output, files, paths, ct);
@@ -197,20 +198,27 @@ public sealed partial class DesignService
 
             var old = prior!.Findings.Where(f => f.Target == a.Target).ToArray();
             var now = current.Findings.Where(f => f.Target == b.Target).ToArray();
-            // Compare active rules only. A waiver or unmeasured slot cannot demonstrate a repair.
+            // A waiver or missing measurement blocks only the rule it affects.
             foreach (var f in now.Where(Active).DistinctBy(f => f.Rule))
             {
                 if (old.Any(p => p.Rule == f.Rule && Active(p))) continuing.Add(f);
-                else if (!old.Any(p => p.Incomplete || p.Rule == f.Rule)) added.Add(f);
+                else if (!old.Any(p => Blocks(p, f.Rule))) added.Add(f);
             }
             foreach (var f in old.Where(Active).DistinctBy(f => f.Rule))
-                if (!now.Any(p => p.Incomplete || p.Rule == f.Rule)) resolved.Add(f with { Target = target });
+                if (!now.Any(p => Blocks(p, f.Rule))) resolved.Add(f with { Target = target });
         }
         if (slots.Count == 0 && focus != null) Gap(focus, "unknown focus");
         return new(label, theme, state, current.Width, Verdict([.. current.Findings, .. gaps]),
             prior, current, changed, [.. slots], [.. gaps], [.. added], [.. continuing], [.. resolved]);
 
         static bool Active(Finding f) => !f.Incomplete && f.Exception == null;
+        static bool Blocks(Finding evidence, string rule) => evidence.Rule == rule ||
+            evidence.Incomplete && (evidence.Rule, rule) switch
+            {
+                ("glyph", "ink") or ("font", "font.weight") => true,
+                ("role", _) => rule.EndsWith(".role", StringComparison.Ordinal),
+                _ => false
+            };
         static string StyleValues(Binding item) => JsonSerializer.Serialize(item.Effective.OrderBy(p => p.Key, StringComparer.Ordinal)
             .Select(p => new { p.Key, value = JsonSerializer.SerializeToElement(p.Value).GetProperty("value") }));
         static LayoutSlot? Slot(Binding? item)

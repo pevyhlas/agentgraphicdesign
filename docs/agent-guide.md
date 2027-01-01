@@ -312,7 +312,9 @@ Focus narrows slot comparisons; full-canvas checks and changed pixel counts rema
 and PNGs. The returned revision is the index digest. Compare it with an independently
 retained copy. `added`, `continuing` and `resolved` identify active findings by
 case, key and rule. Inspect exceptions separately. Changed pixels alone do not fail
-a check. Type values reflect theme resolution; check font diagnostics for fallback.
+a check. Gallery renders use the project's full-precision layout. A detached native
+save rounds coordinates to four decimal places, which can change sampled edge pixels.
+Type values reflect theme resolution; check font diagnostics for fallback.
 Current violations fail. Missing reference designs, unequal canvas heights,
 unmatched slots, unavailable layouts and unmeasured checks leave gaps. In the
 absence of a failure, a gap returns `incomplete`. Both outcomes export evidence
@@ -321,7 +323,8 @@ required dependencies, damaged pins and existing outputs publish nothing.
 
 Use an existing parent and a fresh output directory. Allow up to 8,388,608 pixels
 per image, 32 million combined, 16 MiB per PNG, 2 MiB each for HTML and JSON,
-128 MiB total and 512 KiB for the result. Each side has its own 33,554,432-pixel
+128 MiB total and 512 KiB for the result. MCP counts both structured content and
+its text copy, so large reports may need fewer cases. Each side has its own 33,554,432-pixel
 contrast probe allowance shared across cases. Use fewer cases for large canvases.
 
 ## Review capture matrices

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json;
+using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using PV.AgentGraphicDesign.Core;
@@ -36,11 +37,18 @@ public sealed class DesignTools(PathConfinement paths, IRenderer renderer)
             }
             var input = DesignService.ReadRequest(request.GetRawText());
             using var fonts = new SkiaTextMeasurer(new FontPolicy { SystemFonts = false });
-            var result = new DesignService(fonts, renderer, Resolve, sheets: new SkiaContactSheetRenderer(renderer), reuse: BundledFonts).Run(input, ct);
-            var response = (input.Action is "setup" or "check" or "test" or "review" or "capture" or "diff" or "matrix" or "gallery" or "film" ||
-                input.Source.EndsWith(".delivery.json", StringComparison.Ordinal)) && result.Report.Verdict != "pass"
-                ? ToolResult.CompletedFailure("DESIGN_" + result.Report.Verdict.ToUpperInvariant(), "Design gate did not pass.", result.Report)
-                : ToolResult.Success(result.Report);
+            CallToolResult Response(DesignReport report) =>
+                (input.Action is "setup" or "check" or "test" or "review" or "capture" or "diff" or "matrix" or "gallery" or "film" ||
+                 input.Source.EndsWith(".delivery.json", StringComparison.Ordinal)) && report.Verdict != "pass"
+                    ? ToolResult.CompletedFailure("DESIGN_" + report.Verdict.ToUpperInvariant(), "Design gate did not pass.", report)
+                    : ToolResult.Success(report);
+            // Measure both structured content and the escaped text copy before publishing.
+            CallToolResult? prepared = null;
+            int Measure(DesignReport report) =>
+                JsonSerializer.SerializeToUtf8Bytes(prepared = Response(report), McpJsonUtilities.DefaultOptions).Length;
+            var result = new DesignService(fonts, renderer, Resolve, sheets: new SkiaContactSheetRenderer(renderer),
+                reuse: BundledFonts, galleryResponseBytes: Measure).Run(input, ct);
+            var response = prepared ?? Response(result.Report);
             if (result.Thumbnail != null) response.Content.Add(ImageContentBlock.FromBytes(result.Thumbnail, "image/png"));
             return response;
         }
