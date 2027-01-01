@@ -16,6 +16,8 @@ public partial class ProtocolTests
         await InitializeAsync();
         Task<JsonElement> Run(object request) => CallToolAsync("design", new { request });
         var guide = ParseToolResult(await Run(new { action = "guide", target = "film" }));
+        Assert.Equal("heading", guide.GetProperty("shared").GetProperty("overlays")[0].GetProperty("use").GetString());
+        Assert.Equal(360, guide.GetProperty("view").GetProperty("width").GetInt32());
         const string source = "kit.film.json";
         const string action = "film";
         var manifest = guide.GetProperty("film").GetRawText();

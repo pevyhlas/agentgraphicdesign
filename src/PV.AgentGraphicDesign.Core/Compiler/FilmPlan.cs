@@ -88,6 +88,50 @@ internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Mo
         if (right * bottom > 4096 * 2160) throw AssetManifest.Limit("film input pixels", 4096 * 2160);
     }
 
+    private static void CheckGraphic(string key, FilmGraphic graphic)
+    {
+        static bool Color(string value) => value.Length == 7 && value[0] == '#' && value.Skip(1).All(char.IsAsciiHexDigit);
+        if (graphic.Kind is not ("title" or "glow" or "ring" or "sweep" or "particles") ||
+            !Color(graphic.Color) || !Color(graphic.EndColor) || graphic.Size is < 8 or > 256 ||
+            graphic.Outline is < 0 or > 12 || graphic.Bevel is < 0 or > 12 ||
+            (graphic.Kind == "title" ? string.IsNullOrWhiteSpace(graphic.Text) || graphic.Text.Length > 120 ||
+                graphic.Text.Any(c => c is < ' ' or > '~') : graphic.Text != null))
+            throw Invalid($"{key}: use a title (1..120 printable ASCII characters), glow, ring, sweep or particles; #RRGGBB colors.");
+    }
+
+    private static FilmOverlay[] BindArtwork(Film film)
+    {
+        var artwork = film.Artwork ?? [];
+        if (artwork.Count > 32) throw AssetManifest.Limit("artwork definitions", 32);
+        if (film.Overlays?.Length > 32) throw AssetManifest.Limit("overlays", 32);
+        foreach (var (key, source) in artwork)
+        {
+            if (source == null || !JsonSyntax.Key().IsMatch(key) ||
+                (source.Image == null ? 0 : 1) + (source.Frames == null ? 0 : 1) + (source.Graphic == null ? 0 : 1) != 1)
+                throw Invalid("Name each artwork and give it one image, sequence or graphic.");
+            if (source.Graphic != null) CheckGraphic(key, source.Graphic);
+        }
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        var overlays = (film.Overlays ?? []).Select((layer, index) =>
+        {
+            if (layer == null) throw Invalid("Expected an overlay.");
+            if (layer.Use == null)
+                return layer.Text == null ? layer : throw Invalid("Set text on the inline title graphic.");
+            if (!artwork.TryGetValue(layer.Use, out var source) || layer.Image != null || layer.Frames != null ||
+                layer.Graphic != null || layer.Text != null && source.Graphic?.Kind != "title")
+                throw Invalid($"overlays[{index}]: use one exact artwork name without inline sources. Only titles accept text.");
+            used.Add(layer.Use);
+            return layer with
+            {
+                Image = source.Image,
+                Frames = source.Frames,
+                Graphic = layer.Text == null ? source.Graphic : source.Graphic! with { Text = layer.Text }
+            };
+        }).ToArray();
+        if (used.Count != artwork.Count) throw Invalid("Remove unused artwork definitions.");
+        return overlays;
+    }
+
     private static Film Bind(Film film)
     {
         var templates = film.Templates ?? [];
@@ -105,7 +149,7 @@ internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Mo
             return shot with { Camera = preset.Camera, FadeIn = preset.FadeIn, FadeOut = preset.FadeOut };
         }).ToArray();
         if (used.Count != templates.Count) throw Invalid("Remove unused film templates.");
-        return film with { Shots = shots };
+        return film with { Shots = shots, Overlays = BindArtwork(film) };
     }
 
     internal static FilmPlan Compile(Film film, FilmOptions options)
@@ -158,7 +202,6 @@ internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Mo
         if (film.Moments.Length == 0 || film.Moments.Any(i => i < 0 || i >= frames.Count) ||
             film.Moments.Distinct().Count() != film.Moments.Length)
             throw Invalid("Select 1..32 distinct absolute frames for the storyboard.");
-        if (film.Overlays?.Length > 32) throw AssetManifest.Limit("overlays", 32);
         int references = 0;
         foreach (var overlay in film.Overlays ?? [])
         {
@@ -173,16 +216,7 @@ internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Mo
                 (frames[overlay.Start].Shot.Key != anchor.Shot || frames[overlay.Start + overlay.Length - 1].Shot.Key != anchor.Shot ||
                 anchor.X is < 0 or >= 4096 || anchor.Y is < 0 or >= 4096))
                 throw Invalid($"{overlay.Key}: anchor within one named shot and its source pixels.");
-            if (overlay.Graphic is { } graphic)
-            {
-                static bool Color(string value) => value.Length == 7 && value[0] == '#' && value.Skip(1).All(char.IsAsciiHexDigit);
-                if (graphic.Kind is not ("title" or "glow" or "ring" or "sweep" or "particles") ||
-                    !Color(graphic.Color) || !Color(graphic.EndColor) || graphic.Size is < 8 or > 256 ||
-                    graphic.Outline is < 0 or > 12 || graphic.Bevel is < 0 or > 12 ||
-                    (graphic.Kind == "title" ? string.IsNullOrWhiteSpace(graphic.Text) || graphic.Text.Length > 120 ||
-                        graphic.Text.Any(c => c is < ' ' or > '~') : graphic.Text != null))
-                    throw Invalid($"{overlay.Key}: use a title (1..120 printable ASCII characters), glow, ring, sweep or particles; #RRGGBB colors.");
-            }
+            if (overlay.Graphic != null) CheckGraphic(overlay.Key, overlay.Graphic);
             if ((references += overlay.Frames?.Count ?? 1) > 1800) throw AssetManifest.Limit("overlay images", 1800);
             if (overlay.Frames is { } sequence && (sequence.Count != overlay.Length ||
                 Enumerable.Range(0, overlay.Length).Any(i => sequence.GetValueOrDefault(i.ToString(CultureInfo.InvariantCulture)) == null)))

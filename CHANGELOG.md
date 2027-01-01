@@ -6,10 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Unreleased
 
-Candidate builds report version `1.0.0-experimental.14` followed by `+<commit>`; quote the
+Candidate builds report version `1.0.0-experimental.15` followed by `+<commit>`; quote the
 full `agd --version` string when reporting a problem.
 
 ### Changed
+
+- Experimental.15: [share film artwork and check readability](docs/agent-guide.md#shared-artwork-and-viewing-size).
+  Reuse pinned images, sequences and graphics, trace their uses, and review decoded
+  samples with local contrast, type size and reading rate at a chosen width.
 
 - Experimental.14: [produce and review a film](docs/agent-guide.md#production-and-delivery)
   with resumable long masters, source anchors, animated effects, styled titles,

@@ -1,8 +1,8 @@
 # AGD Agent Authoring Guide
 
 The [experimental prereleases](https://github.com/pevyhlas/agentgraphicdesign/releases)
-target .NET 10 Linux x64. Current builds report `1.0.0-experimental.14` with
-`+<commit>` when revision metadata is available.
+target .NET 10 Linux x64. Read the installed package version from `agd --version`.
+It includes `+<commit>` when revision metadata is available.
 See *Unreleased* in the [CHANGELOG](../CHANGELOG.md) and
 [still import](native-still-import.md).
 Start with `agd --version` and command help, or MCP initialization,
@@ -232,6 +232,56 @@ fails. Repeats within the range, luma span below 32, shots starting here
 under ¼ second, titles under 1/24 canvas height or over 16 characters per
 second are advisories. This does not inspect the container, prove mux timing,
 detect every readability issue or replace viewing at delivery size.
+
+### Shared artwork and viewing size
+
+Look for `film.artwork` and `film.view` in experimental.15. Both extend film v1.
+Use `agd design guide film` or MCP `design` with `action:guide,target:film`.
+Merge the guide's `shared` example into its `film` example, then replace the
+source pins. One definition can supply many overlays:
+
+```json
+{
+  "artwork":{"heading":{"graphic":{"kind":"title","size":48,"text":"First"}}},
+  "overlays":[
+    {"key":"intro","use":"heading","start":0,"length":15,"x":48,"y":560,"width":512,"height":96},
+    {"key":"next","use":"heading","text":"Second","start":15,"length":15,"x":48,"y":560,"width":512,"height":96}
+  ]
+}
+```
+
+Give each of up to 32 definitions a simple case-sensitive key and exactly
+one `graphic`, `image` or complete `frames` sequence. Use every definition.
+`use` replaces the inline source. Only title instances may replace `text`;
+the default must also be valid. Placement, motion, timing and anchors stay
+on each overlay. Sequence lengths must match every use. The normal overlay,
+pin and draw limits still apply per use. Check `artworkUses` in the review
+`index.json` for consumers in paint order. An edit can reuse unchanged
+exposures from a trusted master built with the same renderer.
+
+After encoding and decoding, add `view` to `assess` input. For example:
+
+```sh
+agd design film edit.film.json --previous full --expected "$revision" \
+  --input '{"mode":"assess","decoded":"decoded","start":0,"count":32,"view":{"width":360,"samples":[5,15,25],"regions":{"label":{"x":48,"y":560,"width":512,"height":96}}}}' -o phone
+```
+
+Choose 1–8 strictly increasing absolute frame numbers in the range. Each
+view fits 640×640 without enlargement. Height rounds to the nearest pixel
+(at least one). Inspect `view.png` at 1:1. The opaque RGB averages include
+fractional pixel coverage. `assessment.json` binds the strip by SHA-256;
+`view.rows[].top` locates each sample. Up to eight named regions use fixed
+film coordinates, projected outward to cover touched pixels within each row.
+
+- `lowRegionContrast`: after trimming 5% of pixels at each luma extreme
+  (round down), the remaining spread is under 32 on a 0–255 scale.
+- `smallViewTitle`: projected nominal type size below 12 pixels.
+- `fastViewTitle`: over 16 characters per second of scheduled title time.
+
+Counts are per sampled region or scheduled title occurrence. A fade,
+occlusion or off-screen anchor can shorten actual reading time. Check
+opacity and inspect the strip yourself. These hints cannot recognize text
+in footage or certify accessibility. Only native RGB error affects the verdict.
 
 ## Review capture matrices
 

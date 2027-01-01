@@ -106,3 +106,21 @@ frames against a separately pinned master (at most 64 pairs per call,
 loss metrics. Report pacing, repeated frames, small or short titles and
 contrast risks as advisories. Never infer container, rights, mux timing or
 artistic acceptance from decoded pixels. Keep external encoding replaceable.
+
+## Artwork and viewing size
+
+A film may define up to 32 named overlay sources: a pinned still, local
+sequence or generated graphic. Resolve exact names before slicing. No
+nesting, unused names, ambiguous sources or implicit substitutions.
+An instance may replace title text. Preserve placement, timing and order.
+Validate definitions and each use, retaining per-use resource limits and
+effective fingerprints. Expose which overlays use each definition.
+
+Optional decoded review projects up to eight selected frames into a
+single vertical strip at one requested width. Do not enlarge. Bound each
+view to 640 pixels per side. Compare loss at native resolution. Show local
+luma spread in up to eight named screen regions at viewing size, and
+projected type size and reading rate for active titles. Use absolute
+frames, deterministic box averaging and explicit row offsets. Bind the
+strip digest to the report. These indicators only guide human review;
+they cannot identify text in footage or certify readability.

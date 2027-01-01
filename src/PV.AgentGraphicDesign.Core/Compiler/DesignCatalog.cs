@@ -34,7 +34,7 @@ public static class DesignCatalog
                 output = "PNG, 1..4x, optional slice margins",
                 capture = "Equal-size noninterlaced RGB8 or RGBA8 PNG screenshots",
                 matrix = "Review pinned contexts in .matrix.json with optional offline diagnostic gallery",
-                film = "Review ordered PNGs, compose shots and render a PNG/WAV master or Motion JPEG AVI",
+                film = "Compose shots with shared artwork, render PNG/WAV or Motion JPEG AVI and review decoded frames at viewing size",
                 delivery = ".delivery.json: check/export compositions, WebP/JPEG, boards, paired comparisons, offline gallery and PNG legibility",
                 system = "card styles, colors, type, spacing, radii, states",
                 unsupported = "custom shaders, animated families, automatic art approval"
@@ -73,6 +73,14 @@ public static class DesignCatalog
                 """),
             tracks = Json("""{"voice":{"gain":500,"envelope":[{"frame":15,"gain":1000}]}}"""),
             assess = Json("""{"mode":"assess","decoded":"decoded","start":0,"count":32,"maxError":12}"""),
+            view = Json("""
+                {"width":360,"samples":[5,15,25],"regions":{"label":{"x":48,"y":560,"width":512,"height":96}}}
+                """),
+            shared = Json("""
+                {"artwork":{"heading":{"graphic":{"kind":"title","size":48,"text":"First"}}},
+                 "overlays":[{"key":"intro","use":"heading","start":0,"length":15,"x":48,"y":560,"width":512,"height":96},
+                             {"key":"next","use":"heading","text":"Second","start":15,"length":15,"x":48,"y":560,"width":512,"height":96}]}
+                """),
             film = Json("""
                 {"version":1,"width":1280,"height":720,"fps":30,"safe":36,"moments":[0,15,29,30],
                  "shots":[{"key":"opening","length":30,"still":{"file":"title.png","sha256":"TITLE_PIN"},"fadeIn":8},
@@ -161,6 +169,7 @@ public static class DesignCatalog
     public static readonly IReadOnlyDictionary<string, string> Skills = new Dictionary<string, string>
     {
         ["agd-film"] = "Read design guide target film. Pin local RGBA8 PNGs by lowercase SHA-256. One still is a hold; frames are zero-based per shot. Choose moments in absolute frames. Run agd design film edit.film.json -o review or design action film. Inspect board.png and index.html, resolving holes before production. " +
+            "Merge shared into film to reuse named artwork. Set use instead of image, frames or graphic. Only titles allow replacement text. Check artworkUses in the review index before editing. Add view to assess input for 1..8 increasing absolute samples, width up to 640 without enlargement and optional named canvas regions. Inspect view.png at 1:1 with assessment.json. Low regional contrast and title estimates are advisory. " +
             "For long exports use mode master with a separate existing checkpoints directory. Resume with a map of part names to independently saved index digests. Use title, ring, glow, particles or sweep graphics, optional source anchors and named mix tracks. Encode externally per delivery.json. Assess 1..64 decoded PNGs with previous and expected; inspect timing and readability separately. " +
             "Use the guide's editing examples separately: templates on film, template on shot instead of camera or fades; wipe on an incoming shot; via and curve on camera or moving overlay. Choose linear, easeIn, easeOut or smoothstep. Use complete local frames instead of image for animated overlays. Place safe artwork in overlays. " +
             "Audio uses canonical mono PCM16 48000 Hz WAV. Enable mix for overlap, cue gain in thousandths and fadeIn/fadeOut lengths in frames. Plain captions produce captions.vtt. Request input mode frames for a PNG/WAV master or avi for lossy Motion JPEG, always into a fresh output. For iteration add start and count to input. Reuse trusted PNG masters with previous and independently retained expected index digest. Verify the complete cut before acceptance.",

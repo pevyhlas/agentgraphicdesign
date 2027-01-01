@@ -138,7 +138,7 @@
         "type": "Project",
         "dependencies": {
           "HarfBuzzSharp.NativeAssets.Linux": "[14.2.0, )",
-          "PV.AgentGraphicDesign.Core": "[1.0.0-experimental.14, )",
+          "PV.AgentGraphicDesign.Core": "[1.0.0-experimental.15, )",
           "SkiaSharp": "[4.148.0, )",
           "SkiaSharp.HarfBuzz": "[4.148.0, )",
           "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.148.0, )"
