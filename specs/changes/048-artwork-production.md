@@ -81,7 +81,6 @@ and edit one existing pin. Add entries directly in the file.
 
 ## Tasks
 
-- [ ] T007 Distinguish local role changes from missing ancestor state in #44; owner extension; A3
 - [ ] T004 Animate a reusable illustration and edit its still layers; T003, T007; A4
 - [ ] T005 Produce and verify a family of platform assets; T004 and 013 prerequisites; A5
 - [ ] T006 Substitute an external producer and verify the handoff; T005; A6
@@ -100,7 +99,7 @@ installed experimental.16. Verify cold parity after editing each branch independ
 |------|--------|-------|----------|--------|
 | A1 | Q-06 | [Four downloads, revision, CLI/MCP and receiver](https://github.com/pevyhlas/agentgraphicdesign/pull/42#issuecomment-8282052696) | 1 | PASS |
 | A2 | R-14, Q-04 | [Installed CLI and MCP](https://github.com/pevyhlas/agentgraphicdesign/pull/43): exact impact, stale refusal, cold equality | 2 | PASS |
-| A3 | R-03, R-04 | [Gallery](https://github.com/pevyhlas/agentgraphicdesign/pull/44): overflow, contrast, repair, missing evidence and local roles | 3 | BLOCKED |
+| A3 | R-03, R-04 | [Gallery](https://github.com/pevyhlas/agentgraphicdesign/pull/44): narrow overflow, contrast, repair, missing evidence and local roles | 4 | PASS |
 | A4 | R-09, R-12 | Verify exact ticks, pivots, linked and independent cels, unchanged pixels outside a selection | 0 | NOT_RUN |
 | A5 | R-05, R-13 | Decode packaged targets independently, verify repeatable archive, refuse altered inventory | 0 | NOT_RUN |
 | A6 | R-11, Q-02 | Compare two independent producers with neither installed. Reject changed media and mismatched evidence | 0 | NOT_RUN |
@@ -108,18 +107,19 @@ installed experimental.16. Verify cold parity after editing each branch independ
 ## State
 
 **Step**: build
-**Waiting on**: T007 verification
-**Next**: Round 4 of 4. [Review](https://github.com/pevyhlas/agentgraphicdesign/pull/44#pullrequestreview-6584079257)
-at `00bfeab`: a missing parent state hides child color changes. Compare each binding's
-own state and checked properties in both trees. Keep ancestor checks for rendered results.
+**Waiting on**: #44 independent re-review, CI and approvals
+**Next**: Round 4 of 4 used. Resolve the [review](https://github.com/pevyhlas/agentgraphicdesign/pull/44#pullrequestreview-6584079257)
+before integration. No further correction authorized.
+**Evidence**: `57b7c48`, Linux x64, installed CLI and MCP: nine local role comparisons,
+20 regressions and repairs, 32 exact image matches and five refusals.
 
 ### Outcome checkpoint
 **Outcome**: Owner direction above. Public preview, one editable source through review and verified production.
-**Milestone**: A3. Resolve missing-state comparisons.
-**Critical path**: T007 and #44 integration, then T004 through T006.
+**Milestone**: A4. Animate a reusable illustration and edit selected raster regions.
+**Critical path**: Integrate #44, then T004 through T006.
 **Allocation**: One sequential delivery at a time from 2027-01-01. No additional spending or deadline authorized.
-**Progress**: .15 public, .16 edits verified. Linux x64 .17: 20 findings added and resolved; local role gap open.
+**Progress**: .15 public, .16 edits and .17 gallery verified on Linux x64.
 **No-progress changes**: 0
 **Progress limit**: 3
-**Selection**: T007 blocks A3. Defer T004, consumer and worker changes.
+**Selection**: T004 uses the A3 marks after integration. Defer consumer and worker changes.
 <!-- Verdicts live in publisher-authored PR reviews, never in this record (workflows/review.md). -->
