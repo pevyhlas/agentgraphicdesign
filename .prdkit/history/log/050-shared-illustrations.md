@@ -1,0 +1,1 @@
+- 2027-01-01 050-shared-illustrations: Share illustrations, adjust raster regions and verify exposure changes — R-09, R-12 — delivered — #45 · **Tags**: artwork, motion
