@@ -49,7 +49,7 @@ vector format, semantic language, external artifact descriptor or MCP protocol c
 Optional sprite `illustrations` contains up to 64 uniquely keyed standalone artworks.
 Only a cel can add `base:{"key":"mark","offset":[-6,4]}`. Resolve one level
 by exact key; refuse missing, duplicate and nested definitions, including unused
-ones. A cel with a base may use `layers:[]`. Still and definition need 1–16
+ones. A base occupies one of 16 native layers, leaving 0–15 local layers. Still and definition need 1–16
 paint layers. Cel canvas dimensions still agree; an illustration can differ.
 Integer offsets in ±2048 translate from the illustration origin to the cel's
 top left, clipping to the cel. Cache the flattened RGBA8 base by key within
@@ -114,6 +114,8 @@ Compare two cold exports and independently decode sheet, padding and payload.
 
 ## State
 
-**Step**: tasks
-**Waiting on**: independent T3 design review
-**Next**: Review the additive contracts, then T001. Authority and merge conditions in 048.
+**Step**: build
+**Waiting on**: nothing
+**Next**: T001–T003 on [#45](https://github.com/pevyhlas/agentgraphicdesign/pull/45).
+Include single-frame recovery for large reports per [design review](https://github.com/pevyhlas/agentgraphicdesign/pull/45#issuecomment-8288750666).
+Authority and merge conditions in 048.

@@ -27,6 +27,7 @@ public sealed class CapabilitiesTools(PathConfinement confinement)
             vector = true,
             layeredStillPixels = true,
             animation = PlatformProfile.Current.GateAdmits(PlatformCapability.NativePixels),
+            sharedIllustrations = PlatformProfile.Current.GateAdmits(PlatformCapability.NativePixels),
             proceduralArtwork = PlatformProfile.Current.GateAdmits(PlatformCapability.NativePixels),
             projectBuild = PlatformProfile.Current.GateAdmits(PlatformCapability.AssetPipeline),
             assetWorkflow = PlatformProfile.Current.GateAdmits(PlatformCapability.AssetPipeline),

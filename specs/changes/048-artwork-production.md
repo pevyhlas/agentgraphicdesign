@@ -107,8 +107,8 @@ installed experimental.16. Verify cold parity after editing each branch independ
 ## State
 
 **Step**: build
-**Waiting on**: 050 design review
-**Next**: T004 after review. [#44 owner approval](https://github.com/pevyhlas/agentgraphicdesign/pull/44#pullrequestreview-6585457339)
+**Waiting on**: nothing
+**Next**: T004 in [#45](https://github.com/pevyhlas/agentgraphicdesign/pull/45). [#44 owner approval](https://github.com/pevyhlas/agentgraphicdesign/pull/44#pullrequestreview-6585457339)
 and [A3 verification](https://github.com/pevyhlas/agentgraphicdesign/pull/44#issuecomment-8288460357)
 at `3608c9c`, Linux x64: 20 regressions and repairs, 32 exact images, nine role comparisons.
 

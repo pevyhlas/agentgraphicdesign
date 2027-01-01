@@ -47,7 +47,7 @@ public sealed class DesignTools(PathConfinement paths, IRenderer renderer)
             int Measure(DesignReport report) =>
                 JsonSerializer.SerializeToUtf8Bytes(prepared = Response(report), McpJsonUtilities.DefaultOptions).Length;
             var result = new DesignService(fonts, renderer, Resolve, sheets: new SkiaContactSheetRenderer(renderer),
-                reuse: BundledFonts, galleryResponseBytes: Measure).Run(input, ct);
+                reuse: BundledFonts, responseBytes: Measure).Run(input, ct);
             var response = prepared ?? Response(result.Report);
             if (result.Thumbnail != null) response.Content.Add(ImageContentBlock.FromBytes(result.Thumbnail, "image/png"));
             return response;

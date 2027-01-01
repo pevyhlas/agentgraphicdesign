@@ -129,7 +129,7 @@ public sealed partial class DesignService
         }, JsonSyntax.Strict));
         var result = new DesignResult(report with { Revision = Hash(files["index.json"]) }, null);
         if (JsonSerializer.SerializeToUtf8Bytes(result, JsonSerializerOptions.Web).Length > 524288 ||
-            galleryResponseBytes?.Invoke(result.Report) > 524288)
+            responseBytes?.Invoke(result.Report) > 524288)
             throw AssetManifest.Limit("gallery result bytes", 524288);
         ct.ThrowIfCancellationRequested();
         PublishDelivery(output, files, paths, ct);
