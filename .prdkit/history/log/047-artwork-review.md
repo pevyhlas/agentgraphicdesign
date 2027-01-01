@@ -1,0 +1,1 @@
+- 2027-01-01 047-artwork-review: Share film artwork and review decoded frames at viewing size — #42
