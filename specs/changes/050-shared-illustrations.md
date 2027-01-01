@@ -108,16 +108,18 @@ Compare two cold exports and independently decode sheet, padding and payload.
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
-| A1 | R-09, Q-01 | Three shared changes: 2417/2377/2417 pixels; retime 6 to 11 ticks, next start 21 to 26, no pixel change | 1 | PASS |
-| A2 | R-12, Q-04 | Change only 823 active pixels; verify alpha, outside samples, independent still and unrelated bytes | 1 | PASS |
-| A3 | R-03, Q-02, Q-03 | Installed parity, Skill, exact sheet, pivots, sockets, deduplication and refusal controls | 1 | FAIL |
+| A1 | R-09, Q-01 | Three shared changes: 2417/2377/2417 pixels; retime 6 to 11 ticks, next start 21 to 26, no pixel change | 2 | PASS |
+| A2 | R-12, Q-04 | Change only 823 active pixels; verify alpha, outside samples, independent still and unrelated bytes | 2 | PASS |
+| A3 | R-03, Q-02, Q-03 | Installed parity, Skill, exact sheet, pivots, sockets, deduplication and refusal controls | 2 | PASS |
 
 ## State
 
-**Step**: build
-**Waiting on**: nothing
-**Next**: Verify correction 1 on [#45](https://github.com/pevyhlas/agentgraphicdesign/pull/45).
+**Step**: review
+**Waiting on**: final review and CI
+**Next**: Close for final review on [#45](https://github.com/pevyhlas/agentgraphicdesign/pull/45).
 Fresh Linux x64 CLI/MCP at `c46d907` matched all A1 and A2 controls. An oversized
 report refused the save and the focused retry succeeded. A3 failed: exhausted
 paint, placement and adjustment budgets returned `INVALID_ARGUMENTS` on both tools.
-Require `RESOURCE_LIMIT`, unchanged bytes and independent re-review. Authority in 048.
+On `161e670` both fresh installs returned `RESOURCE_LIMIT` with unchanged bytes
+for all three cases and refused an oversized unselected sheet before creation.
+All 96 trial files other than the setup request matched the first run. Authority in 048.
