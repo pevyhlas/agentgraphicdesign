@@ -1,0 +1,1 @@
+- 2027-01-01 046-film-production: Produce resumable film masters and assess decoded frames — P1.2.B-02, P4.B-02 — Linux HD trial passed; macOS advisory — #41

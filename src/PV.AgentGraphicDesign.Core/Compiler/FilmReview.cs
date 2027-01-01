@@ -28,13 +28,27 @@ public sealed partial class DesignService
         var root = Path.GetDirectoryName(source)!;
         var bytes = AtomicDocumentFile.ReadAllBytesBounded(source, 524288, ct);
         var options = request.Input?.Deserialize<FilmOptions>(JsonSyntax.Strict) ?? new();
-        if (request.Previous != null && options.Mode != "frames")
-            throw Invalid("Use previous and its independently retained expected index digest only with frames.");
+        if (options.Mode is not ("frames" or "master" or "avi" or "review" or "assess") ||
+            request.Previous != null && options.Mode is not ("frames" or "master" or "assess") ||
+            options.Mode != "master" && (options.Checkpoints != null || options.Resume != null || options.Profile != null) ||
+            options.Mode != "assess" && (options.Decoded != null || options.MaxError != 12) ||
+            options.Mode != "review" && request.Output == null)
+            throw Invalid("Use review, avi, frames, master or assess. Supply a new output directory for production or assessment.");
         var plan = FilmPlan.Compile(Read<Film>(bytes), options);
         var film = plan.Source;
-        if (options.Mode is not ("review" or "avi" or "frames") || options.Mode != "review" && request.Output == null)
-            throw Invalid("Use input mode review, avi or frames. Production requires -o NEW.");
+        if (options.Mode == "assess") return AssessFilm(plan, options, request, Hash(bytes), paths, ct);
+        if (options.Profile is not (null or "archive" or "web") ||
+            options.Profile == "web" && (film.Width % 2 != 0 || film.Height % 2 != 0))
+            throw Invalid("Choose archive or web (even dimensions).");
         var destination = request.Output == null ? null : Resolve(request.Output);
+        var checkpoints = options.Checkpoints == null ? null : Resolve(options.Checkpoints);
+        if (checkpoints != null)
+        {
+            Probe(checkpoints, ct, paths, true);
+            if (AssetPaths.Overlaps(checkpoints, destination!) || AssetPaths.Overlaps(checkpoints, source) ||
+                request.Previous != null && AssetPaths.Overlaps(checkpoints, Resolve(request.Previous)))
+                throw Invalid("Use a separate checkpoint directory.");
+        }
         long remaining = 1L << 30, pixels = 1_200_000_000;
         string Local(FilmPin pin, string extension)
         {
@@ -43,6 +57,7 @@ public sealed partial class DesignService
                 throw Invalid($"Use relative {extension} paths and lowercase SHA-256 pins.");
             var file = Resolve(AssetPaths.Resolve(root, pin.File));
             if (destination != null && AssetPaths.Overlaps(destination, file)) throw Invalid("Separate film output from inputs.");
+            if (checkpoints != null && AssetPaths.Overlaps(checkpoints, file)) throw Invalid("Separate checkpoints from inputs.");
             return file;
         }
         foreach (var shot in film.Shots)
@@ -72,6 +87,14 @@ public sealed partial class DesignService
         var overlays = new Dictionary<FilmOverlay, RgbaImage[]>();
         foreach (var overlay in film.Overlays ?? [])
         {
+            if (overlay.Graphic is { } graphic)
+            {
+                var area = (long)overlay.Width * overlay.Height;
+                if ((overlayPixels -= area) < 0) throw AssetManifest.Limit("overlay pixels", 16_777_216);
+                overlays.Add(overlay, graphic.Kind == "title" ?
+                    [presentation.Graphic(graphic, overlay.Width, overlay.Height, 0, overlay.Length, ct)] : []);
+                continue;
+            }
             var images = new RgbaImage[overlay.Frames?.Count ?? 1];
             for (var i = 0; i < images.Length; i++)
             {
@@ -109,6 +132,7 @@ public sealed partial class DesignService
             {
                 size ??= (image.Width, image.Height);
                 exposure.Crop(image.Width, image.Height);
+                ValidateAnchors(film, exposure.Frame, image);
                 if (size != (image.Width, image.Height)) throw Invalid($"Dimensions changed in {exposure.Shot.Key} at {exposure.Local}.");
                 if (!still && previous != null)
                 {
@@ -131,17 +155,16 @@ public sealed partial class DesignService
                 : FormattableString.Invariant($"#{exposure.Frame}  {time}s  {exposure.Shot.Key}  {status}");
             labels.Add(new(label, new(x, y + 180, 320, 24)));
             if (missingPrior != null || image == null) continue;
-            var view = Compose(film, exposure, image, overlays, outgoing);
             var scale = Math.Min(320d / film.Width, 180d / film.Height);
             var w = Math.Max(1, (int)Math.Round(film.Width * scale));
             var h = Math.Max(1, (int)Math.Round(film.Height * scale));
+            var view = Compose(film, exposure, image, overlays, outgoing, presentation, draw, w, h, ct);
             var thumb = new Presentation(w, h, "#000000", [.. view.Plates.Select(p => p with
             {
                 Clip = new(p.Clip.X * w / film.Width, 0, (p.Clip.X + p.Clip.Width) * w / film.Width - p.Clip.X * w / film.Width, h),
                 X = p.X * w / film.Width, Y = p.Y * h / film.Height,
                 Width = p.Width * w / film.Width, Height = p.Height * h / film.Height
             })], []);
-            draw.Charge(thumb);
             var png = presentation.Encode(thumb, "png", 100, ct);
             var small = RuntimeReview.DecodeCapture(png, ct);
             board.Add(new(small, new(0, 0, w, h), new(x, y, 320, 180), x + (320 - w) / 2, y + (180 - h) / 2, w, h));
@@ -208,8 +231,17 @@ public sealed partial class DesignService
         return new(image, crop, clip, (film.Width - w) / 2, (film.Height - h) / 2, w, h, Opacity: (byte)opacity);
     }
 
+    private static void ValidateAnchors(Film film, int frame, RgbaImage image)
+    {
+        foreach (var overlay in film.Overlays ?? [])
+            if (overlay.Anchor is { } anchor && frame >= overlay.Start && frame < overlay.Start + overlay.Length &&
+                (anchor.X >= image.Width || anchor.Y >= image.Height))
+                throw Invalid($"{overlay.Key}: anchor outside source.");
+    }
+
     private static Presentation Compose(Film film, FilmFrame exposure, RgbaImage image,
-        Dictionary<FilmOverlay, RgbaImage[]> overlays, RgbaImage? outgoing, List<string>? pins = null)
+        Dictionary<FilmOverlay, RgbaImage[]> overlays, RgbaImage? outgoing, IPresentationRenderer backend,
+        FilmWork draw, int width, int height, CancellationToken ct, List<string>? pins = null)
     {
         var canvas = new PixelBox(0, 0, film.Width, film.Height);
         var plates = new List<DrawPlate>();
@@ -224,15 +256,37 @@ public sealed partial class DesignService
         }
         else plates.Add(BasePlate(film, exposure, image, canvas));
         pins?.Add(exposure.Image!.Sha256);
+        var basis = plates[^1];
+        // All sequence images have equal dimensions. Reserve the entire exposure,
+        // including generated sources, before asking the backend for any effect.
+        bool Active(FilmOverlay layer) => exposure.Frame >= layer.Start && exposure.Frame < layer.Start + layer.Length;
+        long Layer(int w, int h, double targetWidth, double targetHeight) =>
+            (long)w * h + (long)Math.Ceiling(targetWidth * width / film.Width * (targetHeight * height / film.Height));
+        long work = (long)width * height;
+        foreach (var plate in plates)
+            work += Layer(plate.Pixels.Width, plate.Pixels.Height, plate.Width, plate.Height);
         foreach (var (overlay, images) in overlays)
-            if (exposure.Frame >= overlay.Start && exposure.Frame < overlay.Start + overlay.Length)
+            if (Active(overlay))
+                work += Layer(images.Length == 0 ? overlay.Width : images[0].Width,
+                    images.Length == 0 ? overlay.Height : images[0].Height, overlay.Width, overlay.Height);
+        draw.Charge(work);
+        foreach (var (overlay, images) in overlays)
+            if (Active(overlay))
             {
                 var position = exposure.Position(overlay);
-                var local = overlay.Image == null ? exposure.Frame - overlay.Start : 0;
-                var layer = images[local];
-                pins?.Add((overlay.Image ?? overlay.Frames![local.ToString(CultureInfo.InvariantCulture)]).Sha256);
+                var local = exposure.Frame - overlay.Start;
+                var layer = images.Length == 0 ? backend.Graphic(overlay.Graphic!, overlay.Width, overlay.Height, local, overlay.Length, ct)
+                    : images[overlay.Frames == null ? 0 : local];
+                pins?.Add(overlay.Graphic != null ? Hash(layer.Pixels.ToArray()) :
+                    (overlay.Image ?? overlay.Frames![local.ToString(CultureInfo.InvariantCulture)]).Sha256);
+                double x = position.X, y = position.Y;
+                if (overlay.Anchor is { } anchor)
+                {
+                    x = basis.X + (anchor.X - basis.Crop.X) * basis.Width / basis.Crop.Width - overlay.Width * .5 + position.X - overlay.X;
+                    y = basis.Y + (anchor.Y - basis.Crop.Y) * basis.Height / basis.Crop.Height - overlay.Height * .5 + position.Y - overlay.Y;
+                }
                 plates.Add(new(layer, new(0, 0, layer.Width, layer.Height), canvas,
-                    position.X, position.Y, overlay.Width, overlay.Height, Opacity: position.Opacity));
+                    x, y, overlay.Width, overlay.Height, Opacity: position.Opacity));
             }
         return new(film.Width, film.Height, "#000000", [.. plates], []);
     }

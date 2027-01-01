@@ -1,7 +1,7 @@
 # AGD Agent Authoring Guide
 
 The [experimental prereleases](https://github.com/pevyhlas/agentgraphicdesign/releases)
-target .NET 10 Linux x64. Current builds report `1.0.0-experimental.13` with
+target .NET 10 Linux x64. Current builds report `1.0.0-experimental.14` with
 `+<commit>` when revision metadata is available.
 See *Unreleased* in the [CHANGELOG](../CHANGELOG.md) and
 [still import](native-still-import.md).
@@ -146,7 +146,92 @@ overlay pixels, and charges up to four billion drawing pixels for canvases,
 sources and destination rectangles. Production writes up to 1 GiB.
 Budget separately for reading the manifest and reading back staged outputs
 for verification and hashing (up to another 1 GiB in production).
-Split large projects into ranges. The project owns capture, rights and acceptance.
+The project owns capture, rights and acceptance.
+
+### Production and delivery
+
+Look for `film.production` and `film.assess` in experimental.14. Use the same
+`input` object on the MCP `design` tool with action `film`. For a long cut:
+
+```sh
+mkdir parts
+agd design film edit.film.json --input '{"mode":"master","profile":"web","checkpoints":"parts"}' -o full
+```
+
+`master` streams ranges of up to 64 frames and writes a single PNG master,
+mix and WebVTT for the requested interval. Each part keeps the four billion
+drawing pixel limit; total drawing is limited to 32 billion. Allow 8 GiB
+each for master output and each direction of checkpoint I/O (1 GiB per
+checkpoint including index). A separate previous master allows 1 GiB
+of PNG reads and a 512 KiB index. Render cold if reuse exceeds this limit.
+Source read and
+decode limits still apply. Use smaller ranges for high-resolution sequences.
+
+Checkpoints are optional. Supply a separate, existing, empty directory.
+Each completed part appears under `part-NNNN`, numbered by absolute first
+frame. Store each trusted `index.json` SHA-256 separately (`report.cases`
+after success, or record the digest as each part appears in a workspace
+you control). After interruption preserve the finished parts. Add
+`"resume":{"part-0000":"SAVED_SHA256"}` to `input`, including **all**
+finished parts and their own hashes. Use a fresh output. Only exact
+range, renderer, fingerprint and PNG hash matches resume. Never trust a
+digest obtained from an untrusted cache. For edits use `--previous` with
+the expected digest of the complete prior master, and a fresh parts folder.
+
+Use an overlay's `graphic` instead of `image` or `frames`:
+
+```json
+{"key":"hero","graphic":{"kind":"title","text":"LIGHT THE WAY","size":48,
+ "color":"#FFF5C9","endColor":"#EF9819","outline":3,"bevel":2},
+ "start":0,"length":30,"x":64,"y":490,"width":760,"height":120}
+```
+
+Titles use bundled bold type, 1–120 printable ASCII characters, size 8–256,
+outline and bevel 0–12 pixels. Fit the box explicitly. Other `kind` values
+are `ring`, `glow`, `sweep` and `particles` (integer `seed`). Omit `text`.
+Use the overlay's opacity, position and `via` keys to animate. For a tracked
+highlight, add `"anchor":{"shot":"opening","x":400,"y":250}`. The graphic
+center follows this point in source pixels through camera motion. Movement
+is relative to the overlay's first position. Stay in the named shot. The
+anchor can move graphics outside the safe area; the canvas crops them.
+
+With `mix:true`, put up to 16 named `tracks` on the film, for example
+`{"music":{"gain":700,"envelope":[{"frame":24,"gain":300}]}}`.
+Add `"track":"music"` to a cue. Each track needs a cue. Gain starts at
+the track default (1000 unless set), interpolates in thousandths per
+sample from frame zero through up to 32 absolute keys and holds at the end.
+An explicit frame-zero key replaces the initial level. Levels 0–2000
+multiply the cue gain and fades. A cue with `"shot":"opening"` counts
+its `start` from that shot. Its sound can cross cuts.
+
+`delivery.json` describes the `archive` default or `web` target. Encode
+externally. For web, use even dimensions, constant frame rate, BT.709,
+H.264 4:2:0 and MP4 with AAC mono at 48 kHz when sound is present.
+Decode the result externally to opaque RGB8 or RGBA8 PNGs in a separate
+directory, using the master's absolute frame filenames. Apply the color
+conversion first, then write plain PNGs without embedded color profiles
+or `cICP` chunks. For example, for the BT.709 limited-range web target
+starting at frame 0, use this FFmpeg filter and output numbering:
+
+```sh
+ffmpeg -i movie.mp4 -vf 'scale=in_color_matrix=bt709:in_range=tv:out_range=full,format=rgba,setparams=color_primaries=unknown:color_trc=unknown:colorspace=unknown' -fps_mode passthrough -start_number 0 decoded/frame-%04d.png
+```
+
+Keep the master
+revision independently. Example for the first 32 frames:
+
+```sh
+agd design film edit.film.json --previous full --expected "$revision" \
+  --input '{"mode":"assess","decoded":"decoded","start":0,"count":32,"maxError":12}' -o inspection
+```
+
+Inspect `assessment.json`. Each 1–64 frame range compares against its
+pinned master (1 GiB combined reads, 300 million decoded pixels). A frame
+with mean absolute RGB channel error above `maxError` (0–255, default 12)
+fails. Repeats within the range, luma span below 32, shots starting here
+under ¼ second, titles under 1/24 canvas height or over 16 characters per
+second are advisories. This does not inspect the container, prove mux timing,
+detect every readability issue or replace viewing at delivery size.
 
 ## Review capture matrices
 
@@ -253,7 +338,7 @@ agd design stage ui.workflow.json --target group:icons -o review
 ```
 
 Commit requirements alongside your project. Supply `{"version":1,"tool":"agd"}`
-and optionally `package` (e.g. `1.0.0-experimental.13`), `revision` (40 lowercase
+and optionally `package` (e.g. `1.0.0-experimental.14`), `revision` (40 lowercase
 hex digits) and `requires` (up to 32 distinct capability names). Use independent
 pins, strict UTF-8 JSON up to 16 KiB, unique fields, and 1–80 ASCII letters,
 digits, dots, underscores or hyphens per name or package. Read `report.cases[0]`
