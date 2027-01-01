@@ -168,6 +168,57 @@ public sealed class LayoutGalleryTests : IDisposable
     }
 
     [InspectionFact]
+    public void MissingHoverCannotEstablishAContrastTransitionInEitherDirection()
+    {
+        var dir = Directory.CreateDirectory(Full("current")).FullName;
+        var current = Path.Combine(dir, "shop.design.json");
+        File.WriteAllText(Previous, DesignCatalog.Example);
+        File.WriteAllText(current, DesignCatalog.Example);
+        static string Hover(string background) => DesignCatalog.Night.Replace("\"roles\":{",
+            "\"roles\":{\"card.hover\":{\"background\":\"" + background + "\",\"padding\":\"space.md\",\"gap\":\"space.sm\"},");
+        File.WriteAllText(Full("night.theme.json"), Hover("ink.muted"));
+        var request = Pair with { Source = current, States = ["hover"] };
+        var missing = Service.Run(request).Report;
+        Assert.Equal("incomplete", missing.Verdict);
+        Assert.Contains(missing.Findings, f => f.Rule == "state" && f.Incomplete);
+        Assert.Empty(missing.Resolved);
+        Assert.DoesNotContain("Resolved", File.ReadAllText(Full("pairs/index.html")));
+        var row = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(Full("pairs/index.json"))).GetProperty("cases")[0];
+        Assert.Empty(row.GetProperty("resolved").EnumerateArray());
+        var reverse = Service.Run(request with { Source = Previous, Compare = [current], Output = Full("reverse") }).Report;
+        Assert.Equal("fail", reverse.Verdict);
+        Assert.Equal(6, reverse.Findings.Count(f => f.Rule == "contrast"));
+        Assert.Empty(reverse.Added);
+        Assert.Contains(reverse.Findings, f => f.Actual == "incomplete reference: state");
+        File.WriteAllText(Path.Combine(dir, "night.theme.json"), Hover("surface.card"));
+        var repair = Service.Run(request with { Output = Full("repair") }).Report;
+        Assert.Equal("pass", repair.Verdict);
+        Assert.Equal(6, repair.Resolved.Length);
+        Assert.All(repair.Resolved, f => Assert.Equal("contrast", f.Rule));
+    }
+
+    [InspectionFact]
+    public void MissingAuthoredStateAffectsDescendantsButNotOtherBranches()
+    {
+        var design = """
+            {"version":1,"theme":"night","canvas":[960,400],"row":"shop","children":[
+              {"column":"first","state":"hover","children":[{"text":"label","value":"First"}]},
+              {"column":"firstextra","children":[{"text":"label","value":"Second"}]}]}
+            """;
+        var dir = Directory.CreateDirectory(Full("current")).FullName;
+        var current = Path.Combine(dir, "shop.design.json");
+        File.WriteAllText(Previous, design);
+        File.WriteAllText(current, design);
+        var theme = DesignCatalog.Night.Replace("\"column\":{\"background\":\"surface.canvas\"",
+            "\"column.hover\":{\"background\":\"ink.muted\"},\"column\":{\"background\":\"ink.muted\"");
+        File.WriteAllText(Full("night.theme.json"), theme);
+        var result = Service.Run(Pair with { Source = current }).Report;
+        Assert.Equal("incomplete", result.Verdict);
+        Assert.Equal("shop.firstextra.label", Assert.Single(result.Resolved, f => f.Rule == "contrast").Target);
+        Assert.Contains(result.Findings, f => f.Rule == "state" && f.Target == "shop.first");
+    }
+
+    [InspectionFact]
     public void WaiverIsVisibleEscapedAndDistinctFromARepair()
     {
         File.WriteAllText(Previous, Long);

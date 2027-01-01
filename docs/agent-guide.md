@@ -311,7 +311,9 @@ Focus narrows slot comparisons; full-canvas checks and changed pixel counts rema
 `index.json` v1 binds both input revisions and lists SHA-256 digests of the HTML
 and PNGs. The returned revision is the index digest. Compare it with an independently
 retained copy. `added`, `continuing` and `resolved` identify active findings by
-case, key and rule. Inspect exceptions separately. Changed pixels alone do not fail
+case, key and rule. An undeclared state leaves a gap. Its fallback rendering
+cannot establish a regression or repair for that subtree. Framing still checks
+the selected image directly. Inspect exceptions separately. Changed pixels alone do not fail
 a check. Gallery renders use the project's full-precision layout. A detached native
 save rounds coordinates to four decimal places, which can change sampled edge pixels.
 Type values reflect theme resolution; check font diagnostics for fallback.
@@ -807,7 +809,9 @@ example object in `input` (CLI: `--input` with JSON). Inspect, then submit:
 PNG to another result. CLI returns `report` and base64 `thumbnail`; MCP returns
 the report in `data` and image content separately. Reinspect on a stale revision.
 Check `changed`, `reflowed`, `added` and `resolved` before accepting the result.
-Only `create`, `edit` and `export` write. Use a fresh output name.
+`create`, `edit`, `export` and [gallery](#compare-authored-layouts) write files.
+Use a fresh output name for exports. A completed gallery writes evidence to a
+fresh directory even if its verdict is `fail` or `incomplete`.
 
 Version 1 uses strict UTF-8 JSON, 256 KiB, at most 128 expanded elements and
 32 edits. Use `canvas:[width,height]` in pixels (1–4096 per side). Use unique

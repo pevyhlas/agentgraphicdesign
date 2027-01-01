@@ -198,13 +198,17 @@ public sealed partial class DesignService
 
             var old = prior!.Findings.Where(f => f.Target == a.Target).ToArray();
             var now = current.Findings.Where(f => f.Target == b.Target).ToArray();
+            // A fallback render cannot establish a transition for the missing state.
+            // An ancestor may supply the background or layout. Framing checks the pin itself.
+            bool statesCovered = HasState(prior, a) && HasState(current, b);
+            bool Comparable(Finding finding) => Active(finding) && (statesCovered || finding.Rule == "framing");
             // A waiver or missing measurement blocks only the rule it affects.
-            foreach (var f in now.Where(Active).DistinctBy(f => f.Rule))
+            foreach (var f in now.Where(Comparable).DistinctBy(f => f.Rule))
             {
                 if (old.Any(p => p.Rule == f.Rule && Active(p))) continuing.Add(f);
                 else if (MeasuredWithoutFinding(a, old, f.Rule)) added.Add(f);
             }
-            foreach (var f in old.Where(Active).DistinctBy(f => f.Rule))
+            foreach (var f in old.Where(Comparable).DistinctBy(f => f.Rule))
                 if (MeasuredWithoutFinding(b, now, f.Rule)) resolved.Add(f with { Target = target });
         }
         if (slots.Count == 0 && focus != null) Gap(focus, "unknown focus");
@@ -212,6 +216,8 @@ public sealed partial class DesignService
             prior, current, changed, [.. slots], [.. gaps], [.. added], [.. continuing], [.. resolved]);
 
         static bool Active(Finding f) => !f.Incomplete && f.Exception == null;
+        static bool HasState(LayoutView view, Binding slot) =>
+            !view.Findings.Any(f => f.Incomplete && f.Rule == "state" && Includes(slot.Target, f.Target));
         static bool MeasuredWithoutFinding(Binding slot, Finding[] evidence, string rule)
         {
             if (rule.EndsWith(".role", StringComparison.Ordinal) && !slot.CheckedRoles.Contains(rule)) return false;
