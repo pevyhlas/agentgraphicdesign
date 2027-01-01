@@ -225,6 +225,19 @@ establish that a new shield illustration belongs with the rest of the set.
 
 ## Replaceable artwork producers
 
+The shared `design.assets.json` map has one default PNG pin per exact asset key.
+An optional `themes` object on the entry supplies up to eight complete, nonrecursive
+pins keyed by theme name. A matching theme replaces the default as a unit. Otherwise
+resolve the default. Never fall back after failure to load a selected override.
+Interactive revisions guard the full manifest; product reuse depends on the selected
+pin. Trace both the logical asset and the effective slot in project impact.
+
+Inspect pin declarations without requiring the old media. Preview and edit address one
+existing default or explicit theme slot and validate replacement media. Preview leaves
+files untouched. Edit rechecks the manifest revision and proposed media under the write
+guard, then atomically replaces just the manifest. Preserve unrelated source bytes.
+Do not treat metadata inspection as media validation or a provenance decision.
+
 `shop.rescue.icon` addresses a slot. Its value `icons.shield` addresses an asset
 in a distinct project-owned input map, never a provider command. Resolve it to
 preserved local PNG bytes with a reviewed digest, dimensions and provenance

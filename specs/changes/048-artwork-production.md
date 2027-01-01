@@ -24,8 +24,12 @@ Owner, 2027-01-01, art tools conversation on the proposed roadmap:
 
 > and .20
 
+> approved, please continue - also follow the same rules, consider all in plan approved and you can merge once green.
+
 Release experimental.15 first. Each subsequent milestone needs its own design, delivery
-and review. Publication of each further version needs explicit release confirmation.
+and review. The [owner review](https://github.com/pevyhlas/agentgraphicdesign/pull/42#pullrequestreview-6583507022)
+resolved IN-ba48a8633a14 r1. The planned work and green merges are authorized under
+existing policy. Keep publication decisions separate from integration.
 
 ## Spec edits
 
@@ -33,6 +37,7 @@ and review. Publication of each further version needs explicit release confirmat
 |-------|----|------|------|
 | L0 | R-03, R-05, R-09, R-11 through R-14 | none | Existing iteration and production goals |
 | L1, L2 | P1, P1.1, P1.2, P4 | in each delivery | Keep unbuilt contracts out of the shipped guide |
+| L1, L2 | R-14, P1.1.B-01, P1.2.B-01, P4.B-02 | T002: optional themed pins and guarded replacement | Additive semantic asset map |
 
 ## Bounds
 
@@ -57,6 +62,21 @@ already expands theme and state combinations. Film definitions are local to one 
 First prove cross-file reuse and targeted editing. Carry the same edited example into the
 gallery and later delivery trials. Preserve the replaceable syntax, compiler and engine split.
 
+T002 baseline: `82eadeb`. Extend the project-owned sibling map used by semantic designs.
+All designs sharing the directory see the same library. Keep the existing flat default pin;
+optional `themes` maps up to eight exact theme names to complete replacement pins.
+No recursive selection. Use the resolved theme for authored, test and project cases.
+Expose separate dependency names for default and override, with exact project impact
+selection even for dotted keys. Preserve existing broad selectors. Bind full library bytes
+to interactive revisions and selected pins alone to product reuse.
+
+Inspect, preview and edit one existing slot using `design.assets.json`, a target asset
+key and optionally one theme. Inspect reports available names, selection and pin metadata.
+Preview and edit replace a complete pin, verifying the proposed PNG, dimensions and border
+declaration. Do not copy media or infer approval. Preserve untouched tokens, including
+other themes. Use the same byte, pixel, path and lock policy as semantic sources.
+Structural additions stay explicit file edits. No film format changes.
+
 | Candidate | Outcome and existing work | Dependency |
 |-----------|---------------------------|------------|
 | .16 | Shared artwork library, theme variants and guarded edits. Trace exact uses across two sources, including an override. | Public .15 verified |
@@ -78,6 +98,9 @@ gallery and later delivery trials. Preserve the replaceable syntax, compiler and
 
 Use fresh installations, one agent-facing example per milestone, CLI and MCP parity and
 deliberately invalid inputs. Verify every publication independently.
+For A2, test both directions of substitution, prefix collisions, wrong media, duplicate
+members, unknown targets, unsafe paths and stale writers. Check guide and Skill against
+installed experimental.16. Verify cold parity after editing each branch independently.
 
 ## Acceptance
 
@@ -85,7 +108,7 @@ deliberately invalid inputs. Verify every publication independently.
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
-| A1 | Q-06 | Download all .15 assets, verify hashes and revision, compare installed CLI and MCP output | 0 | BLOCKED |
+| A1 | Q-06 | Download all .15 assets, verify hashes and revision, compare installed CLI and MCP output | 0 | NOT_RUN |
 | A2 | R-14, Q-04 | Change a shared default. Verify consumers, unaffected override, stale refusal and cold equality | 0 | NOT_RUN |
 | A3 | R-03, R-04 | Catch narrow-width overflow and contrast regression, show repair and distinguish missing evidence | 0 | NOT_RUN |
 | A4 | R-09, R-12 | Verify exact ticks, pivots, linked and independent cels, unchanged pixels outside a selection | 0 | NOT_RUN |
@@ -95,14 +118,13 @@ deliberately invalid inputs. Verify every publication independently.
 ## State
 
 **Step**: approach
-**Waiting on**: [#42](https://github.com/pevyhlas/agentgraphicdesign/pull/42) owner approval and integration
-**Next**: Verify the .15 release before implementation. Keep this planning branch separate
-from the reviewed revision. Rebase the plan on verified main before delivery.
+**Waiting on**: .15 release qualification and T002 design review
+**Next**: Verify the .15 release before implementing T002 on 048-artwork-production.
 
 ### Outcome checkpoint
 **Outcome**: Owner direction above. Public preview, one editable source through review and verified production.
 **Milestone**: A1. Installed public .15 tools reproduce the same decoded review.
-**Critical path**: Approval of #42, integration, release verification, then T002 through T006.
+**Critical path**: Merged [#42](https://github.com/pevyhlas/agentgraphicdesign/pull/42), release verification, then T002 through T006.
 **Allocation**: One sequential delivery at a time from 2027-01-01. No additional spending or deadline authorized.
 **Progress**: [Candidate evidence](https://github.com/pevyhlas/agentgraphicdesign/pull/42). No programme child integrated.
 **No-progress changes**: 0
