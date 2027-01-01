@@ -48,6 +48,118 @@ public sealed class FilmTests : IDisposable
     }
 
     [Fact]
+    public void ResumeAfterLateFailurePreservesFullMasterAndRejectsChangedBytes()
+    {
+        _film["shots"]![1]!["length"] = 61;
+        var frames = _film["shots"]!.AsArray();
+        frames.Add(JsonNode.Parse("""{"key":"end","length":1,"frames":{}}"""));
+        var checkpoints = Directory.CreateDirectory(At("pieces")).FullName;
+        var input = new JsonObject { ["mode"] = "master", ["checkpoints"] = checkpoints, ["profile"] = "web" };
+        Assert.Throws<DocumentEngineException>(() => Run("failed", input.ToJsonString()));
+        Assert.False(Directory.Exists(At("failed")));
+        Assert.False(Directory.Exists(At("pieces/part-0064")));
+        string digest = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(At("pieces/part-0000/index.json"))));
+        frames[2]!["frames"]!["0"] = frames[1]!["still"]!.DeepClone();
+        input["resume"] = new JsonObject { ["part-0000"] = digest };
+        var resumed = Run("resumed", input.ToJsonString());
+        Assert.Equal(64, resumed.Counts["reused"]);
+        Assert.Equal(2, resumed.Cases.Length);
+        Assert.Equal(resumed.Revision, Run("cold", """{"mode":"master","profile":"web"}""").Revision);
+        Assert.Contains("BT.709", File.ReadAllText(At("resumed/delivery.json")));
+        File.WriteAllBytes(At("pieces/part-0000/frame-0001.png"), [0]);
+        Assert.Throws<DocumentEngineException>(() => Run("tampered", input.ToJsonString()));
+        Assert.False(Directory.Exists(At("tampered")));
+        input["resume"]!["part-0000"] = new string('0', 64);
+        Assert.Throws<DocumentEngineException>(() => Run("stale", input.ToJsonString()));
+    }
+
+    [Theory]
+    [InlineData("checkpoint reads")]
+    [InlineData("checkpoint writes")]
+    [InlineData("film drawing pixels")]
+    public void StartingAnotherPartNeverResetsTheTotal(string resource)
+    {
+        var budget = new DesignService.FilmBudget(resource, 7, 10);
+        budget.Charge(7);
+        Assert.Equal(EngineErrors.ResourceLimit, Assert.Throws<DocumentEngineException>(() => budget.Charge(1)).Code);
+        budget.Begin();
+        Assert.Equal(3, budget.Available);
+        budget.Charge(3);
+        budget.Begin();
+        Assert.Equal(EngineErrors.ResourceLimit, Assert.Throws<DocumentEngineException>(() => budget.Charge(1)).Code);
+    }
+
+    [Fact]
+    public void TrackEnvelopeUsesAbsoluteSamplesAfterShotSyncAndSlice()
+    {
+        var pulse = new byte[44 + 6400];
+        Convert.FromHexString("524946462419000057415645666D7420100000000100010080BB000000770100020010006461746100190000").CopyTo(pulse, 0);
+        for (int i = 44; i < pulse.Length; i += 2)
+            System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(pulse.AsSpan(i), 16000);
+        var sound = Pin("pulse.wav", pulse);
+        _film["mix"] = true;
+        _film["tracks"] = JsonNode.Parse("""{"music":{"gain":0,"envelope":[{"frame":4,"gain":0},{"frame":5,"gain":1000}]}}""");
+        _film["audio"] = JsonNode.Parse($$$"""[{"key":"musicCue","track":"music","shot":"test","start":0,"sound":{{{sound}}}}]""");
+        Run("bus", """{"mode":"master"}""");
+        var bytes = File.ReadAllBytes(At("bus/audio.wav"));
+        Assert.Equal(0, BitConverter.ToInt16(bytes, 44 + 12800));
+        Assert.Equal(8000, BitConverter.ToInt16(bytes, 44 + 14400));
+        Run("sliceBus", """{"mode":"frames","start":5}""");
+        Assert.Equal(bytes[(44 + 16000)..], File.ReadAllBytes(At("sliceBus/audio.wav"))[44..]);
+        _film["audio"]![0]!["track"] = "absent";
+        Assert.Throws<DocumentEngineException>(() => Run());
+    }
+
+    [Theory]
+    [InlineData("particles")]
+    [InlineData("ring")]
+    [InlineData("sweep")]
+    [InlineData("glow")]
+    [InlineData("title")]
+    public void GeneratedArtIsRepeatableAndAffectsOnlyItsInterval(string kind)
+    {
+        _film["width"] = 320;
+        _film["height"] = 180;
+        var overlay = _film["overlays"]![0]!.AsObject();
+        overlay.Remove("image");
+        overlay["width"] = 160;
+        overlay["height"] = 84;
+        overlay["graphic"] = new JsonObject { ["kind"] = kind, ["size"] = 24 };
+        if (kind == "title") overlay["graphic"]!["text"] = "Gold";
+        overlay["anchor"] = JsonNode.Parse("""{"shot":"test","x":16,"y":16}""");
+        const string mode = """{"mode":"frames"}""";
+        var first = Run("one", mode);
+        Run("sliceGraphic", """{"mode":"frames","start":5}""");
+        Assert.Equal(File.ReadAllBytes(At("one/frame-0005.png")), File.ReadAllBytes(At("sliceGraphic/frame-0005.png")));
+        Assert.NotEqual(File.ReadAllBytes(At("one/frame-0005.png")), File.ReadAllBytes(At("one/frame-0000.png")));
+        overlay["anchor"]!["x"] = 18;
+        var second = Run("shift", mode, previous: "one", expected: first.Revision);
+        Assert.Equal(4, second.Counts["reused"]);
+        Assert.Equal(second.Revision, Run("shiftCold", mode).Revision);
+        overlay["anchor"]!["x"] = 32;
+        Assert.Throws<DocumentEngineException>(() => Run("outside", mode));
+    }
+
+    [Fact]
+    public void DecodedLossIsSeparateFromCoverageAndAdvisories()
+    {
+        var first = Run("master", """{"mode":"master"}""");
+        Run("copy", """{"mode":"frames"}""");
+        var input = new JsonObject { ["mode"] = "assess", ["decoded"] = At("copy"), ["maxError"] = 0 };
+        DesignReport Assess(string output) => Run(output, input.ToJsonString(), previous: "master", expected: first.Revision);
+        var pass = Assess("equal");
+        Assert.Equal("pass", pass.Verdict);
+        Assert.True(pass.Counts["repeat"] > 0);
+        File.Copy(At("copy/frame-0000.png"), At("copy/frame-0003.png"), true);
+        var loss = Assess("damaged");
+        Assert.Equal("fail", loss.Verdict);
+        Assert.Equal(1, loss.Counts["loss"]);
+        _film["shots"]![1]!["length"] = 61;
+        Assert.Equal(EngineErrors.ResourceLimit, Assert.Throws<DocumentEngineException>(() => Assess("large")).Code);
+        Assert.False(Directory.Exists(At("large")));
+    }
+
+    [Fact]
     public void AnimatedArtworkInvalidatesOnlyChangedExposures()
     {
         var artwork = _film["overlays"]![0]!.AsObject();

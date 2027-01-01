@@ -7,5 +7,6 @@ internal sealed record Presentation(int Width, int Height, string? Background, D
 
 internal interface IPresentationRenderer
 {
+    RgbaImage Graphic(Language.FilmGraphic graphic, int width, int height, int local, int length, CancellationToken ct);
     byte[] Encode(Presentation plan, string format, int quality, CancellationToken ct);
 }

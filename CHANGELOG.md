@@ -6,10 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Unreleased
 
-Candidate builds report version `1.0.0-experimental.13` followed by `+<commit>`; quote the
+Candidate builds report version `1.0.0-experimental.14` followed by `+<commit>`; quote the
 full `agd --version` string when reporting a problem.
 
 ### Changed
+
+- Experimental.14: [produce and review a film](docs/agent-guide.md#production-and-delivery)
+  with resumable long masters, source anchors, animated effects, styled titles,
+  synchronized track envelopes, encoding profiles and decoded frame comparison.
 
 - Experimental.11–.13: [edit a master](docs/agent-guide.md#editing-a-master)
   with motion keys, eased transitions, reusable shot settings, PCM mixing,

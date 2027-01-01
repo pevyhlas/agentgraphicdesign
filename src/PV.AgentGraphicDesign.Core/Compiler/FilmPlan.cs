@@ -167,8 +167,22 @@ internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Mo
                 overlay.X > film.Width - film.Safe - overlay.Width || overlay.Y > film.Height - film.Safe - overlay.Height)
                 throw Invalid("Keep overlay intervals within the film and rectangles inside the safe margin.");
             Name(overlay.Key);
-            if ((overlay.Image == null) == (overlay.Frames == null))
-                throw Invalid($"{overlay.Key}: use one image or a complete sequence of frames.");
+            if ((overlay.Image == null ? 0 : 1) + (overlay.Frames == null ? 0 : 1) + (overlay.Graphic == null ? 0 : 1) != 1)
+                throw Invalid($"{overlay.Key}: use one image, graphic or a complete sequence of frames.");
+            if (overlay.Anchor is { } anchor &&
+                (frames[overlay.Start].Shot.Key != anchor.Shot || frames[overlay.Start + overlay.Length - 1].Shot.Key != anchor.Shot ||
+                anchor.X is < 0 or >= 4096 || anchor.Y is < 0 or >= 4096))
+                throw Invalid($"{overlay.Key}: anchor within one named shot and its source pixels.");
+            if (overlay.Graphic is { } graphic)
+            {
+                static bool Color(string value) => value.Length == 7 && value[0] == '#' && value.Skip(1).All(char.IsAsciiHexDigit);
+                if (graphic.Kind is not ("title" or "glow" or "ring" or "sweep" or "particles") ||
+                    !Color(graphic.Color) || !Color(graphic.EndColor) || graphic.Size is < 8 or > 256 ||
+                    graphic.Outline is < 0 or > 12 || graphic.Bevel is < 0 or > 12 ||
+                    (graphic.Kind == "title" ? string.IsNullOrWhiteSpace(graphic.Text) || graphic.Text.Length > 120 ||
+                        graphic.Text.Any(c => c is < ' ' or > '~') : graphic.Text != null))
+                    throw Invalid($"{overlay.Key}: use a title (1..120 printable ASCII characters), glow, ring, sweep or particles; #RRGGBB colors.");
+            }
             if ((references += overlay.Frames?.Count ?? 1) > 1800) throw AssetManifest.Limit("overlay images", 1800);
             if (overlay.Frames is { } sequence && (sequence.Count != overlay.Length ||
                 Enumerable.Range(0, overlay.Length).Any(i => sequence.GetValueOrDefault(i.ToString(CultureInfo.InvariantCulture)) == null)))
@@ -182,6 +196,7 @@ internal sealed record FilmPlan(Film Source, FilmFrame[] Frames, HashSet<int> Mo
         }
         FilmText.Validate(film.Captions, frames.Count);
         if (film.Audio?.Length > 32) throw AssetManifest.Limit("audio cues", 32);
+        film = FilmSound.Bind(film, frames.Count);
         foreach (var cue in film.Audio ?? [])
         {
             if (cue == null || cue.Start < 0 || cue.Start >= frames.Count) throw Invalid("Place each audio cue within the film.");

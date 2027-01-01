@@ -43,7 +43,8 @@ public sealed partial class DesignService
         }, JsonSyntax.Strict));
     }
 
-    private Func<string, string, byte[]?> ReadMaster(DesignRequest request, AssetPathPolicy paths, CancellationToken ct)
+    private Func<string, string, byte[]?> ReadMaster(DesignRequest request, AssetPathPolicy paths, CancellationToken ct,
+        FilmBudget? checkpoint = null, int start = 0, int count = 0, long allowance = 1L << 30)
     {
         if (request.Previous == null) return (_, _) => null;
         var root = Resolve(request.Previous);
@@ -53,12 +54,15 @@ public sealed partial class DesignService
         {
             var path = Resolve(AssetPaths.Resolve(root, name));
             Probe(path, ct, paths);
-            return AtomicDocumentFile.ReadAllBytesBounded(path, limit, ct);
+            var data = AtomicDocumentFile.ReadAllBytesBounded(path, Math.Min(limit, checkpoint?.Available ?? limit), ct);
+            checkpoint?.Charge(data.Length);
+            return data;
         }
         var bytes = ReadFile("index.json", 524288);
         if (Hash(bytes) != request.Expected) throw Invalid("Previous master index changed. Restore it or render cold.");
         var index = Read<MasterIndex>(bytes);
         if (index.Version != 1 || index.Mode != "frames" || index.Count is < 1 or > 1800 ||
+            checkpoint != null && (index.Start != start || index.Count != count) ||
             index.Start < 0 || index.Start > 1800 - index.Count || index.Fingerprints?.Count != index.Count)
             throw Invalid("Use a pinned PNG master with frame fingerprints.");
         static bool Digest(string? value) => value?.Length == 64 && value.All(char.IsAsciiHexDigitLower);
@@ -68,7 +72,7 @@ public sealed partial class DesignService
             if (!Digest(index.Fingerprints.GetValueOrDefault(key)) || !Digest(index.Files.GetValueOrDefault(key)))
                 throw Invalid($"Invalid prior master entry for {key}.");
         }
-        long remaining = 1L << 30;
+        long remaining = allowance;
         return (name, fingerprint) =>
         {
             if (index.Fingerprints.GetValueOrDefault(name) != fingerprint) return null;
