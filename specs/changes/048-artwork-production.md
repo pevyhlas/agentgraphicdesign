@@ -31,6 +31,10 @@ and review. The [owner review](https://github.com/pevyhlas/agentgraphicdesign/pu
 resolved IN-ba48a8633a14 r1. The planned work and green merges are authorized under
 existing policy. Keep publication decisions separate from integration.
 
+Owner, 2027-01-01, art tools conversation after #43, through 2027-01-02 14:05 UTC:
+
+> I grant approval for next 24h for the discussed work, merge them once green
+
 ## Spec edits
 
 | Level | ID | Edit | Note |
@@ -105,16 +109,17 @@ installed experimental.16. Verify cold parity after editing each branch independ
 
 ## State
 
-**Step**: review
-**Waiting on**: [#43](https://github.com/pevyhlas/agentgraphicdesign/pull/43) final review and integration
-**Next**: Design T003 against the integrated library and reconcile 012 before implementation.
+**Step**: build
+**Waiting on**: 049 design and delivery
+**Next**: Verify T003 using the integrated library. [#43 owner review](https://github.com/pevyhlas/agentgraphicdesign/pull/43#pullrequestreview-6583782929)
+resolved IN-025309b3c585 r1. Keep independent reviews, CI and host protections.
 **Evidence**: A2 passed on `13b32f8` and after the first review correction on `a60f345`.
 Each pin changed four outputs and reused four. Both incremental builds matched cold builds.
 
 ### Outcome checkpoint
 **Outcome**: Owner direction above. Public preview, one editable source through review and verified production.
 **Milestone**: A3. Compare the affected layouts across themes, states and widths.
-**Critical path**: Integrate #43, then T003 through T006.
+**Critical path**: #43 integrated at `950ca9f`. Complete T003 through T006 in order.
 **Allocation**: One sequential delivery at a time from 2027-01-01. No additional spending or deadline authorized.
 **Progress**: Public .15 verified. Installed .16 edits verified. [Design review](https://github.com/pevyhlas/agentgraphicdesign/pull/43#issuecomment-8281956346).
 **No-progress changes**: 0

@@ -45,8 +45,8 @@ worked. A maintainer needs to review the images offline. This is T003/A3 of 048.
 
 ## Approach
 
-Planning baseline: [#43](https://github.com/pevyhlas/agentgraphicdesign/pull/43) at
-`35d5131`. Reconcile with integrated main before sending the design for review.
+Integrated baseline: [#43](https://github.com/pevyhlas/agentgraphicdesign/pull/43) at
+`950ca9f`. Its tree matches the tested `35d5131`.
 Use [paired semantic cases](../parts/p1.2-compiler.md#theme-review).
 This leaves the [012](012-review-analysis.md) vector-reference compositor, general analysis,
 regenerable galleries and tagged work-bound fixtures open under D-26. Existing `matrix`
@@ -90,8 +90,8 @@ regression: preserve theme bytes at exactly 65,536 bytes and refuse one extra by
 ## State
 
 **Step**: approach
-**Waiting on**: integration of #43, including IN-025309b3c585 r1
-**Next**: Rebase this local proposal onto verified main and obtain independent T3 design review.
+**Waiting on**: independent T3 design review
+**Next**: Implement and verify the paired gallery after design review.
 One sequential delivery. No implementation or A3 programme attempt yet.
 <!-- Keep remaining obligations here. Link evidence; don't transcribe the PR timeline. -->
 <!-- Set Step to specified for a spec-only PR that leaves delivery tasks open (workflows/change.md). -->
