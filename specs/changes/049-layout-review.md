@@ -72,6 +72,11 @@ duplicate cases, path escapes, a pre-existing directory and unsafe HTML input.
 Compare full-size images against independent renders. Check offline at 390 and
 1440 px, native-size access and no network traffic. Preserve every source byte.
 
+Carry the two [#43 advisories](https://github.com/pevyhlas/agentgraphicdesign/pull/43#pullrequestreview-6583704609)
+into setup for the paired example. Include saving the library, supplying the PNGs and
+setting a card icon in the packaged project Skill. Add a permanent border-insertion
+regression: preserve theme bytes at exactly 65,536 bytes and refuse one extra byte.
+
 ## Acceptance
 
 <!-- Result: NOT_RUN, PASS, FAIL, BLOCKED or NOT_APPLICABLE; evidence in Check or below. -->
