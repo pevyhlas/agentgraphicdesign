@@ -237,4 +237,26 @@ this public MIT repository.
 
 **If no answer**: the reviewers stay as they are.
 
+### Integrate the shared artwork library
+*2027-01-01 · agent · open*
+
+**ID**: IN-025309b3c585
+**Revision**: 1
+**Kind**: decision
+**Tags**: artwork, review
+**Related**: [#43](https://github.com/pevyhlas/agentgraphicdesign/pull/43), [048](changes/048-artwork-production.md)
+
+The programme and green merges are authorized. T3 also requires the owner's GitHub
+review on the exact revision. The installed trial passed both directions of substitution.
+
+1. **approve — Approve #43 on GitHub (Recommended)**: integrate `35d513182cedaa5c60e2fa4bf5d12df61d9d13f0` once all other gates pass.
+2. **revise — Request changes**: keep the current release and repeat the affected checks.
+
+**If no answer**: keep the PR open and the dependent layout work in planning.
+
+**Answer**:
+**Answer date**:
+**Answer source**:
+**Answer revision**:
+
 ## Your direction

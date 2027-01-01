@@ -218,6 +218,10 @@ Keep lint advisory; CI can require an explicit theme pass. Independently review 
 grouped by component and state. Cite inconsistent illustrations or hierarchy by name.
 Report artistic judgment separately from machine results.
 
+For [paired review](../parts/p1.2-compiler.md#theme-review), render both source trees
+in the same cases. Match relative keys and kind. Keep diagnostics beside both renders.
+Only active checks establish regressions. Missing evidence cannot establish a repair.
+
 ## Replaceable artwork producers
 
 `shop.rescue.icon` names a slot; `icons.shield` names its entry in the shared

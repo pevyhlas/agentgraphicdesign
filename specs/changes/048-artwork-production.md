@@ -70,7 +70,7 @@ Keep film unchanged.
 | Candidate | Outcome and existing work | Dependency |
 |-----------|---------------------------|------------|
 | .16 | Shared artwork library, theme variants and guarded edits. Trace exact uses across two sources, including an override. | Public .15 verified |
-| .17 | Compare before and after by key, theme, state and width. Show type and layout findings beside renders. Reuse existing capture evidence and reconcile [012](012-review-analysis.md). | .16 edit trial |
+| .17 | [049](049-layout-review.md): compare typography and layout by key, theme, state and width. Planning, no PR. | .16 edit trial |
 | .18 | Reuse illustrations across sprite cels and edit raster layers. Review linked exposures, frame timing and standalone stills using the [motion engine](../parts/p1-core-engine/motion.md). | .17 review trial |
 | .19 | Optical masters, platform targets and deterministic kits. Reconcile [013](013-brand-workflow-uptake.md) S06–S09 and D-22 through D-25, including their prerequisites, before opening those deliveries. | .18 assets and required review, geometry and platform work |
 | .20 | Compose verified 2D and external 3D outputs using the same asset slots. Trace descriptor and media digests to project-approved pins. Coordinate [014](014-full-editor-domains.md). | .19 inventory |
