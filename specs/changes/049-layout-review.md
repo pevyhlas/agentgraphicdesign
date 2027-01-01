@@ -92,7 +92,8 @@ regression: preserve theme bytes at exactly 65,536 bytes and refuse one extra by
 **Step**: build
 **Waiting on**: paired gallery verification
 **Next**: Verify fixes for hidden bindings, coverage by rule and MCP response bounds.
-Baseline `7fc0035`: the first installed comparison differed at 960 px. A detached
+[Baseline `7fc0035` and controls](https://github.com/pevyhlas/agentgraphicdesign/pull/44):
+the first installed comparison differed at 960 px. A detached
 native save rounds an icon offset from 97⅓ to 97.3333. Recomputing its exact position
 matched all eligible project exports. Retain the rounded renders as separate controls.
 <!-- Keep remaining obligations here. Link evidence; don't transcribe the PR timeline. -->

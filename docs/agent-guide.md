@@ -848,7 +848,7 @@ No producer executes in AGD.
 
 The MCP SDK negotiates versions by default. When the Skills extension is
 advertised, `skills/list` offers `agd-compose`, `agd-revise`, `agd-theme-review`,
-`agd-visual-review`, `agd-sprites`, `agd-project`, `agd-capture`, `agd-web`, `agd-delivery`, `agd-workflow`, `agd-matrix` and `agd-film`.
+`agd-visual-review`, `agd-sprites`, `agd-project`, `agd-capture`, `agd-web`, `agd-delivery`, `agd-workflow`, `agd-matrix`, `agd-gallery` and `agd-film`.
 `agd design guide index` lists available topics offline.
 
 ## Current Tools and Target

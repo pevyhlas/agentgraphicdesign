@@ -112,6 +112,62 @@ public sealed class LayoutGalleryTests : IDisposable
     }
 
     [InspectionFact]
+    public void ExpansionLimitsApplyEvenWhereTheLayoutCannotFit()
+    {
+        object nested = new { text = "x", value = "Hello" };
+        for (int i = 0; i < 3; i++)
+            nested = new { column = new string('b', 61), children = new[] { nested } };
+        var source = JsonSerializer.Serialize(new
+        {
+            version = 1,
+            theme = "night",
+            canvas = new[] { 960, 400 },
+            column = new string('a', 61),
+            children = new[] { nested }
+        });
+        foreach (var bad in new[] { Source, Previous })
+        {
+            File.WriteAllText(bad, source);
+            foreach (var width in new[] { 1, 960 })
+            {
+                var error = Assert.Throws<DocumentEngineException>(() => Service.Run(Pair with { Widths = [width] }));
+                Assert.Equal(EngineErrors.ResourceLimit, error.Code);
+                Assert.Empty(Directory.GetDirectories(_root));
+            }
+            File.WriteAllText(bad, DesignCatalog.Example);
+        }
+    }
+
+    [InspectionFact]
+    public void PartialRolesOnlyBlockTheUnmeasuredProperty()
+    {
+        var design = """
+            {"version":1,"theme":"night","canvas":[300,200],"column":"panel","children":[
+              {"text":"label","type":"type.body","color":"ink.primary","value":"Label"}]}
+            """;
+        File.WriteAllText(Previous, design);
+        var dir = Directory.CreateDirectory(Full("current")).FullName;
+        var current = Path.Combine(dir, "current.design.json");
+        File.WriteAllText(current, design.Replace("ink.primary", "ink.muted"));
+        var partial = DesignCatalog.Night.Replace("\"text\":{\"type\":\"type.body\",", "\"text\":{");
+        File.WriteAllText(Path.Combine(dir, "night.theme.json"), partial);
+        var theme = Full("night.theme.json");
+        File.WriteAllText(theme, partial);
+        var regression = Pair with { Source = current };
+        var repair = Pair with { Source = Previous, Compare = [current], Output = Full("fixed") };
+        var bad = Service.Run(regression).Report;
+        Assert.Contains(bad.Findings, f => f.Rule == "role" && f.Incomplete);
+        Assert.Equal("color.role", Assert.Single(bad.Added).Rule);
+        var fixedUp = Service.Run(repair).Report;
+        Assert.Equal("incomplete", fixedUp.Verdict);
+        Assert.Equal(bad.Added, fixedUp.Resolved);
+
+        File.WriteAllText(theme, partial.Replace("\"text\":{\"color\":\"ink.primary\"}", "\"text\":{}"));
+        Assert.Empty(Service.Run(regression with { Output = Full("no-before-color") }).Report.Added);
+        Assert.Empty(Service.Run(repair with { Output = Full("no-after-color") }).Report.Resolved);
+    }
+
+    [InspectionFact]
     public void WaiverIsVisibleEscapedAndDistinctFromARepair()
     {
         File.WriteAllText(Previous, Long);

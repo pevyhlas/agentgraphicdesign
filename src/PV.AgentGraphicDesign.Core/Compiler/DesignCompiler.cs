@@ -12,7 +12,11 @@ namespace PV.AgentGraphicDesign.Core.Compiler;
 
 public sealed record Box(double X, double Y, double Width, double Height);
 public sealed record Binding(string Target, string Source, Guid Id, string Kind, Box Bounds,
-    string[] Uses, string? Value, string State, IReadOnlyDictionary<string, object> Effective, Guid? BackgroundId);
+    string[] Uses, string? Value, string State, IReadOnlyDictionary<string, object> Effective, Guid? BackgroundId)
+{
+    // Explicit overrides can supply a value even when there is no policy to check it against.
+    internal string[] CheckedRoles { get; init; } = [];
+}
 public sealed record Finding(string Target, string Rule, string Expected, string Actual,
     string Source, bool Incomplete = false, string? Exception = null, string? Case = null);
 public sealed record Compilation(Document Document, Binding[] Map, List<Finding> Findings);
@@ -141,6 +145,7 @@ public sealed class DesignCompiler(ITextMeasurer measurer, DesignReuse? reuse = 
             var appliedRole = !BaseRole(stateRole) && theme.Roles.ContainsKey(stateRole) ? stateRole : roleName;
             var role = theme.Roles.GetValueOrDefault(appliedRole);
             var uses = new List<string>();
+            var checkedRoles = new List<string>();
             if (element.Component != null) uses.Add("components." + element.Component);
             var effective = new Dictionary<string, object>();
             Guid? backgroundId = null;
@@ -153,6 +158,7 @@ public sealed class DesignCompiler(ITextMeasurer measurer, DesignReuse? reuse = 
             {
                 var property = rule.Split('.')[0];
                 var origin = element.Origins?.GetValueOrDefault(property);
+                if (required != null) checkedRoles.Add(rule);
                 if (specified != null && required != null && specified != required)
                     findings.Add(new(path, rule, required, specified, origin ?? element.Location + "/" + property));
                 var name = specified ?? required;
@@ -340,13 +346,16 @@ public sealed class DesignCompiler(ITextMeasurer measurer, DesignReuse? reuse = 
             node.Transform = new() { X = box.X - originX, Y = box.Y - originY };
             node.Order = FractionalIndex.Between(parent.Children.LastOrDefault()?.Order, null);
             parent.Children.Add(node);
-            map.Add(new(path, element.Location, id, element.Kind.ToString(), box, [.. uses], element.Value, element.State, effective, backgroundId));
+            map.Add(new(path, element.Location, id, element.Kind.ToString(), box, [.. uses], element.Value, element.State, effective, backgroundId)
+            {
+                CheckedRoles = [.. checkedRoles]
+            });
         }
         Place(design.Root, design.Root.Key, design.Root.Kind.ToString().ToLowerInvariant(), new(0, 0, design.Width, design.Height), doc.Root, 0, 0);
-        if (layoutError != null) throw layoutError;
         AuthoringBounds.Check(doc.Root);
         var validation = DocumentValidator.Validate(doc);
         if (!validation.IsValid) throw Invalid(validation.Errors[0].Message);
+        if (layoutError != null) throw layoutError;
         return new(doc, [.. map.OrderBy(m => m.Target, StringComparer.Ordinal)], findings);
     }
 }

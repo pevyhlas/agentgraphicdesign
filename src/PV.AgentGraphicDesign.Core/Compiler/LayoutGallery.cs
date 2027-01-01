@@ -202,23 +202,22 @@ public sealed partial class DesignService
             foreach (var f in now.Where(Active).DistinctBy(f => f.Rule))
             {
                 if (old.Any(p => p.Rule == f.Rule && Active(p))) continuing.Add(f);
-                else if (!old.Any(p => Blocks(p, f.Rule))) added.Add(f);
+                else if (MeasuredWithoutFinding(a, old, f.Rule)) added.Add(f);
             }
             foreach (var f in old.Where(Active).DistinctBy(f => f.Rule))
-                if (!now.Any(p => Blocks(p, f.Rule))) resolved.Add(f with { Target = target });
+                if (MeasuredWithoutFinding(b, now, f.Rule)) resolved.Add(f with { Target = target });
         }
         if (slots.Count == 0 && focus != null) Gap(focus, "unknown focus");
         return new(label, theme, state, current.Width, Verdict([.. current.Findings, .. gaps]),
             prior, current, changed, [.. slots], [.. gaps], [.. added], [.. continuing], [.. resolved]);
 
         static bool Active(Finding f) => !f.Incomplete && f.Exception == null;
-        static bool Blocks(Finding evidence, string rule) => evidence.Rule == rule ||
-            evidence.Incomplete && (evidence.Rule, rule) switch
-            {
-                ("glyph", "ink") or ("font", "font.weight") => true,
-                ("role", _) => rule.EndsWith(".role", StringComparison.Ordinal),
-                _ => false
-            };
+        static bool MeasuredWithoutFinding(Binding slot, Finding[] evidence, string rule)
+        {
+            if (rule.EndsWith(".role", StringComparison.Ordinal) && !slot.CheckedRoles.Contains(rule)) return false;
+            return !evidence.Any(f => f.Rule == rule ||
+                f.Incomplete && (f.Rule, rule) is ("glyph", "ink") or ("font", "font.weight"));
+        }
         static string StyleValues(Binding item) => JsonSerializer.Serialize(item.Effective.OrderBy(p => p.Key, StringComparer.Ordinal)
             .Select(p => new { p.Key, value = JsonSerializer.SerializeToElement(p.Value).GetProperty("value") }));
         static LayoutSlot? Slot(Binding? item)
