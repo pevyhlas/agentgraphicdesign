@@ -77,7 +77,6 @@ Keep film unchanged.
 
 ## Tasks
 
-- [ ] T002 Revise shared artwork across two themed uses; T001; A2
 - [ ] T003 Compare the affected layouts at viewing size; T002; A3
 - [ ] T004 Animate a reusable illustration and edit its still layers; T003; A4
 - [ ] T005 Produce and verify a family of platform assets; T004 and 013 prerequisites; A5
@@ -98,7 +97,7 @@ installed experimental.16. Verify cold parity after editing each branch independ
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
 | A1 | Q-06 | [Four downloads, revision, CLI/MCP and receiver](https://github.com/pevyhlas/agentgraphicdesign/pull/42#issuecomment-8282052696) | 1 | PASS |
-| A2 | R-14, Q-04 | Change a shared default. Verify consumers, unaffected override, stale refusal and cold equality | 0 | NOT_RUN |
+| A2 | R-14, Q-04 | [Installed CLI and MCP](https://github.com/pevyhlas/agentgraphicdesign/pull/43): exact impact, stale refusal, cold equality | 2 | PASS |
 | A3 | R-03, R-04 | Catch narrow-width overflow and contrast regression, show repair and distinguish missing evidence | 0 | NOT_RUN |
 | A4 | R-09, R-12 | Verify exact ticks, pivots, linked and independent cels, unchanged pixels outside a selection | 0 | NOT_RUN |
 | A5 | R-05, R-13 | Decode packaged targets independently, verify repeatable archive, refuse altered inventory | 0 | NOT_RUN |
@@ -106,17 +105,19 @@ installed experimental.16. Verify cold parity after editing each branch independ
 
 ## State
 
-**Step**: build
-**Waiting on**: A2 installed trial
-**Next**: Verify both pin replacements on [#43](https://github.com/pevyhlas/agentgraphicdesign/pull/43).
+**Step**: review
+**Waiting on**: [#43](https://github.com/pevyhlas/agentgraphicdesign/pull/43) final review and integration
+**Next**: Design T003 against the integrated library and reconcile 012 before implementation.
+**Evidence**: A2 passed on `13b32f8` and after the first review correction on `a60f345`.
+Each pin changed four outputs and reused four. Both incremental builds matched cold builds.
 
 ### Outcome checkpoint
 **Outcome**: Owner direction above. Public preview, one editable source through review and verified production.
-**Milestone**: A2. Revise shared pins while preserving unaffected outputs.
-**Critical path**: Merged [#42](https://github.com/pevyhlas/agentgraphicdesign/pull/42), release verification, then T002 through T006.
+**Milestone**: A3. Compare the affected layouts across themes, states and widths.
+**Critical path**: Integrate #43, then T003 through T006.
 **Allocation**: One sequential delivery at a time from 2027-01-01. No additional spending or deadline authorized.
-**Progress**: Public .15 verified. [Design review](https://github.com/pevyhlas/agentgraphicdesign/pull/43#issuecomment-8281956346).
+**Progress**: Public .15 verified. Installed .16 edits verified. [Design review](https://github.com/pevyhlas/agentgraphicdesign/pull/43#issuecomment-8281956346).
 **No-progress changes**: 0
 **Progress limit**: 3
-**Selection**: T002 provides actual edits for T003. Defer consumer and worker changes.
+**Selection**: T003 uses the A2 example for visual review. Defer consumer and worker changes.
 <!-- Verdicts live in publisher-authored PR reviews, never in this record (workflows/review.md). -->
