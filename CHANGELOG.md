@@ -6,10 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Unreleased
 
-Candidate builds report version `1.0.0-experimental.17` followed by `+<commit>`; quote the
+Candidate builds report version `1.0.0-experimental.18` followed by `+<commit>`; quote the
 full `agd --version` string when reporting a problem.
 
 ### Changed
+
+- Experimental.18: [animate shared illustrations](docs/agent-guide.md#animate-shared-illustrations).
+  Adjust a selected region on a still or cel and compare exposure starts, durations
+  and pixels. Discover `motion.illustrations` via `setup` and the `agd-motion` Skill.
+  Motion reports over 512 KiB now fail before writes, including on earlier v1 inputs.
+  Exceeding the source byte, aggregate pixel or sheet budget now returns `RESOURCE_LIMIT`.
 
 - Experimental.17: [compare authored layouts](docs/agent-guide.md#compare-authored-layouts).
   Review paired PNGs with type, bounds and findings for each width, theme and state.

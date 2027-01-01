@@ -16,6 +16,11 @@ bounded steps (R-03, Q-03).
 
 ### Shared by both tools
 
+P4.B-02: expose [motion](p1-core-engine/motion.md) through `design`, `guide motion`
+and `agd-motion`, retaining `agd-sprites`. Limit the serialized report to 512 KiB
+including both MCP text copies, before publication. The bounded thumbnail is separate.
+On refusal, a `clip.frame` target narrows timeline evidence for the same edit batch.
+
 P4.B-02: `design gallery` explicitly exports from a `.design.json` source, one reference via
 `compare`, optional keyed focus, widths, themes and states, and a fresh output directory.
 Publish paired PNGs and a static HTML view with a versioned digest index. Use generated

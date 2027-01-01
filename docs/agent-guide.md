@@ -762,7 +762,9 @@ variant and `loop` boolean. Reusing the cel key links exposures. Frame `ticks` a
 positive integers at `ticksPerSecond` (1–1000000). `pivot` and optional named
 `sockets` use integer XY edge coordinates. Use lowercase keys beginning with a letter.
 Up to 64 frames per clip, 256 total, 4,194,304 sheet pixels and 32 million combined
-layer and stamp pixels. Inputs are limited to 256 KiB. Preview defaults to the first clip.
+layer and stamp pixels. The original and edited source must each fit in 256 KiB,
+including whitespace. On a source `RESOURCE_LIMIT`, reduce the file or replacement.
+Preview defaults to the first clip.
 Select `clip.frame` for one still. `onion` overlays that exposure on a 30% previous cel.
 
 Use `create` with `input` for a new file. For `edit` or trial `preview`, send `expected`
@@ -775,6 +777,60 @@ Export requires a fresh directory outside reserved `.lock` paths; `map.json` ret
 socket and timeline data alongside `sheet.png` and the verified `payload` directory.
 Keep the editable source separately. Verification checks bytes and decoded samples;
 it grants no provenance or admission status.
+
+### Animate shared illustrations
+
+Execution requires Linux x64. `setup` checks the build feature `motion.illustrations`;
+on MCP check `get_capabilities` → `domains.sharedIllustrations` for host support.
+Read `agd design guide motion` or the `agd-motion` Skill. Experimental.18 adds optional fields to both v1 formats.
+Older strict readers reject sources that use them.
+
+```sh
+agd design guide motion > example.json
+jq '.sprite' example.json > signal.sprite.json
+jq '.sprite.illustrations[0]' example.json > mark.art.json
+rev=$(agd design inspect signal.sprite.json | jq -r '.report.revision')
+batch=$(jq -c '.input' example.json)
+agd design preview signal.sprite.json --expected "$rev" --input "$batch" | jq '.report.cases[0].timeline'
+agd design edit signal.sprite.json --expected "$rev" --input "$batch"
+agd design export signal.sprite.json --target idle -o signal-output
+agd assets verify signal-output/payload/artifact.json -f json
+```
+
+In the example, `rest` and `active` share `mark`. Exposures `a` and `c` both
+use `rest`. Only `b` changes pixels. Its duration changes from 6 to 11 ticks,
+so `c` starts at 26 instead of 21. Compare `previousTick`, `previousTicks`,
+`previousCel`, `previousPivot` and `previousSockets` by frame key. Unavailable
+fields are `null` on CLI and omitted on MCP. In a trial, unavailable `previousTicks`
+means no matching frame. Unavailable `pixelsChanged` means no comparable image,
+including a change of canvas size. Zero means identical pixels. `removed` lists deleted
+frame keys in the selected clip. Check `cases[0].cels[].uses` across all clips;
+preview each affected clip separately for measured changes.
+
+- A sprite can hold up to 64 uniquely keyed `illustrations`. Each is a standalone
+  artwork. A cel's `base:{"key":"mark","offset":[-2,1]}` places the flattened
+  result under 0–15 local layers. Its origin moves two pixels left and one down.
+  Offsets are integers in ±2048. Clip to the cel. No nested references. Edit
+  `illustrations.mark` with `illustration` set to the whole replacement. The
+  extracted `mark.art.json` is an independent copy.
+- Stills, definitions and cels accept up to 16 ordered `adjustments` with unique
+  keys. An adjustment filters the finished straight RGBA8 composite before reuse.
+  Use `rect:[x,y,width,height]` with integer origins in ±2048 and sizes 1–2048.
+  Include the left and top edges, exclude right and bottom and clip to the canvas.
+  `invert` maps each visible channel to 255 minus its value. `grayscale` uses
+  `floor((54R + 183G + 19B + 128) / 256)`. Alpha and fully transparent pixels
+  stay unchanged. Set `visible:false` to disable a step. Replace an existing step
+  with `adjustment` at `active.adjustments.stripe` or `mark.adjustments.stripe`
+  on a still. To add or remove steps replace the whole `cel` (also for a still)
+  or `illustration` with the same key.
+- The pixel budget counts each definition once and a full destination canvas per
+  placement and adjustment, even for unused or hidden content. On a pixel budget
+  `RESOURCE_LIMIT`, reduce dimensions or work across the whole source. Reports are capped
+  at 512 KiB before writes, including both MCP text copies. Thumbnails are bounded
+  separately. On report `RESOURCE_LIMIT`, nothing was saved. For sprite edits retry
+  with `--target idle.c` (MCP `target:"idle.c"`) to narrow the timeline. **The full
+  batch still applies.** If the report remains too large, simplify the source.
+  On export a frame target produces a still; select the clip for animation.
 
 ## Semantic authoring
 
@@ -853,7 +909,7 @@ No producer executes in AGD.
 
 The MCP SDK negotiates versions by default. When the Skills extension is
 advertised, `skills/list` offers `agd-compose`, `agd-revise`, `agd-theme-review`,
-`agd-visual-review`, `agd-sprites`, `agd-project`, `agd-capture`, `agd-web`, `agd-delivery`, `agd-workflow`, `agd-matrix`, `agd-gallery` and `agd-film`.
+`agd-visual-review`, `agd-sprites`, `agd-motion`, `agd-project`, `agd-capture`, `agd-web`, `agd-delivery`, `agd-workflow`, `agd-matrix`, `agd-gallery` and `agd-film`.
 `agd design guide index` lists available topics offline.
 
 ## Current Tools and Target

@@ -5,11 +5,23 @@ namespace PV.AgentGraphicDesign.Core.Motion;
 
 internal sealed record Paint(string Key, string Shape, int[] Rect, string Color, decimal Opacity = 1,
     string Filter = "none", int[]? Selection = null, int[][]? Points = null, bool Visible = true);
-internal sealed record Illustration(int Version, string Key, int Width, int Height, Paint[] Layers);
+internal sealed record Placement(string Key, int[] Offset);
+internal sealed record Adjustment(string Key, int[] Rect, string Filter, bool Visible = true);
+internal sealed record Illustration(int Version, string Key, int Width, int Height, Paint[] Layers,
+    Placement? Base = null, Adjustment[]? Adjustments = null);
 
 /// <summary>Procedural layers rasterize into the same linear fixed-point evaluator as native stills.</summary>
 internal static class PaintEngine
 {
+    internal const long PixelBudget = 32_000_000;
+
+    private static void Charge(ref long remaining, long pixels)
+    {
+        if ((remaining -= pixels) < 0)
+            throw new DocumentEngineException(EngineErrors.ResourceLimit,
+                $"Motion pixel budget exceeded (maximum {PixelBudget}). Reduce dimensions, paint or adjustments.");
+    }
+
     internal static void Key(string key)
     {
         if (key.Length is < 1 or > 64 || !char.IsAsciiLetterLower(key[0]) ||
@@ -17,12 +29,20 @@ internal static class PaintEngine
             throw Invalid("Use 1..64 lowercase identifiers beginning with a letter.");
     }
 
-    internal static void Check(Illustration art, ref long budget)
+    internal static void Check(Illustration art, ref long budget, HashSet<string>? definitions = null)
     {
         Key(art.Key);
+        int layers = art.Layers.Length + (art.Base == null ? 0 : 1);
         if (art.Version != 1 || art.Width is < 1 or > 1024 || art.Height is < 1 or > 1024 ||
-            art.Layers.Length is < 1 or > 16)
-            throw Invalid("Expected artwork v1, 1..1024 px and 1..16 layers.");
+            layers is < 1 or > 16)
+            throw Invalid("Expected artwork v1, 1..1024 px and 1..16 layers including any base.");
+        if (art.Base is { } placement)
+        {
+            if (definitions?.Contains(placement.Key) != true || placement.Offset.Length != 2 ||
+                placement.Offset.Any(n => n is < -2048 or > 2048))
+                throw Invalid("Only cels may place a defined illustration with an integer XY offset in ±2048.");
+            Charge(ref budget, art.Width * art.Height);
+        }
         static bool Box(int[] r) => r.Length == 4 && r[0] is >= -2048 and <= 2048 &&
             r[1] is >= -2048 and <= 2048 && r[2] is >= 1 and <= 2048 && r[3] is >= 1 and <= 2048;
         var keys = new HashSet<string>();
@@ -39,19 +59,32 @@ internal static class PaintEngine
                 layer.Points != null && (layer.Points.Length is < 1 or > 256 ||
                     layer.Points.Any(p => p is not { Length: 2 } || p.Any(n => n is < -2048 or > 2048))))
                 throw Invalid($"Invalid shape, selection, brush, color or filter on {layer.Key}.");
-            budget -= (long)art.Width * art.Height + (long)layer.Rect[2] * layer.Rect[3] * (layer.Points?.Length ?? 1);
-            if (budget < 0) throw Invalid("Layer and stamp pixel budget exceeded.");
+            Charge(ref budget, (long)art.Width * art.Height + (long)layer.Rect[2] * layer.Rect[3] * (layer.Points?.Length ?? 1));
         }
+        if (art.Adjustments?.Length > 16) throw Invalid("Expected at most 16 adjustments.");
+        keys.Clear();
+        foreach (var step in art.Adjustments ?? [])
+        {
+            if (step == null || !keys.Add(step.Key) || !Box(step.Rect) || step.Filter is not ("invert" or "grayscale"))
+                throw Invalid("Expected unique adjustments with a rectangle and invert or grayscale.");
+            Key(step.Key);
+            Charge(ref budget, art.Width * art.Height);
+        }
+    }
+
+    private static void Filter(Span<byte> color, string filter)
+    {
+        if (filter == "invert")
+            for (int i = 0; i < 3; i++) color[i] = (byte)(255 - color[i]);
+        if (filter == "grayscale")
+            color[0] = color[1] = color[2] = (byte)((54 * color[0] + 183 * color[1] + 19 * color[2] + 128) / 256);
     }
 
     private static byte[] Rasterize(Paint paint, int width, int height, CancellationToken ct)
     {
         byte[] pixels = new byte[checked(width * height * 4)];
         var color = Convert.FromHexString(paint.Color[1..]);
-        if (paint.Filter == "invert")
-            for (int i = 0; i < 3; i++) color[i] = (byte)(255 - color[i]);
-        if (paint.Filter == "grayscale")
-            color[0] = color[1] = color[2] = (byte)((54 * color[0] + 183 * color[1] + 19 * color[2] + 128) / 256);
+        Filter(color, paint.Filter);
         var r = paint.Rect;
         var selection = paint.Selection ?? [0, 0, width, height];
         long w = r[2], h = r[3];
@@ -97,11 +130,52 @@ internal static class PaintEngine
         return (new(Guid.Empty, 1, "composite", width, height, [.. items]), buffers);
     }
 
-    internal static byte[] Draw(Illustration art, CancellationToken ct)
+    private static byte[] Place(Illustration art, Illustration source, byte[] rgba, CancellationToken ct)
     {
-        var stack = Stack(art.Width, art.Height, art.Layers.Select(layer =>
-            (Rasterize(layer, art.Width, art.Height, ct), layer.Visible ? layer.Opacity : 0)));
-        return NativePixelRenderer.CompositeRgba(stack.Document, stack.Payloads, ct.ThrowIfCancellationRequested);
+        var result = new byte[art.Width * art.Height * 4];
+        int dx = art.Base!.Offset[0], dy = art.Base.Offset[1];
+        int left = Math.Max(0, dx), right = Math.Min(art.Width, dx + source.Width);
+        if (right <= left) return result;
+        for (int y = Math.Max(0, dy); y < Math.Min(art.Height, dy + source.Height); y++)
+        {
+            ct.ThrowIfCancellationRequested();
+            rgba.AsSpan(4 * ((y - dy) * source.Width + left - dx), 4 * (right - left))
+                .CopyTo(result.AsSpan(4 * (y * art.Width + left)));
+        }
+        return result;
+    }
+
+    internal static byte[] Draw(Illustration art, CancellationToken ct,
+        Func<string, (Illustration Source, byte[] Pixels)>? resolve = null)
+    {
+        IEnumerable<(byte[], decimal)> Layers()
+        {
+            if (art.Base != null)
+            {
+                var (source, pixels) = resolve!(art.Base.Key);
+                yield return (Place(art, source, pixels, ct), 1m);
+            }
+            foreach (var layer in art.Layers)
+                yield return (Rasterize(layer, art.Width, art.Height, ct), layer.Visible ? layer.Opacity : 0);
+        }
+        ct.ThrowIfCancellationRequested();
+        var stack = Stack(art.Width, art.Height, Layers());
+        var rgba = NativePixelRenderer.CompositeRgba(stack.Document, stack.Payloads, ct.ThrowIfCancellationRequested);
+        foreach (var step in art.Adjustments ?? [])
+        {
+            if (!step.Visible) continue;
+            var r = step.Rect;
+            for (int y = Math.Max(0, r[1]); y < Math.Min(art.Height, r[1] + r[3]); y++)
+            {
+                ct.ThrowIfCancellationRequested();
+                for (int x = Math.Max(0, r[0]); x < Math.Min(art.Width, r[0] + r[2]); x++)
+                {
+                    var pixel = rgba.AsSpan((y * art.Width + x) * 4, 4);
+                    if (pixel[3] != 0) Filter(pixel, step.Filter);
+                }
+            }
+        }
+        return rgba;
     }
 
     internal static byte[] Png(int width, int height, byte[] rgba, CancellationToken ct, byte[]? previous = null)

@@ -14,12 +14,15 @@ namespace PV.AgentGraphicDesign.Core.Motion;
 
 internal sealed record Exposure(string Key, string Cel, int Ticks, int[] Pivot, Dictionary<string, int[]>? Sockets = null);
 internal sealed record Clip(string Key, string Direction, string Variant, bool Loop, Exposure[] Frames);
-internal sealed record Sprite(int Version, string Key, int TicksPerSecond, Illustration[] Cels, Clip[] Clips);
+internal sealed record Sprite(int Version, string Key, int TicksPerSecond, Illustration[] Cels, Clip[] Clips,
+    Illustration[]? Illustrations = null);
 internal sealed record RevisionEdit(string Target, Paint? Layer = null, Exposure? Frame = null,
-    Illustration? Cel = null, Clip? Clip = null);
+    Illustration? Cel = null, Clip? Clip = null, Illustration? Illustration = null, Adjustment? Adjustment = null);
 
 internal static class MotionService
 {
+    private const int MaxSourceBytes = 256 * 1024;
+
     public const string Example = """
         {"version":1,"key":"pulse","ticksPerSecond":60,"cels":[
           {"version":1,"key":"dim","width":48,"height":48,"layers":[{"key":"glow","shape":"ellipse","rect":[12,12,24,24],"color":"#20C997FF"}]},
@@ -35,13 +38,20 @@ internal static class MotionService
         if (sprite.Version != 1 || sprite.TicksPerSecond is < 1 or > 1000000 ||
             sprite.Cels.Length is < 1 or > 64 || sprite.Clips.Length is < 1 or > 32)
             throw Invalid("Expected sprite v1, 1..1000000 Hz, 1..64 cels, 1..32 clips.");
-        long budget = 32_000_000;
+        long budget = PixelBudget;
+        if (sprite.Illustrations?.Length > 64) throw Invalid("Expected at most 64 illustrations.");
+        var definitions = new HashSet<string>();
+        foreach (var art in sprite.Illustrations ?? [])
+        {
+            if (art == null || !definitions.Add(art.Key)) throw Invalid("Expected unique illustrations.");
+            Check(art, ref budget);
+        }
         var names = new HashSet<string>();
         foreach (var cel in sprite.Cels)
         {
             if (cel == null || !names.Add(cel.Key) || cel.Width != sprite.Cels[0].Width || cel.Height != sprite.Cels[0].Height)
                 throw Invalid("Expected unique cels of equal dimensions.");
-            Check(cel, ref budget);
+            Check(cel, ref budget, definitions);
         }
         var clips = new HashSet<string>();
         int frames = 0;
@@ -68,7 +78,8 @@ internal static class MotionService
                 }
             }
             var (width, height) = SheetSize(sprite.Cels[0], clip.Frames.Length);
-            if ((long)width * height > 4_194_304) throw Invalid("Sheet exceeds 4194304 pixels.");
+            if ((long)width * height > 4_194_304)
+                throw new DocumentEngineException(EngineErrors.ResourceLimit, "Sheet exceeds 4194304 pixels.");
         }
     }
 
@@ -83,7 +94,8 @@ internal static class MotionService
 
     private static Sprite Parse(byte[] bytes, bool still)
     {
-        if (bytes.Length > 262144) throw Invalid("Source exceeds 256 KiB.");
+        if (bytes.Length > MaxSourceBytes)
+            throw new DocumentEngineException(EngineErrors.ResourceLimit, "Motion source exceeds 256 KiB. Reduce the source or replacement.");
         if (!still) return Read<Sprite>(bytes);
         var art = Read<Illustration>(bytes);
         return new(1, art.Key, 1, [art], [new("still", "front", "normal", false,
@@ -98,44 +110,67 @@ internal static class MotionService
         for (int i = 0; i < edits.Length; i++)
         {
             var e = edits[i];
-            if (e == null || !names.Add(e.Target) || new object?[] { e.Layer, e.Frame, e.Cel, e.Clip }.Count(v => v != null) != 1)
+            if (e == null || !names.Add(e.Target) ||
+                new object?[] { e.Layer, e.Frame, e.Cel, e.Clip, e.Illustration, e.Adjustment }.Count(v => v != null) != 1)
                 throw Invalid("Use one replacement per unique target.");
             var parts = e.Target.Split('.');
             var cel = sprite.Cels.SingleOrDefault(a => a.Key == parts[0]);
             var clip = sprite.Clips.SingleOrDefault(a => a.Key == parts[0]);
             string celPath = still ? "" : $"/cels/{Array.IndexOf(sprite.Cels, cel)}";
             string clipPath = $"/clips/{Array.IndexOf(sprite.Clips, clip)}";
-            void Replace(string path, string field) =>
-                replacements.Add(path, Encoding.UTF8.GetBytes(input[i].GetProperty(field).GetRawText()));
-            if (e.Layer != null && cel != null && parts.Length == 2 && e.Layer.Key == parts[1] &&
-                Array.FindIndex(cel.Layers, a => a.Key == parts[1]) is >= 0 and var l)
+            void Replace(string path, string field)
             {
-                Replace($"{celPath}/layers/{l}", "layer");
-                cel.Layers[l] = e.Layer;
+                if (replacements.Keys.Any(p => p == path || p.StartsWith(path + "/", StringComparison.Ordinal) ||
+                    path.StartsWith(p + "/", StringComparison.Ordinal)))
+                    throw Invalid("Overlapping replacements. Choose a whole object or its parts.");
+                replacements.Add(path, Encoding.UTF8.GetBytes(input[i].GetProperty(field).GetRawText()));
             }
+            if (e.Illustration != null && parts is ["illustrations", _] && e.Illustration.Key == parts[1] &&
+                Array.FindIndex(sprite.Illustrations ?? [], a => a.Key == parts[1]) is >= 0 and var d)
+                Replace($"/illustrations/{d}", "illustration");
+            else if (e.Adjustment != null && cel != null && parts is [_, "adjustments", _] && e.Adjustment.Key == parts[2] &&
+                Array.FindIndex(cel.Adjustments ?? [], a => a.Key == parts[2]) is >= 0 and var s)
+                Replace($"{celPath}/adjustments/{s}", "adjustment");
+            else if (e.Layer != null && cel != null && parts.Length == 2 && e.Layer.Key == parts[1] &&
+                Array.FindIndex(cel.Layers, a => a.Key == parts[1]) is >= 0 and var l)
+                Replace($"{celPath}/layers/{l}", "layer");
             else if (!still && e.Frame != null && clip != null && parts.Length == 2 && e.Frame.Key == parts[1] &&
                 Array.FindIndex(clip.Frames, a => a.Key == parts[1]) is >= 0 and var f)
-            {
                 Replace($"{clipPath}/frames/{f}", "frame");
-                clip.Frames[f] = e.Frame;
-            }
             else if (e.Cel != null && cel != null && e.Cel.Key == e.Target)
-            {
                 Replace(celPath, "cel");
-                sprite.Cels[Array.IndexOf(sprite.Cels, cel)] = e.Cel;
-            }
             else if (!still && e.Clip != null && clip != null && e.Clip.Key == e.Target)
-            {
                 Replace(clipPath, "clip");
-                sprite.Clips[Array.IndexOf(sprite.Clips, clip)] = e.Clip;
-            }
-            else throw Invalid("Unknown target. Replace a named cel, cel.layer, clip or clip.frame with the same key.");
-            Validate(sprite);
+            else throw Invalid("Unknown target or changed key. See design guide motion.");
         }
         return JsonSyntax.ReplaceValues(source, replacements, []);
     }
 
-    internal static DesignResult Run(DesignRequest request, Func<string, string> resolve, CancellationToken ct)
+    private sealed class Evaluation(Sprite sprite, CancellationToken ct)
+    {
+        private readonly Dictionary<string, (Illustration, byte[])> _bases = [];
+        internal Dictionary<string, byte[]> Cells { get; } = [];
+
+        private (Illustration, byte[]) Resolve(string key)
+        {
+            if (!_bases.TryGetValue(key, out var item))
+            {
+                var art = sprite.Illustrations!.Single(a => a.Key == key);
+                _bases[key] = item = (art, Draw(art, ct));
+            }
+            return item;
+        }
+
+        internal byte[] Render(string key)
+        {
+            if (!Cells.TryGetValue(key, out var pixels))
+                Cells[key] = pixels = Draw(sprite.Cels.Single(c => c.Key == key), ct, Resolve);
+            return pixels;
+        }
+    }
+
+    internal static DesignResult Run(DesignRequest request, Func<string, string> resolve, CancellationToken ct,
+        Func<DesignReport, int>? responseBytes = null)
     {
         bool still = request.Source.EndsWith(".art.json", StringComparison.Ordinal);
         bool create = request.Action == "create", write = create || request.Action == "edit";
@@ -150,7 +185,7 @@ internal static class MotionService
         var path = resolve(request.Source);
         void Probe(string file, bool required) => AssetPaths.Inspect(file, false, required, PlatformCapability.NativePixels, ct);
         Probe(path, !create);
-        byte[] ReadSource() => AtomicDocumentFile.ReadAllBytesBounded(path, 262144, ct);
+        byte[] ReadSource() => AtomicDocumentFile.ReadAllBytesBounded(path, MaxSourceBytes, ct);
         byte[] source = create ? Encoding.UTF8.GetBytes(request.Input!.Value.GetRawText()) : ReadSource();
         var revision = Hash(source);
         if (request.Expected != null && request.Expected != revision ||
@@ -162,10 +197,11 @@ internal static class MotionService
         Sprite? before = null;
         if (!create && request.Input is { } input)
         {
-            before = Parse(source, still);
+            before = sprite;
             edits = input.Deserialize<RevisionEdit[]>(JsonSyntax.Strict) ?? throw Invalid("Expected an edit array.");
             source = Edit(sprite, edits, still, source, input);
-            if (source.Length > 262144) throw Invalid("Edited source exceeds 256 KiB.");
+            sprite = Parse(source, still);
+            Validate(sprite);
         }
         var target = request.Target?.Split('.');
         var clip = target == null ? sprite.Clips[0] : sprite.Clips.SingleOrDefault(c => c.Key == target[0])
@@ -178,20 +214,16 @@ internal static class MotionService
         var art = sprite.Cels[0];
         var (w, h) = SheetSize(art, frames.Length);
         var sheet = new byte[w * h * 4];
-        Dictionary<string, byte[]> cells = [], prior = [];
-        byte[] Render(Sprite model, string name, Dictionary<string, byte[]> cache)
-        {
-            if (!cache.TryGetValue(name, out var rgba))
-                cache[name] = rgba = Draw(model.Cels.Single(c => c.Key == name), ct);
-            return rgba;
-        }
+        var current = new Evaluation(sprite, ct);
+        var prior = before == null ? null : new Evaluation(before, ct);
         long tick = clip.Frames.Take(Math.Max(0, index)).Sum(f => (long)f.Ticks);
         var timeline = new List<object>();
         var oldClip = before?.Clips.Single(c => c.Key == clip.Key);
         for (int i = 0; i < frames.Length; i++)
         {
             var frame = frames[i];
-            var rgba = Render(sprite, frame.Cel, cells);
+            ct.ThrowIfCancellationRequested();
+            var rgba = current.Render(frame.Cel);
             int x = i % (w / art.Width) * art.Width, y = i / (w / art.Width) * art.Height;
             for (int row = 0; row < art.Height; row++)
                 rgba.AsSpan(4 * row * art.Width, 4 * art.Width).CopyTo(sheet.AsSpan(4 * ((row + y) * w + x)));
@@ -199,7 +231,7 @@ internal static class MotionService
             int? pixelsChanged = null;
             if (old != null && before!.Cels[0].Width == art.Width && before.Cels[0].Height == art.Height)
             {
-                var previous = Render(before, old.Cel, prior);
+                var previous = prior!.Render(old.Cel);
                 int count = 0;
                 for (int k = 0; k < rgba.Length; k += 4)
                     if (!rgba.AsSpan(k, 4).SequenceEqual(previous.AsSpan(k, 4))) count++;
@@ -211,7 +243,11 @@ internal static class MotionService
                 frame.Cel,
                 tick,
                 frame.Ticks,
+                previousTick = old == null ? (long?)null : oldClip!.Frames.TakeWhile(f => f.Key != old.Key).Sum(f => (long)f.Ticks),
                 previousTicks = old?.Ticks,
+                previousCel = old?.Cel,
+                previousPivot = old?.Pivot,
+                previousSockets = old?.Sockets,
                 pixelsChanged,
                 frame.Pivot,
                 frame.Sockets,
@@ -221,7 +257,9 @@ internal static class MotionService
             });
             tick += frame.Ticks;
         }
-        var details = new
+        var uses = sprite.Clips.SelectMany(c => c.Frames.Select(f => (f.Cel, Target: $"{c.Key}.{f.Key}")))
+            .ToLookup(pair => pair.Cel, pair => pair.Target);
+        object Details(bool authoring) => new
         {
             sprite.Key,
             art.Width,
@@ -232,7 +270,21 @@ internal static class MotionService
             clip.Loop,
             sprite.TicksPerSecond,
             clips = sprite.Clips.Select(c => c.Key).ToArray(),
-            cels = sprite.Cels.Select(a => new { a.Key, layers = a.Layers.Select(l => l.Key).ToArray() }).ToArray(),
+            illustrations = authoring ? sprite.Illustrations?.Select(a => new
+            {
+                a.Key,
+                a.Width,
+                a.Height,
+                adjustments = a.Adjustments?.Select(s => s.Key).ToArray()
+            }).ToArray() : null,
+            cels = sprite.Cels.Select(a => new
+            {
+                a.Key,
+                layers = a.Layers.Select(l => l.Key).ToArray(),
+                @base = authoring ? a.Base : null,
+                adjustments = authoring ? a.Adjustments?.Select(s => s.Key).ToArray() : null,
+                uses = authoring && !still ? uses[a.Key].ToArray() : null
+            }).ToArray(),
             timeline,
             removed = oldClip?.Frames.Select(f => f.Key).Except(clip.Frames.Select(f => f.Key)).ToArray()
         };
@@ -240,8 +292,15 @@ internal static class MotionService
         if (request.Action == "onion")
         {
             if (index == 0 && !clip.Loop) throw Invalid("No previous exposure.");
-            ghost = Render(sprite, clip.Frames[(index + clip.Frames.Length - 1) % clip.Frames.Length].Cel, cells);
+            ghost = current.Render(clip.Frames[(index + clip.Frames.Length - 1) % clip.Frames.Length].Cel);
         }
+        var report = new DesignReport(write ? Hash(source) : revision, "", "pass", frames.Length, frames.Length,
+            [], new Dictionary<string, int>(), write, [], edits.Select(e => e.Target).ToArray(), [], [], [], 0,
+            null, request.Output, [Details(true)]);
+        if (JsonSerializer.SerializeToUtf8Bytes(new DesignResult(report, null), JsonSerializerOptions.Web).Length > 524288 ||
+            responseBytes?.Invoke(report) > 524288)
+            throw new DocumentEngineException(EngineErrors.ResourceLimit,
+                "Motion report exceeds 512 KiB. Nothing saved. For edits retry with target clip.frame or reduce the source.");
         bool preview = request.Preview || request.Action is "preview" or "onion";
         var png = exporting ? Png(w, h, sheet, ct) : null;
         byte[]? thumbnail = null;
@@ -274,10 +333,8 @@ internal static class MotionService
             AtomicDocumentFile.WriteAtomic(path, Encoding.UTF8.GetString(source), !create, ct);
         }
         if (exporting)
-            Publish(resolve(request.Output!), sprite, clip, frames, cells, png!, details, revision, still || index >= 0, ct);
-        return new(new(write ? Hash(source) : revision, "", "pass", frames.Length, frames.Length,
-            [], new Dictionary<string, int>(), write, [], edits.Select(e => e.Target).ToArray(), [], [], [], 0,
-            null, request.Output, [details]), thumbnail);
+            Publish(resolve(request.Output!), sprite, clip, frames, current.Cells, png!, Details(false), revision, still || index >= 0, ct);
+        return new(report, thumbnail);
     }
 
     internal static void Publish(string output, Sprite sprite, Clip clip, Exposure[] frames, Dictionary<string, byte[]> cells,

@@ -75,13 +75,12 @@ and edit one existing pin. Add entries directly in the file.
 |-----------|---------------------------|------------|
 | .16 | Shared artwork library, theme variants and guarded edits. Trace exact uses across two sources, including an override. | Public .15 verified |
 | .17 | [Paired layout review](https://github.com/pevyhlas/agentgraphicdesign/pull/44) | .16 edit trial |
-| .18 | Reuse illustrations across sprite cels and edit raster layers. Review linked exposures, frame timing and standalone stills using the [motion engine](../parts/p1-core-engine/motion.md). | .17 review trial |
+| .18 | [Shared illustrations, regional raster edits and exact exposure review](https://github.com/pevyhlas/agentgraphicdesign/pull/45) | .17 review trial |
 | .19 | Optical masters, platform targets and deterministic kits. Reconcile [013](013-brand-workflow-uptake.md) S06–S09 and D-22 through D-25, including their prerequisites, before opening those deliveries. | .18 assets and required review, geometry and platform work |
 | .20 | Compose verified 2D and external 3D outputs using the same asset slots. Trace descriptor and media digests to project-approved pins. Coordinate [014](014-full-editor-domains.md). | .19 inventory |
 
 ## Tasks
 
-- [ ] T004 Animate a reusable illustration and edit its still layers; T003, T007; A4
 - [ ] T005 Produce and verify a family of platform assets; T004 and 013 prerequisites; A5
 - [ ] T006 Substitute an external producer and verify the handoff; T005; A6
 
@@ -100,26 +99,27 @@ installed experimental.16. Verify cold parity after editing each branch independ
 | A1 | Q-06 | [Four downloads, revision, CLI/MCP and receiver](https://github.com/pevyhlas/agentgraphicdesign/pull/42#issuecomment-8282052696) | 1 | PASS |
 | A2 | R-14, Q-04 | [Installed CLI and MCP](https://github.com/pevyhlas/agentgraphicdesign/pull/43): exact impact, stale refusal, cold equality | 2 | PASS |
 | A3 | R-03, R-04 | [Gallery](https://github.com/pevyhlas/agentgraphicdesign/pull/44): narrow overflow, contrast, repair, missing evidence and local roles | 4 | PASS |
-| A4 | R-09, R-12 | Verify exact ticks, pivots, linked and independent cels, unchanged pixels outside a selection | 0 | NOT_RUN |
+| A4 | R-09, R-12 | [Installed CLI and MCP](https://github.com/pevyhlas/agentgraphicdesign/pull/45): exact ticks, pivots, linked and independent cels, unchanged outside pixels and structured limit refusal | 3 | PASS |
 | A5 | R-05, R-13 | Decode packaged targets independently, verify repeatable archive, refuse altered inventory | 0 | NOT_RUN |
 | A6 | R-11, Q-02 | Compare two independent producers with neither installed. Reject changed media and mismatched evidence | 0 | NOT_RUN |
 
 ## State
 
 **Step**: build
-**Waiting on**: #44 independent re-review, CI and approvals
-**Next**: Round 4 of 4 used. Resolve the [review](https://github.com/pevyhlas/agentgraphicdesign/pull/44#pullrequestreview-6584079257)
-before integration. No further correction authorized.
-**Evidence**: `57b7c48`, Linux x64, installed CLI and MCP: nine local role comparisons,
-20 regressions and repairs, 32 exact image matches and five refusals.
+**Waiting on**: nothing
+**Next**: After [#45](https://github.com/pevyhlas/agentgraphicdesign/pull/45) integrates, recover
+the [012](012-review-analysis.md) matrix compositor criteria for T005.
+At `950776e`, both installed tools accepted 262144 bytes and returned `RESOURCE_LIMIT`
+at 262145 without writing. All earlier controls passed, including 823 selected pixels
+and a shift from tick 21 to 26 with unchanged pixels.
 
 ### Outcome checkpoint
 **Outcome**: Owner direction above. Public preview, one editable source through review and verified production.
-**Milestone**: A4. Animate a reusable illustration and edit selected raster regions.
-**Critical path**: Integrate #44, then T004 through T006.
+**Milestone**: A5. Verify packaged platform assets against a family of optical masters.
+**Critical path**: Integrate #45, satisfy 013 prerequisites for S06–S09, then T005 and T006 in order.
 **Allocation**: One sequential delivery at a time from 2027-01-01. No additional spending or deadline authorized.
-**Progress**: .15 public, .16 edits and .17 gallery verified on Linux x64.
+**Progress**: .15 public, .16 edits and .17 gallery integrated. .18 installed trial passed.
 **No-progress changes**: 0
 **Progress limit**: 3
-**Selection**: T004 uses the A3 marks after integration. Defer consumer and worker changes.
+**Selection**: 012 supplies D-26 size and background comparisons for vector versions of the A4 marks before target export. Keep consumer and worker changes separate.
 <!-- Verdicts live in publisher-authored PR reviews, never in this record (workflows/review.md). -->

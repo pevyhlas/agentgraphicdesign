@@ -10,6 +10,97 @@ namespace PV.AgentGraphicDesign.Mcp.Tests;
 public partial class ProtocolTests
 {
     [Fact]
+    public async Task MotionGuideExposesRegionalEditsAndRestingExposureShift()
+    {
+        await StartServerAsync();
+        await InitializeAsync();
+        var enabled = OperatingSystem.IsLinux() &&
+            System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.X64;
+        var capabilities = ParseToolResult(await CallToolAsync("get_capabilities", new { }));
+        Assert.Equal(enabled, capabilities.GetProperty("domains").GetProperty("sharedIllustrations").GetBoolean());
+        Task<JsonElement> Run(object request) => CallToolAsync("design", new { request });
+        var guide = ParseToolResult(await Run(new { action = "guide", target = "motion" }));
+        const string source = "signal.sprite.json";
+        var created = await Run(new { action = "create", source, input = guide.GetProperty("sprite") });
+        var file = Path.Combine(_testDir, source);
+        if (enabled)
+        {
+            var expected = ParseToolResult(created).GetProperty("revision").GetString();
+            var input = guide.GetProperty("input");
+            var bytes = File.ReadAllBytes(file);
+            var preview = await Run(new { action = "preview", source, expected, input });
+            Assert.Equal("image", preview.GetProperty("content")[1].GetProperty("type").GetString());
+            Assert.Equal(bytes, File.ReadAllBytes(file));
+            var rows = ParseToolResult(preview).GetProperty("cases")[0].GetProperty("timeline");
+            Assert.True(rows[1].GetProperty("pixelsChanged").GetInt32() > 0);
+            Assert.Equal(6, rows[1].GetProperty("previousTicks").GetInt32());
+            Assert.Equal(11, rows[1].GetProperty("ticks").GetInt32());
+            var edit = new { action = "edit", source, expected, input, target = "idle.c" };
+            var row = ParseToolResult(await Run(edit)).GetProperty("cases")[0].GetProperty("timeline")[0];
+            Assert.True(JsonElement.DeepEquals(rows[2].GetProperty("previousTick"), row.GetProperty("previousTick")));
+            Assert.Equal(26, row.GetProperty("tick").GetInt32());
+            Assert.Equal(0, row.GetProperty("pixelsChanged").GetInt32());
+            AssertWireError(await Run(edit), "STALE_DESIGN");
+        }
+        else
+        {
+            Assert.True(created.GetProperty("isError").GetBoolean());
+            Assert.False(File.Exists(file));
+        }
+    }
+
+    [Fact]
+    public async Task MotionReportOverflowRefusesBeforeSaveAndFrameFocusRetainsTheBatch()
+    {
+        await StartServerAsync();
+        await InitializeAsync();
+        const string source = "large.sprite.json";
+        static string Key(char c, int i) => new string(c, 62) + $"{i:D2}";
+        var layers = Enumerable.Range(0, 16).Select(i => new
+        {
+            key = Key('l', i),
+            shape = "rect",
+            rect = new[] { 0, 0, 1, 1 },
+            color = "#112233FF"
+        }).ToArray();
+        var cels = Enumerable.Range(0, 64).Select(i => new { version = 1, key = Key('c', i), width = 1, height = 1, layers });
+        var sockets = Enumerable.Range(0, 16).ToDictionary(i => Key('s', i), _ => new[] { -8192, -8192 });
+        var frames = Enumerable.Range(0, 64).Select(i => new
+        {
+            key = Key('f', i),
+            cel = Key('c', i),
+            pivot = new[] { -8192, -8192 },
+            ticks = 1,
+            sockets
+        }).ToArray();
+        var clips = new[] { new { key = "idle", direction = "front", variant = "normal", loop = true, frames } };
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new { version = 1, key = "test", ticksPerSecond = 1, cels, clips });
+        Assert.InRange(bytes.Length, 200000, 262144);
+        var path = Path.Combine(_testDir, source);
+        File.WriteAllBytes(path, bytes);
+        var expected = Convert.ToHexStringLower(SHA256.HashData(bytes));
+        var input = new[] { new { target = "idle." + frames[0].key, frame = frames[0] with { ticks = 9 } } };
+        Task<JsonElement> Edit(string? target) => CallToolAsync("design", new { request = new { action = "edit", source, expected, input, target } });
+        var refused = await Edit(null);
+        Assert.Equal(bytes, File.ReadAllBytes(path));
+        if (OperatingSystem.IsLinux() && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.X64)
+        {
+            AssertWireError(refused, EngineErrors.ResourceLimit);
+            Assert.Contains("clip.frame", refused.GetRawText());
+            var retry = await Edit("idle." + frames[63].key);
+            Assert.InRange(Encoding.UTF8.GetByteCount(retry.GetRawText()), 100000, 524288);
+            var result = ParseToolResult(retry);
+            Assert.True(result.GetProperty("saved").GetBoolean());
+            var last = result.GetProperty("cases")[0].GetProperty("timeline")[0];
+            Assert.Equal(63, last.GetProperty("previousTick").GetInt32());
+            Assert.Equal(71, last.GetProperty("tick").GetInt32());
+            Assert.Equal(9, JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(path))
+                .GetProperty("clips")[0].GetProperty("frames")[0].GetProperty("ticks").GetInt32());
+        }
+        else Assert.True(refused.GetProperty("isError").GetBoolean());
+    }
+
+    [Fact]
     public async Task GalleryMeasuresTheWholeToolResultBeforePublishing()
     {
         await StartServerAsync();

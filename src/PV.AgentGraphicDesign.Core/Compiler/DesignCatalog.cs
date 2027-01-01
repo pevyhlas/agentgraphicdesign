@@ -35,6 +35,7 @@ public static class DesignCatalog
                 capture = "Equal-size noninterlaced RGB8 or RGBA8 PNG screenshots",
                 matrix = "Review pinned contexts in .matrix.json with optional offline diagnostic gallery",
                 gallery = "Export paired layouts with type and bounds across widths, themes and states",
+                motion = "Share illustrations across sprite cels, edit regional filters and compare exposure timing. See guide motion.",
                 film = "Compose shots with shared artwork, render PNG/WAV or Motion JPEG AVI and review decoded frames at viewing size",
                 delivery = ".delivery.json: check/export compositions, WebP/JPEG, boards, paired comparisons, offline gallery and PNG legibility",
                 system = "card styles, colors, type, spacing, radii, states",
@@ -120,6 +121,26 @@ public static class DesignCatalog
             },
             request = new { action = "film", source = "edit.film.json", output = "movie", input = new { mode = "avi" } }
         };
+        if (topic == "motion") return new
+        {
+            instructions,
+            sprite = Json("""
+                {"version":1,"key":"signal","ticksPerSecond":60,
+                 "illustrations":[{"version":1,"key":"mark","width":16,"height":16,
+                  "layers":[{"key":"dot","shape":"ellipse","rect":[4,4,8,8],"color":"#20C997FF"}]}],
+                 "cels":[{"version":1,"key":"rest","width":16,"height":16,"base":{"key":"mark","offset":[0,0]},"layers":[]},
+                  {"version":1,"key":"active","width":16,"height":16,"base":{"key":"mark","offset":[-2,1]},"layers":[],
+                   "adjustments":[{"key":"stripe","rect":[0,4,8,8],"filter":"invert","visible":false}]}],
+                 "clips":[{"key":"idle","direction":"front","variant":"normal","loop":true,"frames":[
+                  {"key":"a","cel":"rest","ticks":15,"pivot":[8,8]},
+                  {"key":"b","cel":"active","ticks":6,"pivot":[8,8],"sockets":{"tip":[6,5]}},
+                  {"key":"c","cel":"rest","ticks":9,"pivot":[8,8]}]}]}
+                """),
+            input = Json("""
+                [{"target":"active.adjustments.stripe","adjustment":{"key":"stripe","rect":[0,4,8,8],"filter":"invert"}},
+                 {"target":"idle.b","frame":{"key":"b","cel":"active","ticks":11,"pivot":[8,8],"sockets":{"tip":[6,5]}}}]
+                """)
+        };
         if (topic == "gallery") return new
         {
             instructions,
@@ -191,6 +212,9 @@ public static class DesignCatalog
         """;
     public static readonly IReadOnlyDictionary<string, string> Skills = new Dictionary<string, string>
     {
+        ["agd-motion"] = "Read design guide motion. Setup checks the build feature motion.illustrations. Execution requires Linux x64; check get_capabilities domains.sharedIllustrations on MCP. Save sprite as signal.sprite.json, or its illustrations[0] alone as mark.art.json for a still. Inspect first. Check cases[0].cels for base placements and uses across clips. " +
+            "Preview the sprite with the guide input and expected revision. Compare pixelsChanged and previousTick with tick: only b changes pixels and c moves from 21 to 26. Edit with the same input and revision. " +
+            "Replace a shared definition with illustration at illustrations.mark or one adjustment with adjustment at active.adjustments.stripe. On RESOURCE_LIMIT reduce pixel work for budget errors. For large edit reports select clip.frame; this still applies the full batch. Reinspect on conflict. Export the whole clip separately into a fresh directory; verify payload/artifact.json and retain map.json.",
         ["agd-gallery"] = "Read design guide gallery. Save design as before.design.json and shop.design.json. Change the first title in shop.design.json to Recruitment. Run agd design gallery shop.design.json --compare before.design.json --widths 640,960 --target shop.recruit -o layouts or send the guide request. For theme or artwork edits preserve separate directories with their own dependencies. Add themes and states for up to eight pairs. Review index.html and index.json even on failure. Focus narrows slot comparisons; checks cover the full layout. Check missing evidence before claiming a repair. Open PNGs at native size for visual judgment. Repeat into a fresh directory.",
         ["agd-film"] = "Read design guide target film. Pin local RGBA8 PNGs by lowercase SHA-256. One still is a hold; frames are zero-based per shot. Choose moments in absolute frames. Run agd design film edit.film.json -o review or design action film. Inspect board.png and index.html, resolving holes before production. " +
             "Merge shared into film to reuse named artwork. Set use instead of image, frames or graphic. Only titles allow replacement text. Check artworkUses in the review index before editing. Add view to assess input for 1..8 increasing absolute samples, width up to 640 without enlargement and optional named canvas regions. Inspect view.png at 1:1 with assessment.json. Low regional contrast and title estimates are advisory. " +
