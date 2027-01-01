@@ -90,15 +90,19 @@ cancellation, unchanged inputs, strict fonts, one font load and failed renders.
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
-| A1 | J-02, Q-03 | Exact maps for both orientations; size, count, label, zoom and sheet boundary refusals | 0 | NOT_RUN |
-| A2 | Q-01, Q-02 | Independent decoded pixels, direct sizing and block replication on all grounds; mismatch refused | 0 | NOT_RUN |
-| A3 | Q-01, Q-04 | Frozen Skia, CLI and MCP goldens, session reuse, failure and cancellation with unchanged inputs | 0 | NOT_RUN |
+| A1 | J-02, Q-03 | Exact maps for both orientations; size, count, label, zoom and sheet boundary refusals | 1 | PASS |
+| A2 | Q-01, Q-02 | Independent decoded pixels, direct sizing and block replication on all grounds; mismatch refused | 1 | PASS |
+| A3 | Q-01, Q-04 | Frozen Skia, CLI and MCP goldens, session reuse, failure and cancellation with unchanged inputs | 1 | PASS |
+
+[Linux x64, bc635e3](https://github.com/pevyhlas/agentgraphicdesign/pull/46#issuecomment-8292003828):
+152 placements, 5,849,232 magnified pixels, 3,950 source tests and 124 installed checks.
+Full 012 A1 remains open for public controls.
 
 ## State
 
-**Step**: build
-**Waiting on**: nothing
-**Next**: Verify the clean archive and installed controls on [#46](https://github.com/pevyhlas/agentgraphicdesign/pull/46).
+**Step**: review
+**Waiting on**: closing revision checks and reviews
+**Next**: Close for final review on `051-matrix-sheets`, [#46](https://github.com/pevyhlas/agentgraphicdesign/pull/46).
 The first crop fixture lacked a document ID and stopped before rendering. With a
 valid fixture all 94 focused tests passed. Release/operations review is inapplicable:
 no workflow, packaging, version, deployment or platform support changes.
