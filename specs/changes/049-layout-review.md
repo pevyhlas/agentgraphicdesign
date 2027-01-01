@@ -60,9 +60,7 @@ These are baseline observations for the existing `test` action.
 
 ## Tasks
 
-- [ ] T001 Pair authored cases and identify changed keys; integrated 048/A2 and design review; A1
-- [ ] T002 Review each pair offline and distinguish missing evidence; T001; A2
-- [ ] T003 Confirm installed agent workflow and deterministic publication; T002; A3
+No open tasks. [Scope and checks](https://github.com/pevyhlas/agentgraphicdesign/pull/44).
 
 ## Checks
 
@@ -83,15 +81,21 @@ regression: preserve theme bytes at exactly 65,536 bytes and refuse one extra by
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
-| A1 | R-03, P1.2.B-02 | Verify affected keys, measured regressions and fixes in eight pairs | 0 | NOT_RUN |
-| A2 | Q-02, Q-03, Q-04 | Open the gallery offline, distinguish gaps and refuse unsafe output | 0 | NOT_RUN |
-| A3 | R-04, R-14, P4.B-02 | Match fresh CLI and MCP reports, hashes and guide example | 0 | NOT_RUN |
+| A1 | R-03, P1.2.B-02 | Verify affected keys, measured regressions and fixes in eight pairs | 2 | PASS |
+| A2 | Q-02, Q-03, Q-04 | Open the gallery offline, distinguish gaps and refuse unsafe output | 2 | PASS |
+| A3 | R-04, R-14, P4.B-02 | Match fresh CLI and MCP reports, hashes and guide example | 2 | PASS |
+
+[Installed evidence](https://github.com/pevyhlas/agentgraphicdesign/pull/44) for
+`7599258` on Linux x64: 20 findings added then resolved, 32 exact image matches,
+two offline sizes, five refusals, unchanged sources and matching CLI and MCP files.
+[CI](https://github.com/pevyhlas/agentgraphicdesign/actions/runs/53152741698)
+passed required checks and platform P0. No new advisory failures relative to main.
 
 ## State
 
-**Step**: build
-**Waiting on**: paired gallery verification
-**Next**: Verify fixes for hidden bindings, coverage by rule and MCP response bounds.
+**Step**: closing
+**Waiting on**: final review and CI
+**Next**: Close before final review. Two review fix rounds used.
 [Baseline `7fc0035` and controls](https://github.com/pevyhlas/agentgraphicdesign/pull/44):
 the first installed comparison differed at 960 px. A detached
 native save rounds an icon offset from 97⅓ to 97.3333. Recomputing its exact position

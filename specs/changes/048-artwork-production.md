@@ -72,14 +72,13 @@ Keep film unchanged.
 | Candidate | Outcome and existing work | Dependency |
 |-----------|---------------------------|------------|
 | .16 | Shared artwork library, theme variants and guarded edits. Trace exact uses across two sources, including an override. | Public .15 verified |
-| .17 | [049](049-layout-review.md) [#44](https://github.com/pevyhlas/agentgraphicdesign/pull/44): paired layout review | .16 edit trial |
+| .17 | [Paired layout review](https://github.com/pevyhlas/agentgraphicdesign/pull/44) | .16 edit trial |
 | .18 | Reuse illustrations across sprite cels and edit raster layers. Review linked exposures, frame timing and standalone stills using the [motion engine](../parts/p1-core-engine/motion.md). | .17 review trial |
 | .19 | Optical masters, platform targets and deterministic kits. Reconcile [013](013-brand-workflow-uptake.md) S06–S09 and D-22 through D-25, including their prerequisites, before opening those deliveries. | .18 assets and required review, geometry and platform work |
 | .20 | Compose verified 2D and external 3D outputs using the same asset slots. Trace descriptor and media digests to project-approved pins. Coordinate [014](014-full-editor-domains.md). | .19 inventory |
 
 ## Tasks
 
-- [ ] T003 Compare the affected layouts at viewing size; T002; A3
 - [ ] T004 Animate a reusable illustration and edit its still layers; T003; A4
 - [ ] T005 Produce and verify a family of platform assets; T004 and 013 prerequisites; A5
 - [ ] T006 Substitute an external producer and verify the handoff; T005; A6
@@ -100,7 +99,7 @@ installed experimental.16. Verify cold parity after editing each branch independ
 |------|--------|-------|----------|--------|
 | A1 | Q-06 | [Four downloads, revision, CLI/MCP and receiver](https://github.com/pevyhlas/agentgraphicdesign/pull/42#issuecomment-8282052696) | 1 | PASS |
 | A2 | R-14, Q-04 | [Installed CLI and MCP](https://github.com/pevyhlas/agentgraphicdesign/pull/43): exact impact, stale refusal, cold equality | 2 | PASS |
-| A3 | R-03, R-04 | Catch narrow-width overflow and contrast regression, show repair and distinguish missing evidence | 0 | NOT_RUN |
+| A3 | R-03, R-04 | [Installed gallery](https://github.com/pevyhlas/agentgraphicdesign/pull/44): narrow overflow, contrast, repair and missing evidence | 2 | PASS |
 | A4 | R-09, R-12 | Verify exact ticks, pivots, linked and independent cels, unchanged pixels outside a selection | 0 | NOT_RUN |
 | A5 | R-05, R-13 | Decode packaged targets independently, verify repeatable archive, refuse altered inventory | 0 | NOT_RUN |
 | A6 | R-11, Q-02 | Compare two independent producers with neither installed. Reject changed media and mismatched evidence | 0 | NOT_RUN |
@@ -108,18 +107,18 @@ installed experimental.16. Verify cold parity after editing each branch independ
 ## State
 
 **Step**: build
-**Waiting on**: 049 design and delivery
-**Next**: Verify T003 using the integrated library. [#43 owner review](https://github.com/pevyhlas/agentgraphicdesign/pull/43#pullrequestreview-6583782929)
+**Waiting on**: #44 integration
+**Next**: Design T004 using both reviewed marks. [#43 owner review](https://github.com/pevyhlas/agentgraphicdesign/pull/43#pullrequestreview-6583782929)
 resolved IN-025309b3c585 r1. Keep independent reviews, CI and host protections.
-**Evidence**: [A2](https://github.com/pevyhlas/agentgraphicdesign/pull/43#issuecomment-8282503582) passed twice. Each pin changed four outputs and reused four.
+**Evidence**: A3 on Linux x64 at `7599258`: 20 findings added then resolved, 32 exact image matches and five refusals.
 
 ### Outcome checkpoint
 **Outcome**: Owner direction above. Public preview, one editable source through review and verified production.
-**Milestone**: A3. Compare the affected layouts across themes, states and widths.
-**Critical path**: #43 integrated at `950ca9f`. Complete T003 through T006 in order.
+**Milestone**: A4. Animate a reusable illustration and edit selected raster regions.
+**Critical path**: Integrate #44. Complete T004 through T006 in order.
 **Allocation**: One sequential delivery at a time from 2027-01-01. No additional spending or deadline authorized.
-**Progress**: Public .15 verified. Installed .16 edits verified.
+**Progress**: Public .15 verified. Installed .16 edits and .17 layout review verified.
 **No-progress changes**: 0
 **Progress limit**: 3
-**Selection**: T003 uses the A2 example for visual review. Defer consumer and worker changes.
+**Selection**: T004 tests sharing and local adjustments on the A3 marks. Defer consumer and worker changes.
 <!-- Verdicts live in publisher-authored PR reviews, never in this record (workflows/review.md). -->
