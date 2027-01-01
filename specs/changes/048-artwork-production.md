@@ -75,7 +75,7 @@ and edit one existing pin. Add entries directly in the file.
 |-----------|---------------------------|------------|
 | .16 | Shared artwork library, theme variants and guarded edits. Trace exact uses across two sources, including an override. | Public .15 verified |
 | .17 | [Paired layout review](https://github.com/pevyhlas/agentgraphicdesign/pull/44) | .16 edit trial |
-| .18 | Reuse illustrations across sprite cels and edit raster layers. Review linked exposures, frame timing and standalone stills using the [motion engine](../parts/p1-core-engine/motion.md). | .17 review trial |
+| .18 | [050](050-shared-illustrations.md): shared illustrations, regional raster edits and exact exposure review | .17 review trial |
 | .19 | Optical masters, platform targets and deterministic kits. Reconcile [013](013-brand-workflow-uptake.md) S06–S09 and D-22 through D-25, including their prerequisites, before opening those deliveries. | .18 assets and required review, geometry and platform work |
 | .20 | Compose verified 2D and external 3D outputs using the same asset slots. Trace descriptor and media digests to project-approved pins. Coordinate [014](014-full-editor-domains.md). | .19 inventory |
 
@@ -107,16 +107,15 @@ installed experimental.16. Verify cold parity after editing each branch independ
 ## State
 
 **Step**: build
-**Waiting on**: #44 independent re-review, CI and approvals
-**Next**: Round 4 of 4 used. Resolve the [review](https://github.com/pevyhlas/agentgraphicdesign/pull/44#pullrequestreview-6584079257)
-before integration. No further correction authorized.
-**Evidence**: `57b7c48`, Linux x64, installed CLI and MCP: nine local role comparisons,
-20 regressions and repairs, 32 exact image matches and five refusals.
+**Waiting on**: 050 design review
+**Next**: T004 after review. [#44 owner approval](https://github.com/pevyhlas/agentgraphicdesign/pull/44#pullrequestreview-6585457339)
+and [A3 verification](https://github.com/pevyhlas/agentgraphicdesign/pull/44#issuecomment-8288460357)
+at `3608c9c`, Linux x64: 20 regressions and repairs, 32 exact images, nine role comparisons.
 
 ### Outcome checkpoint
 **Outcome**: Owner direction above. Public preview, one editable source through review and verified production.
 **Milestone**: A4. Animate a reusable illustration and edit selected raster regions.
-**Critical path**: Integrate #44, then T004 through T006.
+**Critical path**: #44 integrated at `f4a9784`. Complete T004 through T006 in order.
 **Allocation**: One sequential delivery at a time from 2027-01-01. No additional spending or deadline authorized.
 **Progress**: .15 public, .16 edits and .17 gallery verified on Linux x64.
 **No-progress changes**: 0
