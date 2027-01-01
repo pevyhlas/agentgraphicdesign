@@ -16,6 +16,9 @@ bounded steps (R-03, Q-03).
 
 ### Shared by both tools
 
+P4.B-02: expose shared artwork inspection, preview and revision-guarded pin replacement
+through `design` on both surfaces. Project impact identifies selected slots.
+
 P4.B-02: `design film` and the design tool expose the same bounded
 film review, storyboard and explicit output modes. Discover via `agd-film`.
 Both accept a previous PNG master with its independently retained index

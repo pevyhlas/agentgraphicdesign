@@ -113,7 +113,8 @@ public sealed partial class DesignService
             paths.PreparePublication(destination, ct);
         }
         var jobs = Expand(catalog, root, impact ? null : request.Target, ct, paths);
-        if (impact) jobs.RemoveAll(j => !j.Uses.Any(key => Includes(key, request.Target)));
+        if (impact) jobs.RemoveAll(j => !j.Uses.Any(key => key.StartsWith("pin:", StringComparison.Ordinal)
+            ? key == request.Target : Includes(key, request.Target)));
         if (jobs.Count == 0 && !impact && !diff) throw Invalid("No matching targets. Inspect the project first.");
         var rows = new List<object>();
         var counts = new Dictionary<string, int>();
@@ -273,7 +274,7 @@ public sealed partial class DesignService
                             if ((inputBytes += data.Length) > 67108864) throw Invalid("Project source budget exceeded.");
                             if (semantic)
                             {
-                                var inputs = Load(path, data, ct, variant.Theme, paths);
+                                var inputs = Load(path, data, ct, paths, variant.Theme, project: true);
                                 var design = inputs.Design;
                                 if (variant.State is { } state)
                                 {
@@ -292,8 +293,10 @@ public sealed partial class DesignService
                                 if (design.SystemName != null) deps.Add(Sibling(design.SystemName + ".system.json"));
                                 foreach (var asset in inputs.Images.Keys)
                                 {
-                                    deps.Add(Sibling("design.assets.json"));
+                                    var library = Sibling("design.assets.json");
+                                    deps.Add(library);
                                     deps.Add("assets." + asset);
+                                    deps.Add(PinSelector(library, asset, inputs.Themed.Contains(asset) ? design.Theme : null));
                                     deps.Add(Sibling(inputs.Pins[asset].File));
                                 }
                                 if (deps.Count > 512) throw Invalid("Too many dependencies in one design.");

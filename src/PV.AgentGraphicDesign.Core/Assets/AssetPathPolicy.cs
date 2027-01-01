@@ -78,6 +78,17 @@ internal sealed class AssetPathPolicy
     // Discard planning snapshots before comparison; retain the cumulative scan charge.
     internal void Invalidate() => _parents.Clear();
 
+    // An existing library is replaced via a temporary sibling. Its persistent
+    // lock may also need a directory entry on the first write.
+    internal void CheckReplacement(string path, bool needsLock, CancellationToken ct)
+    {
+        if (!_mac) return;
+        if (Check(path, ct) != null) throw AssetPaths.Unsafe(path);
+        var names = _parents[Path.GetDirectoryName(path)!];
+        if (names.Count + (needsLock ? 2 : 1) > AssetPaths.MaxInventoryEntries)
+            throw AssetManifest.Limit("entries per directory including lock and temporary output", AssetPaths.MaxInventoryEntries);
+    }
+
     internal void PreparePublication(string output, CancellationToken ct)
     {
         var directory = Path.GetDirectoryName(output)!;

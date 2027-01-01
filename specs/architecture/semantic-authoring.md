@@ -22,12 +22,9 @@ P1.1 resolves named systems via a supplied byte reader. P1.2 expands family
 targets and binds dependency identities to producer settings; P1 renders with
 bundled fonts. Only an independently pinned earlier generation permits reuse.
 CLI and MCP share this service. A cold generation is the parity oracle.
-Project renders bind the resolved properties of each compiled slot and full
-pins of referenced images. Ignore unrelated pins and unused shared defaults
-when computing the product identity. Revalidate
-the entire selected design before reuse. Guarded edits, cached evaluations and
-previews retain full theme, system and loaded manifest revisions. Text measurements and line layouts can
-still be reused when their own inputs match.
+Revalidate each selected design before reuse. Product identity includes effective slot
+properties and selected pins. Edits, evaluations and previews retain full theme, system
+and manifest revisions. Text measurements and layouts can reuse matching inputs.
 The [capture operation](../../docs/agent-guide.md#compare-runtime-captures)
 measures supplied runtime evidence independently of the source language.
 Only screenshot comparison expands opaque RGB8 to straight RGBA8.
@@ -217,21 +214,22 @@ Allow a narrowly scoped exception with a reason, tied to a rule, key and theme
 revision. Report it. Do not silently relax the theme or auto-apply suggestions.
 Return **fail** for a proven violation, **incomplete** for missing required evidence,
 and **pass** only for full required coverage with no unexcepted violation.
-Keep existing lint advisory; an explicit theme gate can require pass in CI.
-An independent visual review uses a contact sheet grouped by component and state.
-The agent flags inconsistent illustration style or hierarchy with named examples.
-Keep that assessment separate from the machine verdict. A clean check does not
-establish that a new shield illustration belongs with the rest of the set.
+Keep lint advisory; CI can require an explicit theme pass. Independently review a sheet
+grouped by component and state. Cite inconsistent illustrations or hierarchy by name.
+Report artistic judgment separately from machine results.
 
 ## Replaceable artwork producers
 
-`shop.rescue.icon` addresses a slot. Its value `icons.shield` addresses an asset
-in a distinct project-owned input map, never a provider command. Resolve it to
-preserved local PNG bytes with a reviewed digest, dimensions and provenance
-reference. Use existing checks and bounded image expansion. Missing or changed
-bytes block compilation. Decoding proves neither provenance nor admission.
-Keep profile, framing and transparent-border checks portable. A freshly chosen
-replacement changes the pin and invalidates dependents. It requires review.
+`shop.rescue.icon` names a slot; `icons.shield` names its entry in the shared
+`design.assets.json` map. Select the matching theme pin if declared, else the default.
+Trace the logical name and exact slot. Verify local PNG bytes against the digest and
+dimensions with bounded expansion. Missing or changed selected media stops compilation.
+Keep profile, framing and transparent-border checks portable.
+
+Inspect declarations even with missing media. Preview validates one replacement without
+writes. Edit rechecks media and manifest revision under the lock, atomically replacing
+only that pin and preserving unrelated bytes. Projects review replacements and retain
+provenance references. Neither inspection nor decoding establishes provenance or admission.
 
 Test with two independent producers and a machine with neither installed.
 Keep source and theme unchanged. Identical pixels must render identically under
