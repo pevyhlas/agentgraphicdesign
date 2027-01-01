@@ -4,6 +4,7 @@ namespace PV.AgentGraphicDesign.Core.Rendering;
 internal readonly record struct RasterExportDimensions(int Width, int Height)
 {
     public const int MaxDimension = RgbaImage.MaxDimension;
+    public const double MaxRenderScale = 1_000;
     public long Pixels => checked((long)Width * Height);
 
     // Callers separately bound scale: file exports allow 0.1–4, previews and internal

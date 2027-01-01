@@ -44,7 +44,7 @@ requires fresh independent review of these new checks before implementation.
 Baseline `81a5397`: P1 already supplies transient crops, inspected sessions and raw
 RGBA8. Keep the existing semantic `design matrix` and presentation boards separate.
 Use [D-26](../decisions/D-26.md#contact-sheet-matrix) and
-[D-27](../decisions/D-27.md#resource-limits). The following restates 012 T006–T008
+[D-27](../decisions/D-27.md#resource-limits-q-03). The following restates 012 T006–T008
 and the matrix portion of A1 as new checks. Individual historical AC wording is unknown.
 
 Core plans the complete sheet from reference viewports and an ordered condition list.
@@ -96,8 +96,11 @@ cancellation, unchanged inputs, strict fonts, one font load and failed renders.
 
 ## State
 
-**Step**: approach
-**Waiting on**: independent design review
-**Next**: Verify the new checks against D-26 and D-27 before T006. Branch
-`051-matrix-sheets`. No holds or corrections. Standing authority as recorded in 048.
+**Step**: build
+**Waiting on**: nothing
+**Next**: Verify the clean archive and installed controls on [#46](https://github.com/pevyhlas/agentgraphicdesign/pull/46).
+The first crop fixture lacked a document ID and stopped before rendering. With a
+valid fixture all 94 focused tests passed. Release/operations review is inapplicable:
+no workflow, packaging, version, deployment or platform support changes.
+No holds or corrections. Standing authority as recorded in 048.
 <!-- Verdicts live in publisher-authored PR reviews, never in this record (workflows/review.md). -->

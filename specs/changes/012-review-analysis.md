@@ -79,7 +79,6 @@ the owner (option A of 012/OD-S05-1), removed by the change 008 increment that a
   `--no-system-fonts`) into the sub-node bounds probe so the crop matches the shaped text, and
   surface the probe's bounds diagnostics (such as an unresolved typography token) on sub-node
   export. Both are pre-existing gaps found in the change 010 review and handed to this change.
-- [ ] PR-3 [051-matrix-sheets](051-matrix-sheets.md): T006 bounded maps; T007 one compositor; T008 A1 checks for exact zoom, ground, limits, legacy bytes and session reuse.
 - [ ] PR-4: T009 CLI flags and the MCP cutover; T010 surface tests.
 - [ ] PR-5: T011 contrast table and the analysis frame; T012 analysis fixtures and the work-bound
   fixture. PR-6: T013 `agd analyze` and `analyze_legibility`; T014 their tests.
@@ -138,4 +137,4 @@ and task text are not public
 evidence and independent reviews; child020-transient-builder merged as public PR #13 after frozen
 characterization, source/installed checks and four independent lenses. Change010 is already merged.
 Child021 inputs and child023 platform registry are merged; child025 delivers render sessions.
-**Next**: Review 051 before PR-3. PR-4 public sheets, analysis and galleries follow.
+**Next**: Restate and review PR-4 public sheets against the [PR-3 checks](https://github.com/pevyhlas/agentgraphicdesign/pull/46). Analysis and galleries follow.

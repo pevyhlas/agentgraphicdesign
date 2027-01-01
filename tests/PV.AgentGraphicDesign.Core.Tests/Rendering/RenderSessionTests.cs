@@ -263,6 +263,37 @@ public sealed class RenderSessionTests : IDisposable
         Assert.Equal(EngineErrors.FontNotFound, Assert.Throws<DocumentEngineException>(() => session.Render(scene, Options with { StrictFonts = true })).Code);
     }
 
+    [Fact]
+    public void MatrixBorrowsOneCatalogAndPreservesPerTilePolicyAndDiagnostics()
+    {
+        Font();
+        var loads = 0;
+        using var session = new SkiaRenderSession(Inspect(), default, path =>
+        {
+            loads++;
+            return SKTypeface.FromFile(path);
+        });
+        var source = Scene(SessionTestFont.Family);
+        var missing = Scene("MissingSessionFont9Z");
+        SheetReference reference = new(160, 80, "label");
+        var plan = MatrixSheet.Plan([reference, reference], [new(SheetSize.Native), new(SheetSize.Edge, 80)],
+            new(Labels: true, Transpose: true));
+        var prepared = new List<int>();
+        var result = SkiaContactSheetRenderer.RenderMatrix(plan, i =>
+        {
+            prepared.Add(i);
+            return i == 0 ? source : missing;
+        }, session, false, false, default);
+        Assert.Equal([0, 1], prepared);
+        Assert.Collection(result.Diagnostics, Assert.Empty, Assert.Empty,
+            d => Assert.Equal(RenderDiagnosticCodes.FontSubstituted, Assert.Single(d).Code),
+            d => Assert.Equal(RenderDiagnosticCodes.FontSubstituted, Assert.Single(d).Code));
+        Assert.Equal(EngineErrors.FontNotFound, Assert.Throws<DocumentEngineException>(() =>
+            SkiaContactSheetRenderer.RenderMatrix(plan, _ => missing, session, false, true, default)).Code);
+        Assert.Empty(session.Render(source, Options with { StrictFonts = true }).Diagnostics);
+        Assert.Equal(1, loads);
+    }
+
     private static Document Scene(string family = "Inter") => new()
     {
         Id = Guid.NewGuid(),

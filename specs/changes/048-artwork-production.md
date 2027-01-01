@@ -108,7 +108,7 @@ installed experimental.16. Verify cold parity after editing each branch independ
 
 **Step**: build
 **Waiting on**: nothing
-**Next**: [012](012-review-analysis.md) PR-3 with the [.18 controls](https://github.com/pevyhlas/agentgraphicdesign/pull/45#issuecomment-8289833917).
+**Next**: Integrate [012 PR-3](https://github.com/pevyhlas/agentgraphicdesign/pull/46), then review PR-4 public controls.
 
 ### Outcome checkpoint
 **Outcome**: Owner direction above. Public preview, one editable source through review and verified production.
