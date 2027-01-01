@@ -100,7 +100,7 @@ installed experimental.16. Verify cold parity after editing each branch independ
 | A1 | Q-06 | [Four downloads, revision, CLI/MCP and receiver](https://github.com/pevyhlas/agentgraphicdesign/pull/42#issuecomment-8282052696) | 1 | PASS |
 | A2 | R-14, Q-04 | [Installed CLI and MCP](https://github.com/pevyhlas/agentgraphicdesign/pull/43): exact impact, stale refusal, cold equality | 2 | PASS |
 | A3 | R-03, R-04 | [Gallery](https://github.com/pevyhlas/agentgraphicdesign/pull/44): narrow overflow, contrast, repair, missing evidence and local roles | 4 | PASS |
-| A4 | R-09, R-12 | Verify exact ticks, pivots, linked and independent cels, unchanged pixels outside a selection | 0 | NOT_RUN |
+| A4 | R-09, R-12 | Verify exact ticks, pivots, linked and independent cels, unchanged pixels outside a selection and structured limit refusal | 1 | FAIL |
 | A5 | R-05, R-13 | Decode packaged targets independently, verify repeatable archive, refuse altered inventory | 0 | NOT_RUN |
 | A6 | R-11, Q-02 | Compare two independent producers with neither installed. Reject changed media and mismatched evidence | 0 | NOT_RUN |
 
@@ -108,7 +108,7 @@ installed experimental.16. Verify cold parity after editing each branch independ
 
 **Step**: build
 **Waiting on**: nothing
-**Next**: T004 in [#45](https://github.com/pevyhlas/agentgraphicdesign/pull/45). [#44 owner approval](https://github.com/pevyhlas/agentgraphicdesign/pull/44#pullrequestreview-6585457339)
+**Next**: T004 in [#45](https://github.com/pevyhlas/agentgraphicdesign/pull/45). Verify correction 1 for the A4 pixel limit error at `c46d907`. [#44 owner approval](https://github.com/pevyhlas/agentgraphicdesign/pull/44#pullrequestreview-6585457339)
 and [A3 verification](https://github.com/pevyhlas/agentgraphicdesign/pull/44#issuecomment-8288460357)
 at `3608c9c`, Linux x64: 20 regressions and repairs, 32 exact images, nine role comparisons.
 

@@ -15,6 +15,7 @@ full `agd --version` string when reporting a problem.
   Adjust a selected region on a still or cel and compare exposure starts, durations
   and pixels. Discover `motion.illustrations` via `setup` and the `agd-motion` Skill.
   Motion reports over 512 KiB now fail before writes, including on earlier v1 inputs.
+  Exceeding the aggregate pixel or sheet budget now returns `RESOURCE_LIMIT`.
 
 - Experimental.17: [compare authored layouts](docs/agent-guide.md#compare-authored-layouts).
   Review paired PNGs with type, bounds and findings for each width, theme and state.

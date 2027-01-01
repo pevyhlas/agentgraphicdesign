@@ -36,7 +36,7 @@ internal static class MotionService
         if (sprite.Version != 1 || sprite.TicksPerSecond is < 1 or > 1000000 ||
             sprite.Cels.Length is < 1 or > 64 || sprite.Clips.Length is < 1 or > 32)
             throw Invalid("Expected sprite v1, 1..1000000 Hz, 1..64 cels, 1..32 clips.");
-        long budget = 32_000_000;
+        long budget = PixelBudget;
         if (sprite.Illustrations?.Length > 64) throw Invalid("Expected at most 64 illustrations.");
         var definitions = new HashSet<string>();
         foreach (var art in sprite.Illustrations ?? [])
@@ -76,7 +76,8 @@ internal static class MotionService
                 }
             }
             var (width, height) = SheetSize(sprite.Cels[0], clip.Frames.Length);
-            if ((long)width * height > 4_194_304) throw Invalid("Sheet exceeds 4194304 pixels.");
+            if ((long)width * height > 4_194_304)
+                throw new DocumentEngineException(EngineErrors.ResourceLimit, "Sheet exceeds 4194304 pixels.");
         }
     }
 

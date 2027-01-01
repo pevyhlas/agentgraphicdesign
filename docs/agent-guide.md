@@ -778,8 +778,9 @@ it grants no provenance or admission status.
 
 ### Animate shared illustrations
 
-On Linux x64, check `motion.illustrations` with `setup` and read `agd design guide motion`
-or the `agd-motion` Skill. Experimental.18 adds optional fields to both v1 formats.
+Execution requires Linux x64. `setup` checks the build feature `motion.illustrations`;
+on MCP check `get_capabilities` → `domains.sharedIllustrations` for host support.
+Read `agd design guide motion` or the `agd-motion` Skill. Experimental.18 adds optional fields to both v1 formats.
 Older strict readers reject sources that use them.
 
 ```sh
@@ -797,9 +798,10 @@ agd assets verify signal-output/payload/artifact.json -f json
 In the example, `rest` and `active` share `mark`. Exposures `a` and `c` both
 use `rest`. Only `b` changes pixels. Its duration changes from 6 to 11 ticks,
 so `c` starts at 26 instead of 21. Compare `previousTick`, `previousTicks`,
-`previousCel`, `previousPivot` and `previousSockets` by frame key. Omitted
-previous duration means no match in a trial. A missing `pixelsChanged` means
-no comparable image, including a change of canvas size. `removed` lists deleted
+`previousCel`, `previousPivot` and `previousSockets` by frame key. Unavailable
+fields are `null` on CLI and omitted on MCP. In a trial, unavailable `previousTicks`
+means no matching frame. Unavailable `pixelsChanged` means no comparable image,
+including a change of canvas size. Zero means identical pixels. `removed` lists deleted
 frame keys in the selected clip. Check `cases[0].cels[].uses` across all clips;
 preview each affected clip separately for measured changes.
 
@@ -820,7 +822,8 @@ preview each affected clip separately for measured changes.
   on a still. To add or remove steps replace the whole `cel` (also for a still)
   or `illustration` with the same key.
 - The pixel budget counts each definition once and a full destination canvas per
-  placement and adjustment, even for unused or hidden content. Reports are capped
+  placement and adjustment, even for unused or hidden content. On a pixel budget
+  `RESOURCE_LIMIT`, reduce dimensions or work across the whole source. Reports are capped
   at 512 KiB before writes, including both MCP text copies. Thumbnails are bounded
   separately. On report `RESOURCE_LIMIT`, nothing was saved. For sprite edits retry
   with `--target idle.c` (MCP `target:"idle.c"`) to narrow the timeline. **The full

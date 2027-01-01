@@ -13,6 +13,15 @@ internal sealed record Illustration(int Version, string Key, int Width, int Heig
 /// <summary>Procedural layers rasterize into the same linear fixed-point evaluator as native stills.</summary>
 internal static class PaintEngine
 {
+    internal const long PixelBudget = 32_000_000;
+
+    private static void Charge(ref long remaining, long pixels)
+    {
+        if ((remaining -= pixels) < 0)
+            throw new DocumentEngineException(EngineErrors.ResourceLimit,
+                $"Motion pixel budget exceeded (maximum {PixelBudget}). Reduce dimensions, paint or adjustments.");
+    }
+
     internal static void Key(string key)
     {
         if (key.Length is < 1 or > 64 || !char.IsAsciiLetterLower(key[0]) ||
@@ -32,8 +41,7 @@ internal static class PaintEngine
             if (definitions?.Contains(placement.Key) != true || placement.Offset.Length != 2 ||
                 placement.Offset.Any(n => n is < -2048 or > 2048))
                 throw Invalid("Only cels may place a defined illustration with an integer XY offset in ±2048.");
-            budget -= art.Width * art.Height;
-            if (budget < 0) throw Invalid("Illustration placement exceeds pixel budget.");
+            Charge(ref budget, art.Width * art.Height);
         }
         static bool Box(int[] r) => r.Length == 4 && r[0] is >= -2048 and <= 2048 &&
             r[1] is >= -2048 and <= 2048 && r[2] is >= 1 and <= 2048 && r[3] is >= 1 and <= 2048;
@@ -51,8 +59,7 @@ internal static class PaintEngine
                 layer.Points != null && (layer.Points.Length is < 1 or > 256 ||
                     layer.Points.Any(p => p is not { Length: 2 } || p.Any(n => n is < -2048 or > 2048))))
                 throw Invalid($"Invalid shape, selection, brush, color or filter on {layer.Key}.");
-            budget -= (long)art.Width * art.Height + (long)layer.Rect[2] * layer.Rect[3] * (layer.Points?.Length ?? 1);
-            if (budget < 0) throw Invalid("Layer and stamp pixel budget exceeded.");
+            Charge(ref budget, (long)art.Width * art.Height + (long)layer.Rect[2] * layer.Rect[3] * (layer.Points?.Length ?? 1));
         }
         if (art.Adjustments?.Length > 16) throw Invalid("Expected at most 16 adjustments.");
         keys.Clear();
@@ -61,8 +68,7 @@ internal static class PaintEngine
             if (step == null || !keys.Add(step.Key) || !Box(step.Rect) || step.Filter is not ("invert" or "grayscale"))
                 throw Invalid("Expected unique adjustments with a rectangle and invert or grayscale.");
             Key(step.Key);
-            budget -= art.Width * art.Height;
-            if (budget < 0) throw Invalid("Adjustment exceeds pixel budget.");
+            Charge(ref budget, art.Width * art.Height);
         }
     }
 

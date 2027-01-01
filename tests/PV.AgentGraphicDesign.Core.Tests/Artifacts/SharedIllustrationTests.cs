@@ -44,12 +44,60 @@ public sealed class SharedIllustrationTests : IDisposable
         PaintEngine.Check(cel, ref budget, ["mark"]);
         Assert.Equal(0, budget);
         budget = 39999;
-        Assert.Throws<DocumentEngineException>(() => PaintEngine.Check(cel, ref budget, ["mark"]));
+        Assert.Equal(EngineErrors.ResourceLimit,
+            Assert.Throws<DocumentEngineException>(() => PaintEngine.Check(cel, ref budget, ["mark"])).Code);
+        budget = 19999;
+        Assert.Equal(EngineErrors.ResourceLimit,
+            Assert.Throws<DocumentEngineException>(() => PaintEngine.Check(cel, ref budget, ["mark"])).Code);
         budget = 32_000_000;
         var layers = Enumerable.Range(0, 16).Select(i => new Paint($"p{i}", "rect", [0, 0, 1, 1], "#000000FF")).ToArray();
         PaintEngine.Check(cel with { Layers = layers[..15] }, ref budget, ["mark"]);
         Assert.Throws<DocumentEngineException>(() => PaintEngine.Check(cel with { Layers = layers }, ref budget, ["mark"]));
         Assert.Throws<DocumentEngineException>(() => PaintEngine.Check(cel, ref budget));
+    }
+
+    [Fact]
+    public void GuardedStillEditReportsAggregatePixelExhaustionBeforeSaving()
+    {
+        var file = Path.Combine(_root.FullName, "budget.art.json");
+        var layers = Enumerable.Range(0, 15).Select(i => new Paint($"p{i}", "rect", [0, 0, 1, 1], "#112233FF")).ToArray();
+        var steps = Enumerable.Range(0, 16).Select(i => new Adjustment($"s{i}", [0, 0, 1, 1], "invert", false)).ToArray();
+        var art = new Illustration(1, "mark", 1024, 1024, layers, Adjustments: steps[..15]);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(art, JsonSyntax.Strict);
+        File.WriteAllBytes(file, bytes);
+        var heavy = layers.Select(layer => layer with { Rect = [0, 0, 2048, 2048] }).ToArray();
+        foreach (var next in new[] { art with { Adjustments = steps }, art with { Layers = heavy } })
+        {
+            var input = Json(new[] { new RevisionEdit("mark", Cel: next) });
+            var error = Assert.Throws<DocumentEngineException>(() =>
+                Run(new("edit", file, Expected: DesignCompiler.Hash(bytes), Input: input)));
+            if (Native)
+            {
+                Assert.Equal(EngineErrors.ResourceLimit, error.Code);
+                Assert.Contains("32000000", error.Message);
+            }
+            Assert.Equal(bytes, File.ReadAllBytes(file));
+        }
+    }
+
+    [Fact]
+    public void UnselectedOversizedSheetReportsItsOwnLimitBeforeCreation()
+    {
+        var model = Example;
+        var clip = model.Clips[0];
+        var frames = Enumerable.Range(0, 5).Select(i => clip.Frames[0] with { Key = $"f{i}" }).ToArray();
+        var oversized = model with
+        {
+            Cels = model.Cels.Select(a => a with { Width = 1024, Height = 1024 }).ToArray(),
+            Clips = [clip, clip with { Key = "other", Frames = frames }]
+        };
+        var error = Assert.Throws<DocumentEngineException>(() => Run(new("create", FileName, "idle.a", Input: Json(oversized))));
+        if (Native)
+        {
+            Assert.Equal(EngineErrors.ResourceLimit, error.Code);
+            Assert.Contains("4194304", error.Message);
+        }
+        Assert.False(File.Exists(FileName));
     }
 
     [Fact]
