@@ -89,10 +89,9 @@ regression: preserve theme bytes at exactly 65,536 bytes and refuse one extra by
 
 ## State
 
-**Step**: approach
-**Waiting on**: independent T3 design review
-**Next**: Implement and verify the paired gallery after design review.
-One sequential delivery. No implementation or A3 programme attempt yet.
+**Step**: build
+**Waiting on**: paired gallery verification
+**Next**: Verify installed CLI and MCP against the independent renders.
 <!-- Keep remaining obligations here. Link evidence; don't transcribe the PR timeline. -->
 <!-- Set Step to specified for a spec-only PR that leaves delivery tasks open (workflows/change.md). -->
 <!-- For a T3 spec record newly delegating delivery: **Feature status**: pending -->

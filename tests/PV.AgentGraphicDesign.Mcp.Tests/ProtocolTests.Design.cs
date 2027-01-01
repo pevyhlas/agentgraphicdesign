@@ -10,6 +10,31 @@ namespace PV.AgentGraphicDesign.Mcp.Tests;
 public partial class ProtocolTests
 {
     [Fact]
+    public async Task GalleryConfinesBothTreesAndReturnsNegativeEvidence()
+    {
+        await StartServerAsync();
+        await InitializeAsync();
+        var capabilities = ParseToolResult(await CallToolAsync("get_capabilities", new { }));
+        Assert.Equal(1, capabilities.GetProperty("formats").GetProperty("layoutGallery").GetInt32());
+        Assert.True(capabilities.GetProperty("domains").GetProperty("layoutGallery").GetBoolean());
+        Task<JsonElement> Run(object request) => CallToolAsync("design", new { request });
+        var guide = ParseToolResult(await Run(new { action = "guide", target = "gallery" }));
+        const string action = "gallery", source = "shop.design.json", output = "layouts";
+        var design = guide.GetProperty("design").GetRawText();
+        File.WriteAllText(Path.Combine(_testDir, source), design.Replace("Recruit", "Recruitment"));
+        File.WriteAllText(Path.Combine(_testDir, "before.design.json"), design);
+        AssertWireError(await Run(new { action, source, output, compare = new[] { "../before.design.json" } }), "PATH_ESCAPE");
+        AssertWireError(await Run(new { action, source, output = "../out", compare = new[] { "before.design.json" } }), "PATH_ESCAPE");
+        var result = await Run(guide.GetProperty("request"));
+        AssertWireError(result, "DESIGN_FAIL");
+        Assert.Contains("shop.recruit.title", result.GetRawText());
+        Assert.True(File.Exists(Path.Combine(_testDir, output, "index.html")));
+        var missing = await Run(new { action, source, output = "gap", compare = new[] { "missing.design.json" } });
+        AssertWireError(missing, "DESIGN_INCOMPLETE");
+        Assert.True(File.Exists(Path.Combine(_testDir, "gap", "index.json")));
+    }
+
+    [Fact]
     public async Task DesignArtworkLibraryVerifiesReplacementInsideRootAndRejectsStaleWrite()
     {
         await StartServerAsync();

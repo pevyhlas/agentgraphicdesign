@@ -177,6 +177,7 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
         var action = request.Action;
         if (action == "film") return FilmReview(request, ct);
         if (action == "matrix") return Matrix(request, ct);
+        if (action == "gallery") return Gallery(request, ct, paths);
         if (action is "setup" or "link" or "trace" or "stage")
             return Workflow(request, ct);
         if (request.Source.EndsWith(".delivery.json", StringComparison.Ordinal))

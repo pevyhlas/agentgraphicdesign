@@ -55,7 +55,7 @@ public sealed partial class DesignService
             .InformationalVersion ?? "unknown").Split('+', 2);
         var package = parts[0];
         var revision = parts.Length == 2 && IsRevision(parts[1]) ? parts[1] : "unknown";
-        string[] capabilities = ["project.check", "assets.trace", "assets.stage", "image.link", "delivery.review", "project.build", "review.matrix", "film.render", "film.edit", "film.production", "film.assess", "film.artwork", "film.view", "artwork.library"];
+        string[] capabilities = ["project.check", "assets.trace", "assets.stage", "image.link", "delivery.review", "project.build", "review.matrix", "film.render", "film.edit", "film.production", "film.assess", "film.artwork", "film.view", "artwork.library", "review.gallery"];
         var problems = new List<string>();
         if (root.TryGetProperty("package", out var requested) && Name(requested) != package)
             problems.Add($"Use package {requested.GetString()} (found {package}).");

@@ -56,8 +56,6 @@ Owner, 2027-01-01, art tools conversation after #43, through 2027-01-02 14:05 UT
   keep visual judgment, pin checks and provenance claims separate.
 - Others in scope: hold.
 
-<!-- For delegated delivery, see Delivery paths, Stays owner and Escalate if in workflows/review.md#approval-and-delegated-delivery. -->
-
 ## Approach
 
 Build on [semantic authoring](../architecture/semantic-authoring.md) and
@@ -74,7 +72,7 @@ Keep film unchanged.
 | Candidate | Outcome and existing work | Dependency |
 |-----------|---------------------------|------------|
 | .16 | Shared artwork library, theme variants and guarded edits. Trace exact uses across two sources, including an override. | Public .15 verified |
-| .17 | [049](049-layout-review.md): compare typography and layout by key, theme, state and width. Planning, no PR. | .16 edit trial |
+| .17 | [049](049-layout-review.md) [#44](https://github.com/pevyhlas/agentgraphicdesign/pull/44): paired layout review | .16 edit trial |
 | .18 | Reuse illustrations across sprite cels and edit raster layers. Review linked exposures, frame timing and standalone stills using the [motion engine](../parts/p1-core-engine/motion.md). | .17 review trial |
 | .19 | Optical masters, platform targets and deterministic kits. Reconcile [013](013-brand-workflow-uptake.md) S06–S09 and D-22 through D-25, including their prerequisites, before opening those deliveries. | .18 assets and required review, geometry and platform work |
 | .20 | Compose verified 2D and external 3D outputs using the same asset slots. Trace descriptor and media digests to project-approved pins. Coordinate [014](014-full-editor-domains.md). | .19 inventory |
@@ -113,15 +111,14 @@ installed experimental.16. Verify cold parity after editing each branch independ
 **Waiting on**: 049 design and delivery
 **Next**: Verify T003 using the integrated library. [#43 owner review](https://github.com/pevyhlas/agentgraphicdesign/pull/43#pullrequestreview-6583782929)
 resolved IN-025309b3c585 r1. Keep independent reviews, CI and host protections.
-**Evidence**: A2 passed on `13b32f8` and after the first review correction on `a60f345`.
-Each pin changed four outputs and reused four. Both incremental builds matched cold builds.
+**Evidence**: [A2](https://github.com/pevyhlas/agentgraphicdesign/pull/43#issuecomment-8282503582) passed twice. Each pin changed four outputs and reused four.
 
 ### Outcome checkpoint
 **Outcome**: Owner direction above. Public preview, one editable source through review and verified production.
 **Milestone**: A3. Compare the affected layouts across themes, states and widths.
 **Critical path**: #43 integrated at `950ca9f`. Complete T003 through T006 in order.
 **Allocation**: One sequential delivery at a time from 2027-01-01. No additional spending or deadline authorized.
-**Progress**: Public .15 verified. Installed .16 edits verified. [Design review](https://github.com/pevyhlas/agentgraphicdesign/pull/43#issuecomment-8281956346).
+**Progress**: Public .15 verified. Installed .16 edits verified.
 **No-progress changes**: 0
 **Progress limit**: 3
 **Selection**: T003 uses the A2 example for visual review. Defer consumer and worker changes.

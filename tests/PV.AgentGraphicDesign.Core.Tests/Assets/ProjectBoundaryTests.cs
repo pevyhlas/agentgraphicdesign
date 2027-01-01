@@ -119,6 +119,36 @@ public sealed class ProjectBoundaryTests : IDisposable
     }
 
     [InspectionFact]
+    public void BorderInsertionPreservesThemeBytesAtLibraryLimitAndRefusesOneExtraByte()
+    {
+        var path = Full("a/design.assets.json");
+        var pixels = new byte[36];
+        pixels[19] = 255;
+        var png = StillImportFixture.Png(3, 3, pixels);
+        File.WriteAllBytes(Full("a/gem.png"), png);
+        var pin = JsonSerializer.Serialize(new { file = "gem.png", width = 3, height = 3, sha256 = StillImportFixture.Hash(png), provenance = "fixture" });
+        var body = "{\"gem\":" + pin[..^1] + ", \"themes\" : { \"night\" : " + pin + " }";
+        const string extra = ",\"border\":1";
+        var replacement = JsonSerializer.Deserialize<JsonElement>(pin[..^1] + extra + "}");
+        foreach (var size in new[] { 65537, 65536 })
+        {
+            var before = (body + "}}").PadRight(size - extra.Length);
+            File.WriteAllText(path, before);
+            var edit = new DesignRequest("edit", path, "gem", Service.Run(new("inspect", path)).Report.Revision, Input: replacement);
+            if (size > 65536)
+            {
+                Assert.Throws<JsonException>(() => Service.Run(edit));
+                Assert.Equal(before, File.ReadAllText(path));
+                Assert.False(File.Exists(path + ".lock"));
+                continue;
+            }
+            Assert.True(Service.Run(edit).Report.Saved);
+            Assert.Equal(before.Insert(body.Length, extra), File.ReadAllText(path));
+            Assert.Equal(size, File.ReadAllBytes(path).Length);
+        }
+    }
+
+    [InspectionFact]
     public void NullThemeMapCannotSelectOrOverwriteTheDefault()
     {
         var path = Full("a/design.assets.json");

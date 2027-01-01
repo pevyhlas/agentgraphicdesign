@@ -34,6 +34,7 @@ public static class DesignCatalog
                 output = "PNG, 1..4x, optional slice margins",
                 capture = "Equal-size noninterlaced RGB8 or RGBA8 PNG screenshots",
                 matrix = "Review pinned contexts in .matrix.json with optional offline diagnostic gallery",
+                gallery = "Export paired layouts with type and bounds across widths, themes and states",
                 film = "Compose shots with shared artwork, render PNG/WAV or Motion JPEG AVI and review decoded frames at viewing size",
                 delivery = ".delivery.json: check/export compositions, WebP/JPEG, boards, paired comparisons, offline gallery and PNG legibility",
                 system = "card styles, colors, type, spacing, radii, states",
@@ -119,6 +120,20 @@ public static class DesignCatalog
             },
             request = new { action = "film", source = "edit.film.json", output = "movie", input = new { mode = "avi" } }
         };
+        if (topic == "gallery") return new
+        {
+            instructions,
+            design = Json(Example),
+            request = new
+            {
+                action = "gallery",
+                source = "shop.design.json",
+                compare = new[] { "before.design.json" },
+                widths = new[] { 640, 960 },
+                target = "shop.recruit",
+                output = "layouts"
+            }
+        };
         if (topic == "matrix") return new
         {
             instructions,
@@ -176,6 +191,7 @@ public static class DesignCatalog
         """;
     public static readonly IReadOnlyDictionary<string, string> Skills = new Dictionary<string, string>
     {
+        ["agd-gallery"] = "Read design guide gallery. Save design as before.design.json and shop.design.json. Change the first title in shop.design.json to Recruitment. Run agd design gallery shop.design.json --compare before.design.json --widths 640,960 --target shop.recruit -o layouts or send the guide request. For theme or artwork edits preserve separate directories with their own dependencies. Add themes and states for up to eight pairs. Review index.html and index.json even on failure. Focus narrows slot comparisons; checks cover the full layout. Check missing evidence before claiming a repair. Open PNGs at native size for visual judgment. Repeat into a fresh directory.",
         ["agd-film"] = "Read design guide target film. Pin local RGBA8 PNGs by lowercase SHA-256. One still is a hold; frames are zero-based per shot. Choose moments in absolute frames. Run agd design film edit.film.json -o review or design action film. Inspect board.png and index.html, resolving holes before production. " +
             "Merge shared into film to reuse named artwork. Set use instead of image, frames or graphic. Only titles allow replacement text. Check artworkUses in the review index before editing. Add view to assess input for 1..8 increasing absolute samples, width up to 640 without enlargement and optional named canvas regions. Inspect view.png at 1:1 with assessment.json. Low regional contrast and title estimates are advisory. " +
             "For long exports use mode master with a separate existing checkpoints directory. Resume with a map of part names to independently saved index digests. Use title, ring, glow, particles or sweep graphics, optional source anchors and named mix tracks. Encode externally per delivery.json. Assess 1..64 decoded PNGs with previous and expected; inspect timing and readability separately. " +
@@ -185,7 +201,7 @@ public static class DesignCatalog
         ["agd-workflow"] = "Find a shipped asset and stage a selected comparison. Read guide target workflow. Run setup with project requirements; compare package and revision with trusted pins. Save workflow and manifest beside the sources. Trace ui.workflow.json with target ui/mark.png, group:icons or source:mark.agd.json. Check routes, shared dependencies and recipe labels before editing a copy. Stage the same selection with output set to a new directory. Inspect index.json, PNG sheets and diagnostics. External outputs need their own producer. Run full assets check separately. For a verified RGBA8 PNG use link with target icons.mark, expected set to the independent PNG SHA-256 and a fresh output. Inspect the proposed design.assets.json before adoption.",
         ["agd-delivery"] = "Compose rendered artwork and export responsive images. Get the recipe with design action guide, target delivery. Save recipe as site.delivery.json beside a verified RGBA8 mark.png. Replace PIN with its lowercase SHA-256. Run check, then export with output set to a fresh folder. Read index.json for srcset, imageSet and board cells. Set gallery to a title for offline index.html. On PNG groups use analyze:[\"#fff\",\"#181818\"] for silhouette and contrast advisories. Inspect small sizes by eye. Layers paint in order; fit contain, cover or circle. Use screenshot:true only for review inputs. Add comparisons:{\"phone.dark\":{\"reference\":\"approved\",\"actual\":\"current\"}} with pinned input names. Resolve drift before exporting. Use project for incremental PNGs and CLI assets build/check for manifest batches up to 512 documents.",
         ["agd-project"] = "Build asset families. Read guide project. Save project, system, design and theme as ui.project.json, common.system.json, shop.design.json and night.theme.json. Inspect ui.project.json; impact with target components.notice or a project-relative path. Build with output first. Retain the revision. After edits diff with previous:first and expected:<revision>, then build with those fields and output second. Damaged PNGs fail diff; rebuild cold if the index changed. Target controls.shop for a subset. " +
-            "For artwork.library, inspect design.assets.json. Set target icons.mark, omit themes for the default or pass themes:[\"night\"] for that existing pin. Check project impact with the exact pin: selector from project inspect. Preview with input set to the complete replacement and expected set to the library revision. Review the PNG and provenance before edit with the same arguments. Retest each affected design.",
+            "For artwork.library, supply reviewed 64×64 RGBA PNGs mark.png, moon.png and next.png. Fill in their lowercase SHA-256 pins and provenance. Save library as design.assets.json and set the first card's icon to icons.mark. Inspect design.assets.json. Set target icons.mark, omit themes for the default or pass themes:[\"night\"] for that existing pin. Check project impact with the exact pin: selector from project inspect. Preview with input set to the complete replacement and expected set to the library revision. Review the PNG and provenance before edit with the same arguments. Retest each affected design.",
         ["agd-capture"] = "Measure runtime PNG changes. Send design {\"action\":\"capture\",\"source\":\"actual.png\",\"compare\":[\"approved.png\"],\"preview\":true}. Read cases and inspect the first failing crop. For named regions set input to " + CaptureExample +
             " Use equal-size noninterlaced RGB8 or RGBA8 PNGs. Match viewport, state and theme before changing tolerances. Recheck failures and judge readability separately.",
         ["agd-web"] = "Compare supplied website screenshots with design action capture. Pair actual.png and approved.png at identical pixel dimensions, viewport, device scale, text zoom, fonts, theme and state. Use RGB8 or RGBA8 PNG; RGB is opaque. Check phone and desktop separately. Review cases and crop; fix the source and recapture before raising tolerance. Check accessibility and network requests separately. For a theme edit, use project impact on the role or token, then pinned diff for changed targets. Run design test for contrast. Keep assets build for WebP and web-icon for SVG.",

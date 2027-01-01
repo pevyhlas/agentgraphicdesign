@@ -1,0 +1,164 @@
+using System.Text.Json;
+using PV.AgentGraphicDesign.Core.Compiler;
+using PV.AgentGraphicDesign.Core.Paths;
+using PV.AgentGraphicDesign.Core.Rendering;
+using PV.AgentGraphicDesign.Core.Tests.Pixels;
+using PV.AgentGraphicDesign.Core.Tests.Rendering;
+using PV.AgentGraphicDesign.Skia;
+using Xunit;
+
+namespace PV.AgentGraphicDesign.Core.Tests.Assets;
+
+public sealed class LayoutGalleryTests : IDisposable
+{
+    private readonly string _root = PlatformPaths.FullPath(Directory.CreateTempSubdirectory("layout-").FullName);
+    private readonly SkiaTextMeasurer _fonts = new(new FontPolicy { SystemFonts = false });
+    private DesignService Service => new(_fonts, new SkiaRenderer());
+    private string Full(string name) => Path.Combine(_root, name);
+    private string Previous => Full("before.design.json");
+    private string Source => Full("current.design.json");
+    private DesignRequest Pair => new("gallery", Source, Compare: [Previous], Output: Full("pairs"));
+    private const string Title = "shop.recruit.title";
+    private static string Long => DesignCatalog.Example.Replace("Recruit", "Recruitment");
+
+    public LayoutGalleryTests()
+    {
+        File.WriteAllText(Previous, DesignCatalog.Example.Replace("\"shop\"", "\"previous\""));
+        File.WriteAllText(Source, Long);
+    }
+
+    [InspectionFact]
+    public void FullChecksSurviveFocusAndRelativeKeysTrackRepairsAcrossRoots()
+    {
+        var request = Pair with { Widths = [960, 640] };
+        var report = Service.Run(request).Report;
+        Assert.Equal("fail", report.Verdict);
+        Assert.Equal([Title], report.Changed);
+        var added = Assert.Single(report.Added, f => f.Rule == "overflow");
+        Assert.Equal(Title, added.Target);
+        Assert.Equal("night (authored) 640", added.Case);
+        var index = File.ReadAllBytes(Full("pairs/index.json"));
+        Assert.Equal(StillImportFixture.Hash(index), report.Revision);
+        var doc = JsonSerializer.Deserialize<JsonElement>(index);
+        foreach (var file in doc.GetProperty("files").EnumerateObject())
+            Assert.Equal(file.Value.GetString(), StillImportFixture.Hash(File.ReadAllBytes(Full("pairs/" + file.Name))));
+        var row = doc.GetProperty("cases")[0];
+        Assert.True(row.GetProperty("changedPixels").GetInt32() > 0);
+        var slot = Assert.Single(row.GetProperty("slots").EnumerateArray(), s => s.GetProperty("target").GetString() == Title);
+        var type = slot.GetProperty("after").GetProperty("type");
+        Assert.Equal("Inter", type.GetProperty("family").GetString());
+        Assert.Equal(700, type.GetProperty("weight").GetInt32());
+        Assert.Equal(22, type.GetProperty("size").GetInt32());
+        Assert.Equal(1.3, type.GetProperty("lineHeight").GetDouble());
+        Assert.Equal(report.Revision, Service.Run(request with { Output = Full("repeat"), Widths = [640, 960] }).Report.Revision);
+        var focused = Service.Run(request with { Output = Full("other"), Target = "shop.rescue" }).Report;
+        Assert.Equal("fail", focused.Verdict);
+        Assert.Empty(focused.Changed);
+        Assert.Empty(focused.Added);
+        Assert.Contains(focused.Findings, f => f.Target == Title && f.Rule == "overflow");
+        var fixedUp = Service.Run(request with { Source = Previous, Compare = [Source], Output = Full("fixed") }).Report;
+        Assert.Equal("pass", fixedUp.Verdict);
+        Assert.Equal("previous.recruit.title", Assert.Single(fixedUp.Resolved, f => f.Rule == "overflow").Target);
+        Assert.Equal(Long, File.ReadAllText(Source));
+    }
+
+    [InspectionFact]
+    public void MissingEvidenceIsNeverReportedAsARepair()
+    {
+        File.WriteAllText(Previous, Long);
+        File.WriteAllText(Source, DesignCatalog.Example.Replace("\"recruit\"", "\"hire\""));
+        var report = Service.Run(Pair with { Widths = [640] }).Report;
+        Assert.Equal("incomplete", report.Verdict);
+        Assert.Contains(report.Findings, f => f.Target == Title && f.Actual == "missing now");
+        Assert.Empty(report.Resolved);
+        File.WriteAllText(Source, DesignCatalog.Example.Replace("960,400", "960,410"));
+        var sizes = Service.Run(Pair with { Output = Full("sizes") }).Report;
+        Assert.Contains(sizes.Findings, f => f.Incomplete && f.Actual == "different canvas heights");
+        File.Delete(Previous);
+        var gap = Service.Run(Pair with { Output = Full("gap") }).Report;
+        Assert.Equal("incomplete", gap.Verdict);
+        Assert.Equal(0, gap.Checked);
+        Assert.Single(Directory.GetFiles(Full("gap"), "*.png"));
+    }
+
+    [InspectionFact]
+    public void NoLayoutPreservesNeighboringPairsAndPriorViolationsRemainVisible()
+    {
+        File.WriteAllText(Previous, Long);
+        var result = Service.Run(Pair with { Widths = [1, 640] }).Report;
+        Assert.Equal("fail", result.Verdict);
+        Assert.Empty(result.Added);
+        Assert.Empty(result.Resolved);
+        Assert.Contains(result.Findings, f => f.Rule == "layout");
+        Assert.Equal(2, Directory.GetFiles(Full("pairs"), "*.png").Length);
+        var row = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(Full("pairs/index.json"))).GetProperty("cases")[1];
+        Assert.Equal(0, row.GetProperty("changedPixels").GetInt32());
+        Assert.Contains(row.GetProperty("continuing").EnumerateArray(), f => f.GetProperty("rule").GetString() == "overflow");
+    }
+
+    [InspectionFact]
+    public void WaiverIsVisibleEscapedAndDistinctFromARepair()
+    {
+        File.WriteAllText(Previous, Long);
+        var themeRevision = Service.Run(new("inspect", Source)).Report.ThemeRevision;
+        var exceptions = new[] { "overflow", "ink" }.Select(rule =>
+            new { design = "shop", target = Title, rule, themeRevision, reason = "<script>alert(1)</script>" });
+        File.WriteAllText(Source + ".exceptions.json", JsonSerializer.Serialize(exceptions));
+        var report = Service.Run(Pair with { Widths = [640] }).Report;
+        Assert.Equal("pass", report.Verdict);
+        Assert.Empty(report.Resolved);
+        Assert.All(report.Findings, f => Assert.NotNull(f.Exception));
+        var html = File.ReadAllText(Full("pairs/index.html"));
+        Assert.Contains("&lt;script&gt;", html);
+        Assert.DoesNotContain("<script>", html);
+        Assert.DoesNotContain(_root, html);
+    }
+
+    [InspectionFact]
+    public void ContrastExhaustionIsChargedAcrossCasesIndependentlyOnEachSide()
+    {
+        var design = DesignCatalog.Example.Replace("960,400", "960,1200");
+        File.WriteAllText(Previous, design);
+        File.WriteAllText(Source, design);
+        var result = Service.Run(Pair with { Widths = [960, 970, 980, 990, 1000] }).Report;
+        Assert.Equal("incomplete", result.Verdict);
+        Assert.Equal(4, result.Checked);
+        Assert.All(result.Findings, f => Assert.Equal("night (authored) 1000", f.Case));
+        Assert.Contains(result.Findings, f => f.Actual == "probe budget exhausted");
+        Assert.Contains(result.Findings, f => f.Actual == "incomplete reference: contrast");
+    }
+
+    [InspectionFact]
+    public void InvalidInputsAndConflictingDestinationsCannotPublish()
+    {
+        var request = Pair;
+        foreach (var invalid in new[] {
+            request with { Compare = [] }, request with { Compare = [Previous, Source] },
+            request with { Widths = [640, 640] }, request with { States = ["default", "default"] },
+            request with { Themes = ["night", "night"] }, request with { States = ["../state"] },
+            request with { Themes = ["a","b","c"], Widths = [500,600,700] },
+            request with { Output = Previous, Compare = [Full("absent.design.json")] },
+            request with { Output = Full("absent.design.json"), Compare = [Full("absent.design.json")] },
+            request with { Output = null }, request with { Preview = true }, request with { Expected = "stale" } })
+            Assert.Throws<DocumentEngineException>(() => Service.Run(invalid));
+        File.WriteAllText(Source, Long.Replace("960,400", "4096,4096"));
+        Assert.Throws<DocumentEngineException>(() => Service.Run(request));
+        File.WriteAllText(Source, Long.Replace("960,400", "2000,2048"));
+        Assert.Throws<DocumentEngineException>(() => Service.Run(request with { Widths = [2000, 2001, 2002, 2003, 2004, 2005, 2006] }));
+        File.WriteAllText(Source, Long.Replace("\"title\":\"Recruitment\"", "\"icon\":\"gem\",\"title\":\"Recruitment\""));
+        var png = StillImportFixture.Png(1, 1, [1, 2, 3, 255]);
+        File.WriteAllBytes(Full("gem.png"), png);
+        File.WriteAllText(Full("design.assets.json"), JsonSerializer.Serialize(new
+        {
+            gem = new { file = "gem.png", width = 1, height = 1, sha256 = new string('0', 64), provenance = "fixture" }
+        }));
+        Assert.Equal("IMAGE_HASH_MISMATCH", Assert.Throws<DocumentEngineException>(() => Service.Run(request)).Code);
+        Assert.Empty(Directory.GetDirectories(_root));
+    }
+
+    public void Dispose()
+    {
+        _fonts.Dispose();
+        Directory.Delete(_root, true);
+    }
+}

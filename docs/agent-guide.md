@@ -283,6 +283,47 @@ occlusion or off-screen anchor can shorten actual reading time. Check
 opacity and inspect the strip yourself. These hints cannot recognize text
 in footage or certify accessibility. Only native RGB error affects the verdict.
 
+## Compare authored layouts
+
+Save separate copies of the reference and current designs. Each tree needs its own
+themes, system, exceptions and selected artwork. For a minimal example:
+
+```sh
+agd design guide gallery | jq '.design' > before.design.json
+agd design guide gallery | jq '.design | .children[0].title = "Recruitment"' > shop.design.json
+agd design gallery shop.design.json --compare before.design.json --widths 640,960 \
+  --target shop.recruit -o layouts
+```
+
+Open `layouts/index.html` offline. The longer title overflows only at 640 px.
+Open a PNG at full size, expand **Type and bounds**, and check the title's key.
+Shorten the title and compare with the failing copy in a fresh directory to see the repair.
+For MCP send the `request` from `design guide gallery` to `design`. Check for
+`review.gallery` with `setup`. Use `matrix` for pinned runtime screenshots.
+
+Add `--themes day,night --states default,hover` for eight pairs if both trees
+declare those themes and states. Use distinct values, at most eight combinations,
+widths 1–4096. Cases sort by ordinal theme, state and increasing width. Omit an
+axis to use the current width or theme, or each side's authored states. A target
+is a current keyed subtree. Match the relative path and kind under each root.
+Focus narrows slot comparisons; full-canvas checks and changed pixel counts remain.
+
+`index.json` v1 binds both input revisions and lists SHA-256 digests of the HTML
+and PNGs. The returned revision is the index digest. Compare it with an independently
+retained copy. `added`, `continuing` and `resolved` identify active findings by
+case, key and rule. Inspect exceptions separately. Changed pixels alone do not fail
+a check. Type values reflect theme resolution; check font diagnostics for fallback.
+Current violations fail. Missing reference designs, unequal canvas heights,
+unmatched slots, unavailable layouts and unmeasured checks leave gaps. In the
+absence of a failure, a gap returns `incomplete`. Both outcomes export evidence
+and return CLI exit 1 or an MCP error with `data`. Invalid requests, missing
+required dependencies, damaged pins and existing outputs publish nothing.
+
+Use an existing parent and a fresh output directory. Allow up to 8,388,608 pixels
+per image, 32 million combined, 16 MiB per PNG, 2 MiB each for HTML and JSON,
+128 MiB total and 512 KiB for the result. Each side has its own 33,554,432-pixel
+contrast probe allowance shared across cases. Use fewer cases for large canvases.
+
 ## Review capture matrices
 
 Use `review.matrix` builds for a project that already captures PNGs.

@@ -16,11 +16,12 @@ bounded steps (R-03, Q-03).
 
 ### Shared by both tools
 
-P4.B-02 and P4.B-06: `design gallery` takes a `.design.json` source, one reference via
+P4.B-02: `design gallery` explicitly exports from a `.design.json` source, one reference via
 `compare`, optional keyed focus, widths, themes and states, and a fresh output directory.
 Publish paired PNGs and a static HTML view with a versioned digest index. Use generated
 filenames and escaped text. Never embed host paths, scripts or external resources.
-Return the index digest and case summaries. Preserve evidence on completed failures.
+Return the index digest and case summaries. Use P4.B-06 result signaling on completed
+failures, still publishing their evidence. Invalid requests publish nothing.
 
 P4.B-02: expose shared artwork inspection, preview and revision-guarded pin replacement
 through `design` on both surfaces. Project impact identifies selected slots.

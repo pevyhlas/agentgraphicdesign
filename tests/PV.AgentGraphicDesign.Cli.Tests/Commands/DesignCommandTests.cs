@@ -6,6 +6,24 @@ namespace PV.AgentGraphicDesign.Cli.Tests.Commands;
 public sealed class DesignCommandTests : CommandTestBase
 {
     [Fact]
+    public void GalleryGuideExportsEvidenceOnFailureAndNeverOverwrites()
+    {
+        var guide = JsonSerializer.Deserialize<JsonElement>(RunCommand("design", "guide", "gallery").Output);
+        var source = guide.GetProperty("design").GetRawText();
+        File.WriteAllText(Path.Combine(TestDir, "before.design.json"), source);
+        File.WriteAllText(Path.Combine(TestDir, "shop.design.json"), source.Replace("Recruit", "Recruitment"));
+        string[] args = ["design", "gallery", "shop.design.json", "--compare", "before.design.json",
+            "--widths", "640,960", "--target", "shop.recruit", "-o", "layouts"];
+        var result = RunCommand(args);
+        Assert.True(result.ExitCode == 1, result.Output);
+        Assert.Contains("overflow", result.Output);
+        var index = Path.Combine(TestDir, "layouts", "index.json");
+        var bytes = File.ReadAllBytes(index);
+        Assert.Equal(2, RunCommand(args).ExitCode);
+        Assert.Equal(bytes, File.ReadAllBytes(index));
+    }
+
+    [Fact]
     public void InstalledArtworkLibraryPreviewAndEditUseTheSameGuard()
     {
         var guide = JsonSerializer.Deserialize<JsonElement>(RunCommand("design", "guide", "project").Output);
