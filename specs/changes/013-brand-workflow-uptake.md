@@ -54,6 +54,19 @@ Slices, each its own change and independently mergeable:
 The sub-node token fix (010) lands before S05, whose shared transient-document builder takes over
 its token copy, and so before S06 and S08.
 
+### Missing acceptance text for S04 and S05
+
+Source: owner, 2027-01-01, artwork roadmap conversation, IN-fd48d02323fc r1:
+“Restate with review (Recommended)”.
+
+For remaining 012 and 011 increments, start with 012 T006–T008. Where original task
+or criterion text is unavailable, derive new checks from the recorded acceptance groups,
+[D-26](../decisions/D-26.md) for review, [D-21](../decisions/D-21.md) for geometry and
+[D-27](../decisions/D-27.md) for both. Identify new wording explicitly. Map each check
+to its source and obtain fresh independent design review before implementing each
+increment. Take unresolved gaps to the owner. Keep all existing delivery, platform,
+review and approval gates, including the separate glyph-outline decision.
+
 ## Tasks
 
 - [ ] Land S00 to S05 from changes 006 to 012 (see the inbox on porting their branches).

@@ -79,8 +79,8 @@ the owner (option A of 012/OD-S05-1), removed by the change 008 increment that a
   `--no-system-fonts`) into the sub-node bounds probe so the crop matches the shaped text, and
   surface the probe's bounds diagnostics (such as an unresolved typography token) on sub-node
   export. Both are pre-existing gaps found in the change 010 review and handed to this change.
-- [ ] PR-3: T006 matrix layout and limits; T007 one compositor; T008 sheet tests. PR-4: T009 CLI
-  flags and the MCP cutover; T010 surface tests.
+- [ ] PR-3 [051-matrix-sheets](051-matrix-sheets.md): T006 bounded maps; T007 one compositor; T008 A1 checks for exact zoom, ground, limits, legacy bytes and session reuse.
+- [ ] PR-4: T009 CLI flags and the MCP cutover; T010 surface tests.
 - [ ] PR-5: T011 contrast table and the analysis frame; T012 analysis fixtures and the work-bound
   fixture. PR-6: T013 `agd analyze` and `analyze_legibility`; T014 their tests.
 - [ ] PR-7: T015 gallery model and HTML; T016 strict-parse corpus. PR-8a: T017 `GalleryWriter`;
@@ -115,10 +115,9 @@ analysis (Q-03); new commands and tools are registered in the surface manifest (
 
 ## Acceptance
 
-Design acceptance criteria 012/AC-01 to 012/AC-25 group as below. D-26 holds the binding contract;
-each increment restates the criteria and tasks it closes publicly in its change record and PR.
-Child 018 restates T001–T003, AC-01/AC-02 and the AC-09/AC-25 baseline scope. Remaining full
-criterion and task text is recovered from pre-public history before its increment starts.
+D-26 binds AC-01–25. Each change record and PR restates its tasks and criteria from
+pre-public history or follows [013 for missing text](013-brand-workflow-uptake.md#missing-acceptance-text-for-s04-and-s05).
+018 covers T001–T003, AC-01/02 and the AC-09/25 baseline.
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
@@ -139,4 +138,4 @@ and task text are not public
 evidence and independent reviews; child020-transient-builder merged as public PR #13 after frozen
 characterization, source/installed checks and four independent lenses. Change010 is already merged.
 Child021 inputs and child023 platform registry are merged; child025 delivers render sessions.
-**Next**: PR-3 matrix layout/compositor and PR-4 public sheet integration, then analysis and galleries.
+**Next**: Review 051 before PR-3. PR-4 public sheets, analysis and galleries follow.
