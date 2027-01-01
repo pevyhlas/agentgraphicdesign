@@ -6,6 +6,39 @@ namespace PV.AgentGraphicDesign.Cli.Tests.Commands;
 public sealed class DesignCommandTests : CommandTestBase
 {
     [Fact]
+    public void InstalledFilmGuideSharesTitlesAndAssessesDecodedViews()
+    {
+        var guide = System.Text.Json.Nodes.JsonNode.Parse(RunCommand("design", "guide", "film").Output)!;
+        var film = guide["film"]!;
+        foreach (var (key, value) in guide["shared"]!.AsObject()) film[key] = value!.DeepClone();
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGPgZGBgAAAAKQAKuJp7QQAAAABJRU5ErkJggg==");
+        var pin = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(png));
+        var source = film.ToJsonString();
+        foreach (var label in new[] { "title", "a", "b" })
+        {
+            File.WriteAllBytes(Path.Combine(TestDir, label + ".png"), png);
+            source = source.Replace(label.ToUpperInvariant() + "_PIN", pin);
+        }
+        const string file = "guide.film.json";
+        File.WriteAllText(Path.Combine(TestDir, file), source);
+        var master = RunCommand("design", "film", file, "-o", "master", "--input", """{"mode":"frames","start":15,"count":1}""");
+        Assert.True(master.ExitCode == 0, master.Output);
+        var revision = JsonDocument.Parse(master.Output).RootElement.GetProperty("report").GetProperty("revision").GetString()!;
+        var decoded = Directory.CreateDirectory(Path.Combine(TestDir, "decoded"));
+        const string name = "frame-0015.png";
+        File.Copy(Path.Combine(TestDir, "master", name), Path.Combine(decoded.FullName, name));
+        var input = guide["assess"]!;
+        input["start"] = 15;
+        input["count"] = 1;
+        input["view"] = guide["view"]!.DeepClone();
+        input["view"]!["samples"] = new System.Text.Json.Nodes.JsonArray(15);
+        var result = RunCommand("design", "film", file, "--previous", "master", "--expected", revision,
+            "--input", input.ToJsonString(), "-o", "review");
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.True(File.Exists(Path.Combine(TestDir, "review", "view.png")));
+    }
+
+    [Fact]
     public void FilmResourceLimitIsStructuredBeforePublication()
     {
         const string source = "check.film.json";

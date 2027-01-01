@@ -172,6 +172,190 @@ public sealed class FilmTests : IDisposable
     }
 
     [Fact]
+    public void SharedTitleOnlyInvalidatesUsersOfChangedDefault()
+    {
+        _film["width"] = 320;
+        _film["height"] = 180;
+        _film["artwork"] = JsonNode.Parse("""{"head":{"graphic":{"kind":"title","size":20,"text":"First"}}}""");
+        _film["overlays"] = JsonNode.Parse("""
+            [{"key":"A","use":"head","start":0,"length":2,"x":2,"y":2,"width":200,"height":80},
+             {"key":"B","use":"head","text":"Second","start":3,"length":3,"x":2,"y":2,"width":200,"height":80}]
+            """);
+        Run("board");
+        var uses = JsonNode.Parse(File.ReadAllBytes(At("board/index.json")))!["artworkUses"]!.AsArray();
+        Assert.Equal(["A", "B"], uses.Select(o => o!["key"]!.GetValue<string>()));
+        Assert.All(uses, u => Assert.Equal("head", u!["use"]!.GetValue<string>()));
+        const string mode = """{"mode":"master"}""";
+        var first = Run("first", mode);
+        _film["artwork"]!["head"]!["graphic"]!["text"] = "Updated";
+        var updated = Run("edit", mode, previous: "first", expected: first.Revision);
+        Assert.Equal(4, updated.Counts["reused"]);
+        Assert.Equal(Run("cold", mode).Revision, updated.Revision);
+        var options = new JsonObject
+        {
+            ["mode"] = "assess",
+            ["decoded"] = At("cold"),
+            ["view"] = JsonNode.Parse("""{"width":160,"samples":[0,2,4]}""")
+        };
+        var report = Run("analysis", options.ToJsonString(), previous: "edit", expected: updated.Revision);
+        Assert.Equal("pass", report.Verdict);
+        Assert.Equal(2, report.Counts["smallViewTitle"]);
+        Assert.Equal(2, report.Counts["fastViewTitle"]);
+        var rows = JsonNode.Parse(File.ReadAllBytes(At("analysis/assessment.json")))!["view"]!["rows"]!;
+        Assert.Equal(10, rows[0]!["titles"]![0]!["sizePx"]!.GetValue<double>());
+        Assert.Empty(rows[1]!["titles"]!.AsArray());
+        Assert.Equal(60, rows[2]!["titles"]![0]!["charactersPerSecond"]!.GetValue<double>());
+    }
+
+    [Theory]
+    [InlineData("image")]
+    [InlineData("frames")]
+    [InlineData("graphic")]
+    public void FactoringAnOverlayPreservesOrderedPixels(string kind)
+    {
+        var layer = _film["overlays"]![0]!.AsObject();
+        var pins = _film["shots"]![0]!["frames"]!;
+        if (kind != "image") layer.Remove("image");
+        if (kind == "frames") layer[kind] = new JsonObject { ["0"] = pins["0"]!.DeepClone(), ["1"] = pins["3"]!.DeepClone() };
+        if (kind == "graphic") layer[kind] = JsonNode.Parse("""{"kind":"sweep"}""");
+        const string mode = """{"mode":"frames"}""";
+        var original = Run("inline", mode);
+        _film["artwork"] = new JsonObject { ["stamp"] = new JsonObject { [kind] = layer[kind]!.DeepClone() } };
+        layer.Remove(kind);
+        layer["use"] = "stamp";
+        var warm = Run("expanded", mode, previous: "inline", expected: original.Revision);
+        Assert.Equal(6, warm.Counts["reused"]);
+        Assert.Equal(warm.Revision, Run("cold", mode).Revision);
+        layer["text"] = "wrong";
+        Assert.Throws<DocumentEngineException>(() => Run());
+    }
+
+    [Fact]
+    public void SharedSequenceChargesEveryUseBeforeSlicing()
+    {
+        var pin = new FilmPin("a.png", new string('a', 64));
+        var sequence = Enumerable.Range(0, 901).ToDictionary(i => i.ToString(System.Globalization.CultureInfo.InvariantCulture), _ => pin);
+        var layer = new FilmOverlay("one", 0, 901, 0, 0, 1, 1, Use: "seq");
+        var film = new Film(1, 32, 32, 30, [new("shot", 902, pin)], [0], [layer, layer with { Key = "two" }],
+            Artwork: new() { ["seq"] = new(Frames: sequence) });
+        var error = Assert.Throws<DocumentEngineException>(() => FilmPlan.Compile(film, new("frames", 901, 1)));
+        Assert.Equal(EngineErrors.ResourceLimit, error.Code);
+    }
+
+    [Fact]
+    public void InvalidDefinitionAndUnselectedReferencesAreRefused()
+    {
+        var overlay = _film["overlays"]![0]!.AsObject();
+        _film["artwork"] = JsonNode.Parse("""{"style":{"graphic":{"kind":"title","text":""}}}""");
+        void Reject()
+        {
+            Assert.Throws<DocumentEngineException>(() => Run("bad", """{"mode":"frames","count":1}"""));
+            Assert.False(Directory.Exists(At("bad")));
+        }
+        overlay["use"] = "style";
+        overlay["text"] = "valid";
+        overlay.Remove("image");
+        Reject();
+        _film["artwork"]!["style"]!["graphic"]!["text"] = "valid";
+        overlay["use"] = "Style";
+        Reject();
+        overlay["use"] = "style";
+        overlay["image"] = _film["shots"]![1]!["still"]!.DeepClone();
+        Reject();
+        overlay.Remove("image");
+        _film["artwork"]!["extra"] = _film["artwork"]!["style"]!.DeepClone();
+        Reject();
+    }
+
+    [Fact]
+    public void DecodedStripUsesAbsoluteFramesAreaWeightsAndLocalPercentiles()
+    {
+        var first = Run("master", """{"mode":"frames"}""");
+        Run("copy", """{"mode":"frames"}""");
+        var pixels = new byte[32 * 32 * 4];
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            byte value = i / 4 % 32 < 16 ? (byte)0 : (byte)255;
+            pixels[i] = pixels[i + 1] = pixels[i + 2] = value;
+            pixels[i + 3] = 255;
+        }
+        File.WriteAllBytes(At("copy/frame-0003.png"), PaintEngine.Png(32, 32, pixels, default));
+        var options = new JsonObject
+        {
+            ["mode"] = "assess",
+            ["decoded"] = At("copy"),
+            ["start"] = 2,
+            ["count"] = 2,
+            ["view"] = JsonNode.Parse("""
+                {"width":3,"samples":[2,3],"regions":{"left":{"x":1,"y":2,"width":7,"height":26},
+                "all":{"x":0,"y":0,"width":32,"height":32}}}
+                """)
+        };
+        var report = Run("phone", options.ToJsonString(), previous: "master", expected: first.Revision);
+        Assert.Equal("fail", report.Verdict);
+        Assert.Equal(1, report.Counts["loss"]);
+        Assert.Equal(3, report.Counts["lowRegionContrast"]);
+        var view = JsonNode.Parse(File.ReadAllBytes(At("phone/assessment.json")))!["view"]!;
+        var png = File.ReadAllBytes(At("phone/view.png"));
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(png)), view["sha256"]!.GetValue<string>());
+        var strip = RuntimeReview.DecodeScreenshot(png, default);
+        Assert.Equal((3, 6), (strip.Width, strip.Height));
+        var row = view["rows"]![1]!;
+        Assert.Equal(3, row["frame"]!.GetValue<int>());
+        Assert.Equal(3, row["top"]!.GetValue<int>());
+        Assert.Equal(255, row["regions"]![0]!["lumaSpread"]!.GetValue<int>());
+        Assert.Equal(0, row["regions"]![1]!["lumaSpread"]!.GetValue<int>());
+        Assert.Equal(1, row["regions"]![1]!["projection"]!["width"]!.GetValue<int>());
+        Assert.Equal(0, strip.Pixels.Span[0]);
+        Assert.Equal(0, strip.Pixels.Span[36]);
+        Assert.Equal(128, strip.Pixels.Span[40]);
+        Assert.Equal(255, strip.Pixels.Span[44]);
+    }
+
+    [Theory]
+    [InlineData("""{"width":33,"samples":[2]}""")]
+    [InlineData("""{"width":1,"samples":[]}""")]
+    [InlineData("""{"width":1,"samples":[2,2]}""")]
+    [InlineData("""{"width":1,"samples":[3,2]}""")]
+    [InlineData("""{"width":1,"samples":[1]}""")]
+    [InlineData("""{"width":1,"samples":[2,3,4,5,6,7,8,9,10]}""")]
+    [InlineData("""{"width":1,"samples":[2],"regions":{"x":null}}""")]
+    [InlineData("""{"width":1,"samples":[2],"regions":{"x":{"x":1,"y":1,"width":2147483647,"height":2}}}""")]
+    public void InvalidViewPublishesNothing(string view)
+    {
+        var first = Run("master", """{"mode":"frames"}""");
+        var options = new JsonObject { ["mode"] = "assess", ["start"] = 2, ["decoded"] = At("copy"), ["view"] = JsonNode.Parse(view) };
+        Run("copy", """{"mode":"frames"}""");
+        Assert.Throws<DocumentEngineException>(() => Run("bad", options.ToJsonString(), previous: "master", expected: first.Revision));
+        Assert.False(Directory.Exists(At("bad")));
+    }
+
+    [Fact]
+    public void StripAtLimitTrimsOutliersAndRejectsOversizedRequests()
+    {
+        var source = new Film(1, 641, 641, 24, [new("shot", 8, new("a.png", new string('a', 64)))], [0]);
+        var plan = FilmPlan.Compile(source, new("assess"));
+        var regions = Enumerable.Range(0, 8).ToDictionary(i => $"box{i}", _ => new MatrixRegion(0, 0, 641, 641));
+        var view = new FilmView(640, [0, 1, 2, 3, 4, 5, 6, 7], regions);
+        var strip = new FilmStrip(plan, view);
+        var pixels = Enumerable.Repeat((byte)255, 641 * 641 * 4).ToArray();
+        pixels[0] = pixels[1] = pixels[2] = 0;
+        var image = new RgbaImage(641, 641, pixels);
+        var flags = new List<string>();
+        foreach (var frame in plan.Frames) strip.Sample(frame, image, flags.Add, default);
+        Assert.Equal(64, flags.Count);
+        var files = new Dictionary<string, byte[]>();
+        var result = JsonSerializer.SerializeToElement(strip.Finish(new SkiaRenderer(), files, default), JsonSyntax.Strict);
+        Assert.Equal(4480, result.GetProperty("rows")[7].GetProperty("top").GetInt32());
+        Assert.Equal(0, result.GetProperty("rows")[0].GetProperty("regions")[0].GetProperty("lumaSpread").GetInt32());
+        Assert.Equal(5120, System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(files["view.png"].AsSpan(20)));
+        Assert.Equal(EngineErrors.ResourceLimit,
+            Assert.Throws<DocumentEngineException>(() => new FilmStrip(plan, view with { Width = 641 })).Code);
+        regions.Add("extra", new(0, 0, 1, 1));
+        Assert.Equal(EngineErrors.ResourceLimit, Assert.Throws<DocumentEngineException>(() => new FilmStrip(plan, view)).Code);
+    }
+
+    [Fact]
     public void DecodedLossIsSeparateFromCoverageAndAdvisories()
     {
         var first = Run("master", """{"mode":"master"}""");

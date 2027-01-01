@@ -11,11 +11,12 @@ namespace PV.AgentGraphicDesign.Core.Compiler;
 public sealed partial class DesignService
 {
     private DesignResult AssessFilm(FilmPlan plan, FilmOptions options, DesignRequest request, string source,
-        AssetPathPolicy paths, CancellationToken ct)
+        AssetPathPolicy paths, IPresentationRenderer presentation, CancellationToken ct)
     {
         if (plan.Frames.Length > 64) throw AssetManifest.Limit("decoded pairs", 64);
         if (request.Previous == null || string.IsNullOrWhiteSpace(options.Decoded) || options.MaxError is < 0 or > 255)
             throw Invalid("Use previous and expected with a separate decoded directory and maxError 0..255.");
+        var strip = options.View == null ? null : new FilmStrip(plan, options.View);
         var master = Resolve(request.Previous);
         var decoded = Resolve(options.Decoded);
         var output = Resolve(request.Output!);
@@ -91,6 +92,7 @@ public sealed partial class DesignService
                 repeat,
                 lumaRange = high - low
             });
+            strip?.Sample(frame, observed, Flag, ct);
             previous = observed;
         }
         foreach (var title in film.Overlays ?? [])
@@ -103,6 +105,7 @@ public sealed partial class DesignService
         const string scope = "Decoded frames only. Inspect pacing, title readability, contrast, sound and mux timing separately.";
         bool pass = !counts.ContainsKey("loss");
         string verdict = pass ? "pass" : "fail";
+        var files = new Dictionary<string, byte[]>();
         var report = JsonSerializer.SerializeToUtf8Bytes(new
         {
             version = 1,
@@ -114,9 +117,11 @@ public sealed partial class DesignService
             film.Fps,
             verdict,
             counts,
-            frames = rows
+            frames = rows,
+            view = strip?.Finish(presentation, files, ct)
         }, JsonSyntax.Strict);
-        PublishDelivery(output, new() { ["assessment.json"] = report }, paths, ct);
+        files.Add("assessment.json", report);
+        PublishDelivery(output, files, paths, ct);
         return new(new(Hash(report), "", verdict, rows.Count, rows.Count,
             pass ? [] : [new("film", "film.loss", $"{options.MaxError}", $"{counts["loss"]} frames over threshold", "decoded")],
             counts, true, [], [], [], [], [], 0, null, request.Output, [.. rows.Take(8)], ArtisticReview: scope), null);

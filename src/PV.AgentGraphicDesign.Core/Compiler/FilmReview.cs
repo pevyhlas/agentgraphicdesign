@@ -31,12 +31,12 @@ public sealed partial class DesignService
         if (options.Mode is not ("frames" or "master" or "avi" or "review" or "assess") ||
             request.Previous != null && options.Mode is not ("frames" or "master" or "assess") ||
             options.Mode != "master" && (options.Checkpoints != null || options.Resume != null || options.Profile != null) ||
-            options.Mode != "assess" && (options.Decoded != null || options.MaxError != 12) ||
+            options.Mode != "assess" && (options.Decoded != null || options.MaxError != 12 || options.View != null) ||
             options.Mode != "review" && request.Output == null)
             throw Invalid("Use review, avi, frames, master or assess. Supply a new output directory for production or assessment.");
         var plan = FilmPlan.Compile(Read<Film>(bytes), options);
         var film = plan.Source;
-        if (options.Mode == "assess") return AssessFilm(plan, options, request, Hash(bytes), paths, ct);
+        if (options.Mode == "assess") return AssessFilm(plan, options, request, Hash(bytes), paths, presentation, ct);
         if (options.Profile is not (null or "archive" or "web") ||
             options.Profile == "web" && (film.Width % 2 != 0 || film.Height % 2 != 0))
             throw Invalid("Choose archive or web (even dimensions).");
@@ -189,6 +189,8 @@ public sealed partial class DesignService
             verdict,
             counts,
             frames = rows,
+            artworkUses = film.Artwork == null ? null : film.Overlays!.Where(o => o.Use != null)
+                .Select(o => new { o.Use, o.Key, o.Start, o.Length }),
             film.Captions,
             cues = film.Audio?.Select(c => new { c.Key, c.Start, sample = c.Start * (48000 / film.Fps) }),
             files = files.ToDictionary(f => f.Key, f => Hash(f.Value))

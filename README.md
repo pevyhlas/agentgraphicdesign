@@ -32,8 +32,9 @@ For 3D assets and renders, use [AgentBlender](https://github.com/pevyhlas/agentb
 
 ## Quickstart
 
-Making a short film? In experimental.14, use `agd design guide film`
+Making a short film? Use `agd design guide film`
 to [animate titles, mix tracks and resume a master](docs/agent-guide.md#production-and-delivery).
+Experimental.15 adds [shared artwork and viewing-size review](docs/agent-guide.md#shared-artwork-and-viewing-size).
 
 Reviewing a change? Use `agd design guide matrix`
 to [compare screenshots by size, theme and state](docs/agent-guide.md#review-capture-matrices).
