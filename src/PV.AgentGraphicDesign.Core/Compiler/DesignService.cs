@@ -47,8 +47,8 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
     private static T Read<T>(byte[] bytes) where T : class =>
         JsonSerializer.Deserialize<T>(bytes, JsonSyntax.Strict) ?? throw Invalid($"Missing {typeof(T).Name}.");
 
-    private Inputs Load(string path, byte[] source, CancellationToken ct, string? alternate = null, AssetPathPolicy? paths = null,
-        string[]? testThemes = null)
+    private Inputs Load(string path, byte[] source, CancellationToken ct, AssetPathPolicy paths, string? alternate = null,
+        string[]? testThemes = null, bool project = false)
     {
         var dir = Path.GetDirectoryName(path)!;
         var systemHash = "";
@@ -57,7 +57,7 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
             if (!JsonSyntax.Key().IsMatch(name)) throw Invalid("Invalid system name.");
             var file = Resolve(Path.Combine(dir, name + ".system.json"));
             AssetPaths.Inspect(file, false, true, PlatformCapability.AssetPipeline, ct);
-            (paths ?? new AssetPathPolicy()).Check(file, ct);
+            paths.Check(file, ct);
             var data = AtomicDocumentFile.ReadAllBytesBounded(file, 65536, ct);
             systemHash = ":" + Hash(data);
             return data;
@@ -65,7 +65,7 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
         if (alternate != null) design = design with { Theme = alternate };
         if (!JsonSyntax.Key().IsMatch(design.Theme)) throw Invalid("Invalid theme key.");
         var themePath = Resolve(Path.Combine(dir, design.Theme + ".theme.json"));
-        var themeExists = paths == null ? File.Exists(themePath) : Probe(themePath, ct, paths, required: design.Theme != "night");
+        var themeExists = project ? Probe(themePath, ct, paths, required: design.Theme != "night") : File.Exists(themePath);
         var bytes = design.Theme == "night" && !themeExists
             ? Encoding.UTF8.GetBytes(DesignCatalog.Night) : AtomicDocumentFile.ReadAllBytesBounded(themePath, 65536, ct);
         var theme = Read<Theme>(bytes);
@@ -73,7 +73,7 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
             JsonSyntax.Name(key, "theme");
         var themeRevision = Hash(bytes);
         var exceptionPath = Resolve(path + ".exceptions.json");
-        var hasExceptions = paths == null ? File.Exists(exceptionPath) : Probe(exceptionPath, ct, paths, required: false);
+        var hasExceptions = project ? Probe(exceptionPath, ct, paths, required: false) : File.Exists(exceptionPath);
         byte[] exceptions = hasExceptions ? AtomicDocumentFile.ReadAllBytesBounded(exceptionPath, 16384, ct) : "[]"u8.ToArray();
         var waivers = Read<ThemeException[]>(exceptions);
         if (waivers.Length > 32 || waivers.Any(e => e == null || string.IsNullOrWhiteSpace(e.Reason) || e.Reason.Length > 256))
@@ -86,7 +86,6 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
         if (assets.Length > 0)
         {
             var manifestPath = Resolve(Path.Combine(dir, "design.assets.json"));
-            paths ??= new AssetPathPolicy();
             Probe(manifestPath, ct, paths);
             var manifest = AtomicDocumentFile.ReadAllBytesBounded(manifestPath, JsonSyntax.LibraryLimit, ct);
             var library = JsonSyntax.ParseLibrary(manifest);
@@ -100,7 +99,7 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
                 foreach (var key in assets)
                 {
                     if (!library.TryGetValue(key, out var entry)) throw Invalid($"Missing asset pin for {key}.");
-                    var replacement = entry.Themes?.GetValueOrDefault(design.Theme);
+                    var replacement = entry.Themes.GetValueOrDefault(design.Theme);
                     if (replacement != null) themed.Add(key);
                     var pin = replacement ?? entry.Default;
                     pins.Add(key, pin);
@@ -170,7 +169,10 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
         return result;
     }
 
-    public DesignResult Run(DesignRequest request, CancellationToken ct = default)
+    public DesignResult Run(DesignRequest request, CancellationToken ct = default) =>
+        Run(request, ct, new AssetPathPolicy());
+
+    internal DesignResult Run(DesignRequest request, CancellationToken ct, AssetPathPolicy paths)
     {
         var action = request.Action;
         if (action == "film") return FilmReview(request, ct);
@@ -180,10 +182,10 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
         if (request.Source.EndsWith(".delivery.json", StringComparison.Ordinal))
             return Delivery(request, ct);
         if (request.Source.EndsWith(".project.json", StringComparison.Ordinal))
-            return Project(request, ct, new AssetPathPolicy());
+            return Project(request, ct, paths);
         if (request.Previous != null) throw Invalid("previous requires a project build or diff.");
         if (Path.GetFileName(request.Source) == "design.assets.json")
-            return Library(request, ct);
+            return Library(request, ct, paths);
         if (action == "capture") return Capture(request, ct);
         if (request.Source.EndsWith(".sprite.json", StringComparison.Ordinal) ||
             request.Source.EndsWith(".art.json", StringComparison.Ordinal))
@@ -203,7 +205,7 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
         var path = Resolve(request.Source);
         byte[] ReadSource() => AtomicDocumentFile.ReadAllBytesBounded(path, 262144, ct);
         var source = creating ? Encoding.UTF8.GetBytes(request.Input!.Value.GetRawText()) : ReadSource();
-        var original = Load(path, source, ct, testThemes: action == "test" ? request.Themes : null);
+        var original = Load(path, source, ct, paths, testThemes: action == "test" ? request.Themes : null);
         if (request.Expected != null && original.Revision != request.Expected || edits != null && request.Expected == null)
             throw new DocumentEngineException("STALE_DESIGN", "Inspect again before editing. Source or dependencies changed.");
         var compiler = new DesignCompiler(measurer, reuse);
@@ -214,7 +216,7 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
         {
             before = Evaluate(original, compiler, ref budget, ct, true);
             source = _syntax.Edit(source, original.Design, edits);
-            inputs = Load(path, source, ct);
+            inputs = Load(path, source, ct, paths);
             budget = 33554432L;
         }
         // A matrix evaluates only its requested combinations. The authored size may be unusable.
@@ -267,7 +269,7 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
             foreach (var other in request.Compare)
             {
                 var file = Resolve(other);
-                var sample = Load(file, AtomicDocumentFile.ReadAllBytesBounded(file, 262144, ct), ct);
+                var sample = Load(file, AtomicDocumentFile.ReadAllBytesBounded(file, 262144, ct), ct, paths);
                 var reference = compiler.Compile(sample.Design, sample.Theme, sample.Images, ct);
                 current!.Findings.AddRange(DesignReview.Compare(current, reference, sample.Design.Root.Key));
             }
@@ -280,7 +282,7 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
             foreach (var other in request.Compare)
             {
                 var file = Resolve(other);
-                var sample = Load(file, AtomicDocumentFile.ReadAllBytesBounded(file, 262144, ct), ct);
+                var sample = Load(file, AtomicDocumentFile.ReadAllBytesBounded(file, 262144, ct), ct, paths);
                 if (sample.ThemeRevision != inputs.ThemeRevision || !names.Add(sample.Design.Root.Key))
                     throw Invalid("Compare designs with distinct root keys and the same exact theme revision.");
                 Record(sample.Design.Root.Key, sample, Evaluate(sample, compiler, ref budget, ct));
@@ -298,7 +300,7 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
                 throw Invalid("Expected 1..8 combinations of positive widths, themes and state keys.");
             foreach (var theme in themes.Distinct())
             {
-                var alt = theme == inputs.Design.Theme ? inputs : Load(path, source, ct, theme);
+                var alt = theme == inputs.Design.Theme ? inputs : Load(path, source, ct, paths, theme);
                 foreach (var state in states.Distinct())
                     foreach (var width in widths.Distinct().Order())
                     {
@@ -377,8 +379,9 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
         if (write)
         {
             using var guard = AtomicDocumentFile.AcquireExclusiveLock(Resolve(path + ".lock"), ct);
-            if (Resolve(path) != path || !creating && Load(path, ReadSource(), ct).Revision != original.Revision ||
-                Load(path, source, ct).Revision != inputs.Revision)
+            paths.Invalidate();
+            if (Resolve(path) != path || !creating && Load(path, ReadSource(), ct, paths).Revision != original.Revision ||
+                Load(path, source, ct, paths).Revision != inputs.Revision)
                 throw new DocumentEngineException("STALE_DESIGN", "Design inputs changed during evaluation.");
             AtomicDocumentFile.WriteAtomic(path, Encoding.UTF8.GetString(source), !creating, ct);
         }

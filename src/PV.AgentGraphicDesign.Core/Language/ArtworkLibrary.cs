@@ -4,8 +4,10 @@ namespace PV.AgentGraphicDesign.Core.Language;
 
 // The flat fields keep libraries emitted by `link` usable as-is. Theme pins are leaves.
 internal sealed record ArtworkEntry(string File, string Sha256, int Width, int Height, string Provenance,
-    int Border = 0, Dictionary<string, Artwork>? Themes = null)
+    int Border = 0)
 {
+    // Omission means no overrides. Strict nullable checks reject explicit null.
+    public Dictionary<string, Artwork> Themes { get; init; } = [];
     internal Artwork Default => new(File, Sha256, Width, Height, Provenance, Border);
 }
 
@@ -21,8 +23,8 @@ public sealed partial class JsonSyntax
         foreach (var (name, entry) in entries)
         {
             Name(name, "artwork");
-            if (entry == null || entry.Themes?.Count > 8 ||
-                entry.Themes?.Any(pair => !Key().IsMatch(pair.Key) || pair.Value == null) == true)
+            if (entry == null || entry.Themes.Count > 8 ||
+                entry.Themes.Any(pair => !Key().IsMatch(pair.Key) || pair.Value == null))
                 throw new JsonException($"Expected an artwork pin with up to eight named themes at {name}.");
         }
         return entries;

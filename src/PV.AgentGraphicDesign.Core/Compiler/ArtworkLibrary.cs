@@ -31,7 +31,7 @@ public sealed partial class DesignService
         return png;
     }
 
-    private DesignResult Library(DesignRequest request, CancellationToken ct)
+    private DesignResult Library(DesignRequest request, CancellationToken ct, AssetPathPolicy paths)
     {
         var inspect = request.Action == "inspect";
         var save = request.Action == "edit";
@@ -45,7 +45,6 @@ public sealed partial class DesignService
         var theme = request.Themes?[0];
         var path = Resolve(request.Source);
         var dir = Path.GetDirectoryName(path)!;
-        var paths = new AssetPathPolicy();
         byte[] ReadLibrary()
         {
             Probe(Resolve(path), ct, paths);
@@ -56,7 +55,7 @@ public sealed partial class DesignService
         if ((!inspect || request.Expected != null) && request.Expected != revision)
             throw new DocumentEngineException("STALE_DESIGN", "Inspect the current library before editing.");
         var entries = JsonSyntax.ParseLibrary(bytes);
-        if (key != null && (!entries.TryGetValue(key, out var item) || theme != null && item.Themes?.ContainsKey(theme) != true))
+        if (key != null && (!entries.TryGetValue(key, out var item) || theme != null && !item.Themes.ContainsKey(theme)))
             throw Invalid("Unknown artwork or theme slot. Inspect the library for exact names.");
 
         if (inspect)
@@ -66,8 +65,8 @@ public sealed partial class DesignService
                 {
                     key = p.Key,
                     theme,
-                    themes = p.Value.Themes?.Keys.Order(StringComparer.Ordinal).ToArray() ?? [],
-                    pin = theme == null ? p.Value.Default : p.Value.Themes![theme],
+                    themes = p.Value.Themes.Keys.Order(StringComparer.Ordinal).ToArray(),
+                    pin = theme == null ? p.Value.Default : p.Value.Themes[theme],
                     mediaVerified = false
                 }).ToArray();
             return new(new(revision, "", "pass", rows.Length, rows.Length, [], new Dictionary<string, int>(),
@@ -79,7 +78,7 @@ public sealed partial class DesignService
         var pin = Read<Artwork>(Encoding.UTF8.GetBytes(raw));
         var updated = JsonSyntax.ReplacePin(bytes, key!, theme, pin);
         var parsed = JsonSyntax.ParseLibrary(updated)[key!];
-        if ((theme == null ? parsed.Default : parsed.Themes![theme]) != pin) throw Invalid("Pin replacement mismatch.");
+        if ((theme == null ? parsed.Default : parsed.Themes[theme]) != pin) throw Invalid("Pin replacement mismatch.");
 
         LinkedPng Verify()
         {
@@ -103,11 +102,14 @@ public sealed partial class DesignService
         if (save)
         {
             var lockPath = Resolve(path + ".lock");
-            Probe(lockPath, ct, paths, required: false);
+            var exists = Probe(lockPath, ct, paths, required: false);
+            paths.CheckReplacement(path, !exists, ct);
             using var guard = AtomicDocumentFile.AcquireExclusiveLock(lockPath, ct);
             paths.Invalidate();
             if (!ReadLibrary().AsSpan().SequenceEqual(bytes))
                 throw new DocumentEngineException("STALE_DESIGN", "Artwork changed during evaluation.");
+            Probe(lockPath, ct, paths);
+            paths.CheckReplacement(path, false, ct);
             Verify();
             AtomicDocumentFile.WriteAtomic(path, Encoding.UTF8.GetString(updated), true, ct);
         }

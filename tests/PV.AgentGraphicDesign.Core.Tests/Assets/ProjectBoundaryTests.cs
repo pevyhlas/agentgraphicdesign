@@ -119,6 +119,92 @@ public sealed class ProjectBoundaryTests : IDisposable
     }
 
     [InspectionFact]
+    public void NullThemeMapCannotSelectOrOverwriteTheDefault()
+    {
+        var path = Full("a/design.assets.json");
+        var valid = File.ReadAllText(path);
+        var pin = JsonSerializer.Deserialize<JsonElement>(valid).GetProperty("gem");
+        var malformed = valid.Replace("\"file\":", "\"themes\":null,\"file\":");
+        File.WriteAllText(path, malformed);
+        var expected = StillImportFixture.Hash(File.ReadAllBytes(path));
+        Assert.Throws<JsonException>(() => Service.Run(new("inspect", path)));
+        Assert.Throws<JsonException>(() => Service.Run(new("check", Full("a/shop.design.json"))));
+        Assert.Throws<JsonException>(() => Service.Run(new("edit", path, "gem", expected, Input: pin)));
+        Assert.False(File.Exists(path + ".lock"));
+        Assert.Equal(malformed, File.ReadAllText(path));
+    }
+
+    private AssetPathPolicy Inventory(Func<string, int> extra) => new(true, parent =>
+    {
+        if (parent == _root || AssetPaths.Within(parent, _root))
+            return Directory.EnumerateFileSystemEntries(parent).Concat(Enumerable.Range(0, extra(parent)).Select(i => "extra" + i));
+        return [Path.Combine(parent, PlatformPaths.RelativePath(parent, _root).Split(Path.DirectorySeparatorChar)[0])];
+    }, path => File.Exists(path) || Directory.Exists(path),
+        (path, ct) => AssetPaths.Inspect(path, true, true, PlatformCapability.AssetPipeline, ct));
+
+    [InspectionFact]
+    public void LibraryReservesLockAndTemporaryFileBeforeWritingAndRechecksUnderLock()
+    {
+        var dir = Full("a");
+        var path = Full("a/design.assets.json");
+        var lockFile = path + ".lock";
+        var original = File.ReadAllText(path);
+        var pin = JsonSerializer.Deserialize<JsonElement>(original.Replace("fixture", "next")).GetProperty("gem");
+        var edit = new DesignRequest("edit", path, "gem", Service.Run(new("inspect", path)).Report.Revision, Input: pin);
+        foreach (var existing in new[] { false, true })
+        {
+            if (existing) File.WriteAllText(lockFile, "");
+            var space = AssetPaths.MaxInventoryEntries - Directory.EnumerateFileSystemEntries(dir).Count();
+            var required = existing ? 1 : 2;
+            for (int free = 0; free < required; free++)
+            {
+                var policy = Inventory(parent => parent == dir ? space - free : 0);
+                Assert.Equal(EngineErrors.ResourceLimit, Assert.Throws<DocumentEngineException>(() =>
+                    Service.Run(edit, default, policy)).Code);
+                Assert.Equal(existing, File.Exists(lockFile));
+                Assert.Equal(original, File.ReadAllText(path));
+            }
+            if (existing)
+            {
+                int scans = 0;
+                var changed = Inventory(parent => parent != dir ? 0 : ++scans == 1 ? space - 1 : space);
+                Assert.Equal(EngineErrors.ResourceLimit, Assert.Throws<DocumentEngineException>(() =>
+                    Service.Run(edit, default, changed)).Code);
+                Assert.Equal(original, File.ReadAllText(path));
+            }
+            var exact = Inventory(parent => parent == dir ? space - required : 0);
+            Assert.True(Service.Run(edit, default, exact).Report.Saved);
+            File.WriteAllText(path, original);
+        }
+    }
+
+    [InspectionFact]
+    public void ThemeMatrixSharesOneDirectoryScanAllowance()
+    {
+        var path = Full("a/design.assets.json");
+        var original = JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(path)).GetProperty("gem");
+        var themes = new Dictionary<string, object>();
+        var padded = new HashSet<string>();
+        for (int i = 0; i < 8; i++)
+        {
+            var name = "theme" + i;
+            var folder = "a/" + name;
+            Directory.CreateDirectory(Full(folder + "/art"));
+            padded.Add(Full(folder));
+            padded.Add(Full(folder + "/art"));
+            File.Copy(Full("a/gem.png"), Full(folder + "/art/gem.png"));
+            File.WriteAllText(Full(folder + ".theme.json"), DesignCatalog.Night.Replace("\"night\"", "\"" + name + "\""));
+            themes.Add(name, JsonSerializer.Deserialize<JsonElement>(original.GetRawText().Replace("./gem.png", name + "/art/gem.png")));
+        }
+        File.WriteAllText(path, "{\"gem\":{\"themes\":" + JsonSerializer.Serialize(themes) + "," + original.GetRawText()[1..] + "}");
+        AssetPathPolicy Policy() => Inventory(parent => padded.Contains(parent) ? AssetPaths.MaxInventoryEntries - 1 : 0);
+        var all = new DesignRequest("test", Full("a/shop.design.json"), Themes: themes.Keys.ToArray());
+        Assert.Equal(7, Service.Run(all with { Themes = themes.Keys.Take(7).ToArray() }, default, Policy()).Report.Cases.Length);
+        Assert.Equal(EngineErrors.ResourceLimit, Assert.Throws<DocumentEngineException>(() =>
+            Service.Run(all, default, Policy())).Code);
+    }
+
+    [InspectionFact]
     public void GuardRechecksBothSourceAndMediaAfterPreview()
     {
         var path = Full("a/design.assets.json");

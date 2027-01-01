@@ -274,7 +274,7 @@ public sealed partial class DesignService
                             if ((inputBytes += data.Length) > 67108864) throw Invalid("Project source budget exceeded.");
                             if (semantic)
                             {
-                                var inputs = Load(path, data, ct, variant.Theme, paths);
+                                var inputs = Load(path, data, ct, paths, variant.Theme, project: true);
                                 var design = inputs.Design;
                                 if (variant.State is { } state)
                                 {
