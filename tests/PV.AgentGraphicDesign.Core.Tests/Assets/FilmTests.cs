@@ -141,6 +141,37 @@ public sealed class FilmTests : IDisposable
     }
 
     [Fact]
+    public void AnchorValidationIsIndependentOfStoryboardSelection()
+    {
+        var overlay = _film["overlays"]![0]!.AsObject();
+        overlay.Remove("image");
+        overlay["graphic"] = JsonNode.Parse("""{"kind":"ring"}""");
+        overlay["anchor"] = JsonNode.Parse("""{"shot":"test","x":32,"y":16}""");
+        _film["moments"] = new JsonArray(0);
+        Assert.Throws<DocumentEngineException>(() => Run());
+        Assert.Throws<DocumentEngineException>(() => Run("board"));
+        Assert.False(Directory.Exists(At("board")));
+        File.Delete(At("black.png"));
+        Assert.Equal("incomplete", Run().Verdict);
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(4, 2)]
+    public void TitleFitIncludesOverhangingInkAndDecoration(int outline, int bevel)
+    {
+        IPresentationRenderer renderer = new SkiaRenderer();
+        var title = new FilmGraphic("title", Text: "j", Size: 256, Outline: outline, Bevel: bevel);
+        int width = 70 + 2 * (outline + bevel);
+        Assert.Throws<DocumentEngineException>(() => renderer.Graphic(title, width, 340, 0, 1, default));
+        var fit = renderer.Graphic(title, width + 20, 340, 0, 1, default);
+        var large = renderer.Graphic(title, width + 60, 340, 0, 1, default);
+        for (int y = 0; y < fit.Height; y++)
+            Assert.True(fit.Pixels.Span.Slice(y * fit.Width * 4, fit.Width * 4).SequenceEqual(
+                large.Pixels.Span.Slice((y * large.Width + 20) * 4, fit.Width * 4)));
+    }
+
+    [Fact]
     public void DecodedLossIsSeparateFromCoverageAndAdvisories()
     {
         var first = Run("master", """{"mode":"master"}""");

@@ -44,7 +44,7 @@ public sealed partial class DesignService
     }
 
     private Func<string, string, byte[]?> ReadMaster(DesignRequest request, AssetPathPolicy paths, CancellationToken ct,
-        FilmBudget? checkpoint = null, int start = 0, int count = 0, long allowance = 1L << 30)
+        FilmBudget? checkpoint = null, int start = 0, int count = 0)
     {
         if (request.Previous == null) return (_, _) => null;
         var root = Resolve(request.Previous);
@@ -72,7 +72,7 @@ public sealed partial class DesignService
             if (!Digest(index.Fingerprints.GetValueOrDefault(key)) || !Digest(index.Files.GetValueOrDefault(key)))
                 throw Invalid($"Invalid prior master entry for {key}.");
         }
-        long remaining = allowance;
+        long remaining = 1L << 30;
         return (name, fingerprint) =>
         {
             if (index.Fingerprints.GetValueOrDefault(name) != fingerprint) return null;

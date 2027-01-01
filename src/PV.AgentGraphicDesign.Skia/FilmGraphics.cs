@@ -67,9 +67,12 @@ public sealed partial class SkiaRenderer
         var options = new TextShapingOptions { FontSize = graphic.Size, FontWeight = 700 };
         var run = shaping.ShapeText(graphic.Text!, options, ct);
         int pad = graphic.Outline + graphic.Bevel;
-        if (run.TotalWidth + 2 * pad > width || run.Height + 2 * pad > height)
+        float x = (width - run.TotalWidth) / 2f, y = (height - run.Height) / 2f;
+        // The centered advance can fit while a glyph extends past its origin.
+        if (x < pad || y < pad || shaping.Ink(run, options, ct) is not { MissingGlyph: false } ink ||
+            x + ink.Left < pad || y + ink.Top < pad || x + ink.Right > width - pad || y + ink.Bottom > height - pad)
             throw new DocumentEngineException(EngineErrors.InvalidProperty, "Title does not fit. Increase the box or reduce size.");
-        canvas.Translate((width - run.TotalWidth) / 2f, (height - run.Height) / 2f);
+        canvas.Translate(x, y);
         void Draw() => shaping.DrawShapedText(canvas, run, options, paint, ct);
         if (graphic.Outline > 0)
         {

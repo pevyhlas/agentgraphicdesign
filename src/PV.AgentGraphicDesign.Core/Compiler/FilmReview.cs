@@ -108,7 +108,7 @@ public sealed partial class DesignService
 
         if (options.Mode != "review")
             return ProduceFilm(plan, options, request.Output!, pin => Image(pin, ref pixels), overlays, wave, presentation,
-                Hash(bytes), ReadMaster(request, paths, ct, allowance: options.Mode == "master" ? 8L << 30 : 1L << 30), paths, ct);
+                Hash(bytes), ReadMaster(request, paths, ct), paths, ct);
 
         var files = new Dictionary<string, byte[]>();
         var rows = new List<FrameCheck>();
@@ -132,6 +132,7 @@ public sealed partial class DesignService
             {
                 size ??= (image.Width, image.Height);
                 exposure.Crop(image.Width, image.Height);
+                ValidateAnchors(film, exposure.Frame, image);
                 if (size != (image.Width, image.Height)) throw Invalid($"Dimensions changed in {exposure.Shot.Key} at {exposure.Local}.");
                 if (!still && previous != null)
                 {
@@ -154,17 +155,16 @@ public sealed partial class DesignService
                 : FormattableString.Invariant($"#{exposure.Frame}  {time}s  {exposure.Shot.Key}  {status}");
             labels.Add(new(label, new(x, y + 180, 320, 24)));
             if (missingPrior != null || image == null) continue;
-            var view = Compose(film, exposure, image, overlays, outgoing, presentation, ct);
             var scale = Math.Min(320d / film.Width, 180d / film.Height);
             var w = Math.Max(1, (int)Math.Round(film.Width * scale));
             var h = Math.Max(1, (int)Math.Round(film.Height * scale));
+            var view = Compose(film, exposure, image, overlays, outgoing, presentation, draw, w, h, ct);
             var thumb = new Presentation(w, h, "#000000", [.. view.Plates.Select(p => p with
             {
                 Clip = new(p.Clip.X * w / film.Width, 0, (p.Clip.X + p.Clip.Width) * w / film.Width - p.Clip.X * w / film.Width, h),
                 X = p.X * w / film.Width, Y = p.Y * h / film.Height,
                 Width = p.Width * w / film.Width, Height = p.Height * h / film.Height
             })], []);
-            draw.Charge(thumb);
             var png = presentation.Encode(thumb, "png", 100, ct);
             var small = RuntimeReview.DecodeCapture(png, ct);
             board.Add(new(small, new(0, 0, w, h), new(x, y, 320, 180), x + (320 - w) / 2, y + (180 - h) / 2, w, h));
@@ -231,9 +231,17 @@ public sealed partial class DesignService
         return new(image, crop, clip, (film.Width - w) / 2, (film.Height - h) / 2, w, h, Opacity: (byte)opacity);
     }
 
+    private static void ValidateAnchors(Film film, int frame, RgbaImage image)
+    {
+        foreach (var overlay in film.Overlays ?? [])
+            if (overlay.Anchor is { } anchor && frame >= overlay.Start && frame < overlay.Start + overlay.Length &&
+                (anchor.X >= image.Width || anchor.Y >= image.Height))
+                throw Invalid($"{overlay.Key}: anchor outside source.");
+    }
+
     private static Presentation Compose(Film film, FilmFrame exposure, RgbaImage image,
         Dictionary<FilmOverlay, RgbaImage[]> overlays, RgbaImage? outgoing, IPresentationRenderer backend,
-        CancellationToken ct, List<string>? pins = null)
+        FilmWork draw, int width, int height, CancellationToken ct, List<string>? pins = null)
     {
         var canvas = new PixelBox(0, 0, film.Width, film.Height);
         var plates = new List<DrawPlate>();
@@ -249,8 +257,21 @@ public sealed partial class DesignService
         else plates.Add(BasePlate(film, exposure, image, canvas));
         pins?.Add(exposure.Image!.Sha256);
         var basis = plates[^1];
+        // All sequence images have equal dimensions. Reserve the entire exposure,
+        // including generated sources, before asking the backend for any effect.
+        bool Active(FilmOverlay layer) => exposure.Frame >= layer.Start && exposure.Frame < layer.Start + layer.Length;
+        long Layer(int w, int h, double targetWidth, double targetHeight) =>
+            (long)w * h + (long)Math.Ceiling(targetWidth * width / film.Width * (targetHeight * height / film.Height));
+        long work = (long)width * height;
+        foreach (var plate in plates)
+            work += Layer(plate.Pixels.Width, plate.Pixels.Height, plate.Width, plate.Height);
         foreach (var (overlay, images) in overlays)
-            if (exposure.Frame >= overlay.Start && exposure.Frame < overlay.Start + overlay.Length)
+            if (Active(overlay))
+                work += Layer(images.Length == 0 ? overlay.Width : images[0].Width,
+                    images.Length == 0 ? overlay.Height : images[0].Height, overlay.Width, overlay.Height);
+        draw.Charge(work);
+        foreach (var (overlay, images) in overlays)
+            if (Active(overlay))
             {
                 var position = exposure.Position(overlay);
                 var local = exposure.Frame - overlay.Start;
@@ -261,7 +282,6 @@ public sealed partial class DesignService
                 double x = position.X, y = position.Y;
                 if (overlay.Anchor is { } anchor)
                 {
-                    if (anchor.X >= image.Width || anchor.Y >= image.Height) throw Invalid($"{overlay.Key}: anchor outside source.");
                     x = basis.X + (anchor.X - basis.Crop.X) * basis.Width / basis.Crop.Width - overlay.Width * .5 + position.X - overlay.X;
                     y = basis.Y + (anchor.Y - basis.Crop.Y) * basis.Height / basis.Crop.Height - overlay.Height * .5 + position.Y - overlay.Y;
                 }

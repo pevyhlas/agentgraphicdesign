@@ -87,8 +87,8 @@ public sealed partial class DesignService
                             if (previous != null && (previous.Width != image.Width || previous.Height != image.Height))
                                 throw Invalid($"Dimensions changed in {frame.Shot.Key} at {frame.Local}.");
                             var pins = new List<string>();
-                            var view = Compose(film, frame, image, overlays, outgoing, renderer, ct, pins);
-                            draw.Charge(view);
+                            ValidateAnchors(film, frame.Frame, image);
+                            var view = Compose(film, frame, image, overlays, outgoing, renderer, draw, film.Width, film.Height, ct, pins);
                             if (avi != null) avi.Append(renderer.Encode(view, "jpeg", 90, ct));
                             else
                             {
@@ -188,11 +188,6 @@ public sealed partial class DesignService
     {
         private readonly FilmBudget _budget = new("film drawing pixels", 4_000_000_000, master ? 32_000_000_000 : 4_000_000_000);
         internal void Begin() => _budget.Begin();
-        internal void Charge(Presentation view)
-        {
-            _budget.Charge((long)view.Width * view.Height);
-            foreach (var layer in view.Plates)
-                _budget.Charge((long)layer.Pixels.Width * layer.Pixels.Height + (long)Math.Ceiling(layer.Width * layer.Height));
-        }
+        internal void Charge(long pixels) => _budget.Charge(pixels);
     }
 }

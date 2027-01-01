@@ -161,8 +161,10 @@ agd design film edit.film.json --input '{"mode":"master","profile":"web","checkp
 `master` streams ranges of up to 64 frames and writes a single PNG master,
 mix and WebVTT for the requested interval. Each part keeps the four billion
 drawing pixel limit; total drawing is limited to 32 billion. Allow 8 GiB
-each for master output, previous master PNG reads and each direction of
-checkpoint I/O (1 GiB per checkpoint including index). Source read and
+each for master output and each direction of checkpoint I/O (1 GiB per
+checkpoint including index). A separate previous master allows 1 GiB
+of PNG reads and a 512 KiB index. Render cold if reuse exceeds this limit.
+Source read and
 decode limits still apply. Use smaller ranges for high-resolution sequences.
 
 Checkpoints are optional. Supply a separate, existing, empty directory.
