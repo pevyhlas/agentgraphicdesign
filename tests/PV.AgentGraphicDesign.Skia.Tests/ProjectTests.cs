@@ -111,6 +111,69 @@ public sealed class ProjectTests : IDisposable
     }
 
     [Fact]
+    public void SharedPinEditsRebuildBothConsumersOnlyInTheSelectedTheme()
+    {
+        var source = FileAt("shop.design.json");
+        var design = JsonNode.Parse(File.ReadAllText(source))!;
+        design["children"]![0]!["icon"] = "icons.mark";
+        File.WriteAllText(source, design.ToJsonString());
+        File.WriteAllText(FileAt("other.design.json"), design.ToJsonString());
+        File.WriteAllText(FileAt("day.theme.json"), DesignCatalog.Night.Replace("\"night\"", "\"day\""));
+        File.WriteAllText(Project, """
+            {"version":1,"families":{"ui":{"subjects":{"shop":"shop.design.json","other":"other.design.json"},
+            "variants":{"sun":{"theme":"day"},"moon":{}},"scales":[1]}}}
+            """);
+        JsonObject Pin(string name, string bytes)
+        {
+            var png = Convert.FromBase64String(bytes);
+            File.WriteAllBytes(FileAt(name), png);
+            return new JsonObject
+            {
+                ["file"] = name,
+                ["width"] = 8,
+                ["height"] = 8,
+                ["provenance"] = "test",
+                ["sha256"] = Convert.ToHexStringLower(SHA256.HashData(png))
+            };
+        }
+        var red = Pin("red.png", "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFklEQVR4nGP8z8DwnwEPYMInOXwUAAASWwIOH0pJXQAAAABJRU5ErkJggg==");
+        var blue = Pin("blue.png", "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFklEQVR4nGNkYPj/nwEPYMInOXwUAAAQXQIOZWZ6QQAAAABJRU5ErkJggg==");
+        var green = Pin("green.png", "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFUlEQVR4nGNkaGD4z4AHMOGTHD4KAI9TAY/hiV3+AAAAAElFTkSuQmCC");
+        red["themes"] = new JsonObject { ["night"] = blue };
+        var map = FileAt("design.assets.json");
+        File.WriteAllText(map, new JsonObject { ["icons.mark"] = red }.ToJsonString());
+        var previous = Build("first").Revision;
+        var prior = "first";
+        foreach (var (theme, name, selector) in new[] { (null, "sun", "default"), ("night", "moon", "theme:night") })
+        {
+            var impact = Service.Run(new("impact", Project, "pin:design.assets.json:icons.mark:" + selector)).Report;
+            Assert.Equal(2, impact.Total);
+            var guard = Service.Run(new("inspect", source)).Report.Revision;
+            var before = Service.Run(new("inspect", map)).Report.Revision;
+            var edit = new DesignRequest("edit", map, "icons.mark", before,
+                Input: JsonSerializer.SerializeToElement(green), Themes: theme == null ? null : [theme]);
+            Assert.True(Service.Run(edit).Report.Saved);
+            Assert.NotEqual(guard, Service.Run(new("inspect", source)).Report.Revision);
+            Assert.Throws<DocumentEngineException>(() => Service.Run(edit));
+            var warm = Service.Run(new("build", Project, Expected: previous, Previous: FileAt(prior), Output: FileAt(name))).Report;
+            Assert.Equal(2, warm.Counts["changed"]);
+            Assert.Equal(2, warm.Counts["reused"]);
+            Assert.All(warm.Changed, target => Assert.EndsWith($".{name}.1x", target));
+            Assert.Equal(Build(name + "-cold").Revision, warm.Revision);
+            foreach (var file in Directory.GetFiles(FileAt(name), "*.png"))
+            {
+                var filename = Path.GetFileName(file);
+                var actual = File.ReadAllBytes(file);
+                Assert.Equal(File.ReadAllBytes(Path.Combine(FileAt(name + "-cold"), filename)), actual);
+                var original = File.ReadAllBytes(Path.Combine(FileAt(prior), filename));
+                Assert.Equal(filename.Contains("." + name + "."), !actual.SequenceEqual(original));
+            }
+            prior = name;
+            previous = warm.Revision;
+        }
+    }
+
+    [Fact]
     public void CompiledOverridesAndSelectedPinsDetermineReuseWhileGuardsSeeWholeFiles()
     {
         var source = FileAt("shop.design.json");

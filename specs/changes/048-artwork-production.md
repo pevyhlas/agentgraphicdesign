@@ -62,20 +62,10 @@ already expands theme and state combinations. Film definitions are local to one 
 First prove cross-file reuse and targeted editing. Carry the same edited example into the
 gallery and later delivery trials. Preserve the replaceable syntax, compiler and engine split.
 
-T002 baseline: `82eadeb`. Extend the project-owned sibling map used by semantic designs.
-All designs sharing the directory see the same library. Keep the existing flat default pin;
-optional `themes` maps up to eight exact theme names to complete replacement pins.
-No recursive selection. Use the resolved theme for authored, test and project cases.
-Expose separate dependency names for default and override, with exact project impact
-selection even for dotted keys. Preserve existing broad selectors. Bind full library bytes
-to interactive revisions and selected pins alone to product reuse.
-
-Inspect, preview and edit one existing slot using `design.assets.json`, a target asset
-key and optionally one theme. Inspect reports available names, selection and pin metadata.
-Preview and edit replace a complete pin, verifying the proposed PNG, dimensions and border
-declaration. Do not copy media or infer approval. Preserve untouched tokens, including
-other themes. Use the same byte, pixel, path and lock policy as semantic sources.
-Structural additions stay explicit file edits. No film format changes.
+T002 baseline: `82eadeb`. Extend the [sibling map](../architecture/semantic-authoring.md#replaceable-artwork-producers)
+for authored, test and project cases. Keep broad selectors and permit exact impact across
+libraries. Inspect, preview and edit one existing pin. Add entries directly in the file.
+Keep film unchanged.
 
 | Candidate | Outcome and existing work | Dependency |
 |-----------|---------------------------|------------|
@@ -87,7 +77,6 @@ Structural additions stay explicit file edits. No film format changes.
 
 ## Tasks
 
-- [ ] T001 Verify the published .15 tools as the baseline; PR #42 integration and clean build; A1
 - [ ] T002 Revise shared artwork across two themed uses; T001; A2
 - [ ] T003 Compare the affected layouts at viewing size; T002; A3
 - [ ] T004 Animate a reusable illustration and edit its still layers; T003; A4
@@ -108,7 +97,7 @@ installed experimental.16. Verify cold parity after editing each branch independ
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
-| A1 | Q-06 | Download all .15 assets, verify hashes and revision, compare installed CLI and MCP output | 0 | NOT_RUN |
+| A1 | Q-06 | [Four downloads, revision, CLI/MCP and receiver](https://github.com/pevyhlas/agentgraphicdesign/pull/42#issuecomment-8282052696) | 1 | PASS |
 | A2 | R-14, Q-04 | Change a shared default. Verify consumers, unaffected override, stale refusal and cold equality | 0 | NOT_RUN |
 | A3 | R-03, R-04 | Catch narrow-width overflow and contrast regression, show repair and distinguish missing evidence | 0 | NOT_RUN |
 | A4 | R-09, R-12 | Verify exact ticks, pivots, linked and independent cels, unchanged pixels outside a selection | 0 | NOT_RUN |
@@ -117,17 +106,17 @@ installed experimental.16. Verify cold parity after editing each branch independ
 
 ## State
 
-**Step**: approach
-**Waiting on**: .15 release qualification and T002 design review
-**Next**: Verify the .15 release before implementing T002 on 048-artwork-production.
+**Step**: build
+**Waiting on**: A2 installed trial
+**Next**: Verify both pin replacements on [#43](https://github.com/pevyhlas/agentgraphicdesign/pull/43).
 
 ### Outcome checkpoint
 **Outcome**: Owner direction above. Public preview, one editable source through review and verified production.
-**Milestone**: A1. Installed public .15 tools reproduce the same decoded review.
+**Milestone**: A2. Revise shared pins while preserving unaffected outputs.
 **Critical path**: Merged [#42](https://github.com/pevyhlas/agentgraphicdesign/pull/42), release verification, then T002 through T006.
 **Allocation**: One sequential delivery at a time from 2027-01-01. No additional spending or deadline authorized.
-**Progress**: [Candidate evidence](https://github.com/pevyhlas/agentgraphicdesign/pull/42). No programme child integrated.
+**Progress**: Public .15 verified. [Design review](https://github.com/pevyhlas/agentgraphicdesign/pull/43#issuecomment-8281956346).
 **No-progress changes**: 0
 **Progress limit**: 3
-**Selection**: T001 establishes the release baseline. Defer consumer and worker changes.
+**Selection**: T002 provides actual edits for T003. Defer consumer and worker changes.
 <!-- Verdicts live in publisher-authored PR reviews, never in this record (workflows/review.md). -->

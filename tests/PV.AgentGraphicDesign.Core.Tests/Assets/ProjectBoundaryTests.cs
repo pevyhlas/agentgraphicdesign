@@ -58,6 +58,112 @@ public sealed class ProjectBoundaryTests : IDisposable
         Assert.Equal(2, Service.Run(new("impact", Project, "assets.gem")).Report.Total);
     }
 
+    [InspectionFact]
+    public void ExactPinImpactIncludesTheOwningLibraryAndWholeKey()
+    {
+        foreach (var dir in new[] { "a/", "b/" })
+        {
+            var manifest = Full(dir + "design.assets.json");
+            var source = Full(dir + "shop.design.json");
+            File.WriteAllText(manifest, File.ReadAllText(manifest).Replace("\"gem\":", "\"gem.blue\":"));
+            File.WriteAllText(source, File.ReadAllText(source).Replace("\"gem\"", "\"gem.blue\""));
+        }
+        Assert.Equal(2, Service.Run(new("impact", Project, "assets.gem")).Report.Total);
+        const string slot = "pin:a/design.assets.json:gem.blue:default";
+        Assert.Contains("buttons.one.", JsonSerializer.Serialize(Assert.Single(Service.Run(new("impact", Project, slot)).Report.Cases)));
+        Assert.Empty(Service.Run(new("impact", Project, "pin:a/design.assets.json:gem:default")).Report.Cases);
+        Assert.Contains(slot, JsonSerializer.Serialize(Service.Run(new("inspect", Project)).Report.Cases));
+    }
+
+    [InspectionFact]
+    public void ReplacementVerifiesMediaAndPreservesEscapesAndOtherSlots()
+    {
+        const string key = "gem.blue";
+        var path = Full("a/design.assets.json");
+        var old = JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(path)).GetProperty("gem").GetRawText();
+        var untouched = "\"themes\" : { \"dawn\" : " + old.Replace("fixture", @"\u0066ixture") + " }";
+        string Library(string extra) => "{\n  \"gem.blue\" : {" + extra + "," + old[1..] + ", \"gem\": " + old + "\n}\n";
+        var original = Library(untouched);
+        File.WriteAllText(path, original);
+        var request = new DesignRequest("inspect", path, key);
+        var before = Service.Run(request).Report.Revision;
+        var input = old.Replace("fixture", "updated");
+        var edit = request with { Action = "edit", Expected = before, Input = JsonSerializer.Deserialize<JsonElement>(input) };
+        foreach (var invalid in new[] { input.Replace("./gem.png", "../b/gem.png"), input.Replace("\"width\":1", "\"width\":2"),
+            input.Replace("\"sha256\":\"", "\"sha256\":\"0"), input.Replace("\"file\":", "\"border\":1,\"file\":"),
+            input.Replace("\"file\":", "\"themes\":{},\"file\":"), input.Replace("\"file\":", "\"file\":\"x\",\"file\":") })
+        {
+            var error = Record.Exception(() => Service.Run(edit with { Input = JsonSerializer.Deserialize<JsonElement>(invalid) }));
+            Assert.True(error is JsonException or DocumentEngineException, error?.ToString());
+            Assert.Equal(original, File.ReadAllText(path));
+        }
+        Assert.Throws<DocumentEngineException>(() => Service.Run(edit with { Themes = ["missing"] }));
+        Assert.Throws<DocumentEngineException>(() => Service.Run(edit with { Target = "unknown" }));
+        Assert.Throws<DocumentEngineException>(() => Service.Run(edit with { Expected = null }));
+        var preview = Service.Run(edit with { Action = "preview" });
+        Assert.NotNull(preview.Thumbnail);
+        Assert.Equal(before, preview.Report.Revision);
+        Assert.False(File.Exists(path + ".lock"));
+        Assert.Equal(original, File.ReadAllText(path));
+        var saved = Service.Run(edit).Report;
+        Assert.Equal(original.Replace("," + old[1..], "," + input[1..]), File.ReadAllText(path));
+        Assert.Equal(saved.Revision, Service.Run(request).Report.Revision);
+        Assert.Equal("STALE_DESIGN", Assert.Throws<DocumentEngineException>(() => Service.Run(edit with { Themes = ["dawn"] })).Code);
+        foreach (var invalid in new[] { untouched + "," + untouched, "\"themes\":{\"a\":null}",
+            "\"themes\":{\"a.b\":" + old + "}", "\"themes\":{\"a\":{\"themes\":{}," + old[1..] + "}",
+            "\"themes\":{" + string.Join(",", Enumerable.Range(1, 9).Select(i => $"\"t{i}\":{old}")) + "}" })
+        {
+            File.WriteAllText(path, Library(invalid));
+            Assert.Throws<JsonException>(() => Service.Run(request));
+        }
+    }
+
+    [InspectionFact]
+    public void GuardRechecksBothSourceAndMediaAfterPreview()
+    {
+        var path = Full("a/design.assets.json");
+        var original = File.ReadAllText(path);
+        var input = JsonSerializer.Deserialize<JsonElement>(original.Replace("fixture", "next")).GetProperty("gem");
+        var edit = new DesignRequest("edit", path, "gem", Service.Run(new("inspect", path)).Report.Revision, Input: input, Preview: true);
+        foreach (var manifest in new[] { true, false })
+        {
+            File.WriteAllText(path, original);
+            var service = new DesignService(_fonts, new SkiaRenderer(), file =>
+            {
+                if (file == path + ".lock")
+                {
+                    if (manifest) File.WriteAllText(path, original + "\n");
+                    else File.WriteAllBytes(Full("a/gem.png"), [0]);
+                }
+                return file;
+            });
+            Assert.Equal(manifest ? "STALE_DESIGN" : "IMAGE_HASH_MISMATCH",
+                Assert.Throws<DocumentEngineException>(() => service.Run(edit)).Code);
+            Assert.Equal(manifest ? original + "\n" : original, File.ReadAllText(path));
+        }
+    }
+
+    [InspectionFact]
+    public void MatrixLoadsOnlySelectedMediaAndNeverFallsBackAfterFailure()
+    {
+        var path = Full("a/design.assets.json");
+        var source = Full("a/shop.design.json");
+        var original = JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(path)).GetProperty("gem").GetRawText();
+        var missing = original.Replace("gem.png", "gone.png");
+        File.WriteAllText(Full("a/day.theme.json"), DesignCatalog.Night.Replace("\"night\"", "\"day\""));
+        void Set(string first, string second) =>
+            File.WriteAllText(path, "{\"gem\":{\"themes\":{\"day\":" + second + "}," + first[1..] + "}");
+        Set(missing, original);
+        var test = new DesignRequest("test", source, Themes: ["day"]);
+        Assert.Single(Service.Run(test).Report.Cases);
+        Assert.Throws<DocumentEngineException>(() => Service.Run(test with { Themes = ["night"] }));
+        var before = Service.Run(new("inspect", path, "gem")).Report;
+        Assert.False(JsonSerializer.SerializeToElement(before.Cases)[0].GetProperty("mediaVerified").GetBoolean());
+        Set(original, missing);
+        Assert.Throws<DocumentEngineException>(() => Service.Run(test));
+        Assert.Single(Service.Run(test with { Themes = ["night"] }).Report.Cases);
+    }
+
     [UnixInspectionTheory]
     [InlineData("night.theme.json")]
     [InlineData("shop.design.json.exceptions.json")]

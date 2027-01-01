@@ -10,6 +10,43 @@ namespace PV.AgentGraphicDesign.Mcp.Tests;
 public partial class ProtocolTests
 {
     [Fact]
+    public async Task DesignArtworkLibraryVerifiesReplacementInsideRootAndRejectsStaleWrite()
+    {
+        await StartServerAsync();
+        await InitializeAsync();
+        Task<JsonElement> Run(object request) => CallToolAsync("design", new { request });
+        var guide = ParseToolResult(await Run(new { action = "guide", target = "project" }));
+        const string source = "design.assets.json";
+        const string target = "icons.mark";
+        var path = Path.Combine(_testDir, source);
+        var before = guide.GetProperty("library").GetRawText();
+        File.WriteAllText(path, before);
+        var bytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFklEQVR4nGP8z8DwnwEPYMInOXwUAAASWwIOH0pJXQAAAABJRU5ErkJggg==");
+        File.WriteAllBytes(Path.Combine(_testDir, "new.png"), bytes);
+        var sha256 = Convert.ToHexStringLower(SHA256.HashData(bytes));
+        var expected = ParseToolResult(await Run(new { action = "inspect", source, target })).GetProperty("revision").GetString();
+        object Request(string action, string file) => new
+        {
+            action,
+            source,
+            target,
+            expected,
+            themes = new[] { "night" },
+            input = new { file, width = 8, height = 8, sha256, provenance = "test" }
+        };
+        Assert.True((await Run(Request("edit", "../new.png"))).GetProperty("isError").GetBoolean());
+        var preview = await Run(Request("preview", "new.png"));
+        Assert.Equal("image", preview.GetProperty("content")[1].GetProperty("type").GetString());
+        Assert.Equal(before, File.ReadAllText(path));
+        var edit = Request("edit", "new.png");
+        var result = ParseToolResult(await Run(edit));
+        Assert.Equal(ParseToolResult(preview).GetProperty("cases")[0].GetProperty("proposedRevision").GetString(),
+            result.GetProperty("revision").GetString());
+        Assert.True(result.GetProperty("saved").GetBoolean());
+        Assert.True((await Run(edit)).GetProperty("isError").GetBoolean());
+    }
+
+    [Fact]
     public async Task FilmRefusesMissingProductionAndConfinesOutputs()
     {
         await StartServerAsync();

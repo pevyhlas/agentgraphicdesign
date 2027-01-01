@@ -484,6 +484,48 @@ before experimental.3 lack project and capture actions; check the version first.
 | Evaluate design intent | `theme-review`, `visual-review` | Test states and inspect the first finding. |
 | Edit artwork or linked frames | `sprites` | Inspect cel references before changing a shared cel. |
 
+### Share artwork across designs
+
+Require `artwork.library` (experimental.16). Run `agd design guide project` for
+`library` and `replacement` examples. Save `library` as `design.assets.json`
+beside the designs. Replace placeholder hashes with reviewed PNG SHA-256 values.
+Set `"icon":"icons.mark"` on a card in each design that uses this artwork.
+
+Each entry has a default pin and optionally a `themes` object with up to eight
+complete pins. A `night` case uses `themes.night` when present. Other themes
+without overrides use the default. Missing or damaged selected images stop
+compilation. All files are relative to the library directory. Keep the map
+within 64 KiB. Add or remove slots directly in the file.
+
+```bash
+agd design inspect ui.project.json | jq '.report.cases[].uses'
+agd design impact ui.project.json --target pin:design.assets.json:icons.mark:theme:night
+rev=$(agd design inspect design.assets.json --target icons.mark --themes night | jq -er .report.revision)
+pin=$(cat replacement.json)
+agd design preview design.assets.json --target icons.mark --themes night --expected "$rev" --input "$pin" |
+  jq -er .thumbnail | base64 -d > candidate.png
+```
+
+Inspect lists declarations even when the previous image is unavailable. Use a
+reviewed complete pin as `replacement.json`. Preview checks the digest, dimensions,
+visible pixels and declared transparent border, returning a thumbnail up to 512 px.
+Review the original at full size and check provenance independently. To save:
+
+```bash
+agd design edit design.assets.json --target icons.mark --themes night --expected "$rev" --input "$pin"
+```
+
+On MCP `design`, pass `themes:["night"]`, `input` as an object, and the same
+`target` and `expected`. Omit `themes` throughout for the default, whose exact
+impact selector ends in `:default` instead of `:theme:night`. For a nested map
+use its project-relative path after `pin:`. `assets.icons.mark` remains a broad
+prefix query across libraries. Use project impact before replacing media. Keep
+both PNGs available until consumers have been checked.
+
+Only the selected pin changes. Any map edit expires library and dependent design
+revisions. Inspect again after a conflict. Test all affected themes, then compare
+the incremental build with a cold build. Older tools reject `themes`.
+
 ### Build a project
 
 For an existing project, skip the setup. In a fresh directory this creates a

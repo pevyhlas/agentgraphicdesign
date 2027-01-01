@@ -6,6 +6,40 @@ namespace PV.AgentGraphicDesign.Cli.Tests.Commands;
 public sealed class DesignCommandTests : CommandTestBase
 {
     [Fact]
+    public void InstalledArtworkLibraryPreviewAndEditUseTheSameGuard()
+    {
+        var guide = JsonSerializer.Deserialize<JsonElement>(RunCommand("design", "guide", "project").Output);
+        Assert.Contains("artwork.library", guide.GetProperty("instructions").GetString());
+        const string file = "design.assets.json";
+        const string key = "icons.mark";
+        var path = Path.Combine(TestDir, file);
+        var bytes = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFklEQVR4nGP8z8DwnwEPYMInOXwUAAASWwIOH0pJXQAAAABJRU5ErkJggg==");
+        File.WriteAllBytes(Path.Combine(TestDir, "new.png"), bytes);
+        var input = JsonSerializer.Serialize(new
+        {
+            file = "new.png",
+            sha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)),
+            width = 8,
+            height = 8,
+            provenance = "test"
+        });
+        var before = guide.GetProperty("library").GetRawText();
+        File.WriteAllText(path, before);
+        var rev = JsonSerializer.Deserialize<JsonElement>(RunCommand("design", "inspect", file).Output)
+            .GetProperty("report").GetProperty("revision").GetString()!;
+        string[] args = [file, "--target", key, "--themes", "night", "--expected", rev, "--input", input];
+        var preview = RunCommand(["design", "preview", .. args]);
+        Assert.True(preview.ExitCode == 0, preview.Output);
+        Assert.NotEmpty(JsonSerializer.Deserialize<JsonElement>(preview.Output).GetProperty("thumbnail").GetBytesFromBase64());
+        Assert.Equal(before, File.ReadAllText(path));
+        Assert.Equal(0, RunCommand(["design", "edit", .. args]).ExitCode);
+        var current = JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(path)).GetProperty(key);
+        Assert.Equal("mark.png", current.GetProperty("file").GetString());
+        Assert.Equal("new.png", current.GetProperty("themes").GetProperty("night").GetProperty("file").GetString());
+        Assert.Equal(2, RunCommand(["design", "edit", .. args]).ExitCode);
+    }
+
+    [Fact]
     public void InstalledFilmGuideSharesTitlesAndAssessesDecodedViews()
     {
         var guide = System.Text.Json.Nodes.JsonNode.Parse(RunCommand("design", "guide", "film").Output)!;

@@ -33,7 +33,7 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
     private readonly IDesignSyntax _syntax = syntax ?? new JsonSyntax();
     private sealed record Inputs(Design Design, Theme Theme, Dictionary<string, LinkedPng> Images,
         Dictionary<string, Artwork> Pins, ThemeException[] Exceptions, string ThemeRevision, string Revision,
-        string ProductSource);
+        string ProductSource, HashSet<string> Themed);
 
     public static DesignRequest ReadRequest(string json) => JsonSerializer.Deserialize<DesignRequest>(json, JsonSyntax.Strict)
         ?? throw Invalid("Expected a design request.");
@@ -47,7 +47,8 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
     private static T Read<T>(byte[] bytes) where T : class =>
         JsonSerializer.Deserialize<T>(bytes, JsonSyntax.Strict) ?? throw Invalid($"Missing {typeof(T).Name}.");
 
-    private Inputs Load(string path, byte[] source, CancellationToken ct, string? alternate = null, AssetPathPolicy? paths = null)
+    private Inputs Load(string path, byte[] source, CancellationToken ct, string? alternate = null, AssetPathPolicy? paths = null,
+        string[]? testThemes = null)
     {
         var dir = Path.GetDirectoryName(path)!;
         var systemHash = "";
@@ -79,36 +80,39 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
             throw Invalid("Expected up to 32 scoped exceptions with reasons.");
         var images = new Dictionary<string, LinkedPng>();
         var pins = new Dictionary<string, Artwork>();
+        var themed = new HashSet<string>(StringComparer.Ordinal);
         var assetHash = "";
         var assets = Elements(design.Root).Where(e => e.Kind == ElementKind.Image).Select(e => e.Value!).Distinct().ToArray();
         if (assets.Length > 0)
         {
             var manifestPath = Resolve(Path.Combine(dir, "design.assets.json"));
-            if (paths != null) Probe(manifestPath, ct, paths);
-            var manifest = AtomicDocumentFile.ReadAllBytesBounded(manifestPath, 65536, ct);
-            pins = Read<Dictionary<string, Artwork>>(manifest);
+            paths ??= new AssetPathPolicy();
+            Probe(manifestPath, ct, paths);
+            var manifest = AtomicDocumentFile.ReadAllBytesBounded(manifestPath, JsonSyntax.LibraryLimit, ct);
+            var library = JsonSyntax.ParseLibrary(manifest);
             assetHash = Hash(manifest);
             long pixels = 0;
             long size = 0;
-            foreach (var key in assets)
+            // A matrix may exclusively request other themes. Guard the manifest but load
+            // media only for cases that actually run.
+            if (testThemes == null || testThemes.Contains(design.Theme))
             {
-                if (!pins.TryGetValue(key, out var pin) || pin == null || string.IsNullOrWhiteSpace(pin.Provenance) ||
-                    pin.Width <= 0 || pin.Height <= 0 || pin.Border < 0 || 2L * pin.Border >= Math.Min(pin.Width, pin.Height) ||
-                    (pixels += (long)pin.Width * pin.Height) > 8388608)
-                    throw Invalid($"Missing or invalid asset pin for {key}.");
-                var file = Resolve(AssetPaths.Resolve(dir, pin.File));
-                if (paths != null) Probe(file, ct, paths);
-                if ((size += new FileInfo(file).Length) > 6291456) throw Invalid("Asset byte budget exceeded.");
-                var png = LinkedPng.Load(dir, pin.File, pin.Sha256, ct, paths ?? new AssetPathPolicy());
-                if (png.Width != pin.Width || png.Height != pin.Height) throw Invalid($"Dimension mismatch for {key}.");
-                images.Add(key, png);
+                foreach (var key in assets)
+                {
+                    if (!library.TryGetValue(key, out var entry)) throw Invalid($"Missing asset pin for {key}.");
+                    var replacement = entry.Themes?.GetValueOrDefault(design.Theme);
+                    if (replacement != null) themed.Add(key);
+                    var pin = replacement ?? entry.Default;
+                    pins.Add(key, pin);
+                    images.Add(key, LoadPin(dir, key, pin, paths, ref pixels, ref size, ct));
+                }
             }
         }
         // The build identity covers the bundled font set. System fonts are never searched.
         var productSource = Fingerprint($"{typeof(DesignService).Module.ModuleVersionId}:{renderer.GetType().Module.ModuleVersionId}:{Hash(source)}:{Hash(exceptions)}");
         // Guard edits and interactive evaluations with all selected files, including unused definitions.
         var revision = Fingerprint($"{productSource}:{assetHash}:{themeRevision}{systemHash}");
-        return new(design, theme, images, pins, waivers, themeRevision, revision, productSource);
+        return new(design, theme, images, pins, waivers, themeRevision, revision, productSource, themed);
     }
 
     private static IEnumerable<Element> Elements(Element root) => root.Children.SelectMany(Elements).Prepend(root);
@@ -178,6 +182,8 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
         if (request.Source.EndsWith(".project.json", StringComparison.Ordinal))
             return Project(request, ct, new AssetPathPolicy());
         if (request.Previous != null) throw Invalid("previous requires a project build or diff.");
+        if (Path.GetFileName(request.Source) == "design.assets.json")
+            return Library(request, ct);
         if (action == "capture") return Capture(request, ct);
         if (request.Source.EndsWith(".sprite.json", StringComparison.Ordinal) ||
             request.Source.EndsWith(".art.json", StringComparison.Ordinal))
@@ -197,7 +203,7 @@ public sealed partial class DesignService(ITextMeasurer measurer, IRenderer rend
         var path = Resolve(request.Source);
         byte[] ReadSource() => AtomicDocumentFile.ReadAllBytesBounded(path, 262144, ct);
         var source = creating ? Encoding.UTF8.GetBytes(request.Input!.Value.GetRawText()) : ReadSource();
-        var original = Load(path, source, ct);
+        var original = Load(path, source, ct, testThemes: action == "test" ? request.Themes : null);
         if (request.Expected != null && original.Revision != request.Expected || edits != null && request.Expected == null)
             throw new DocumentEngineException("STALE_DESIGN", "Inspect again before editing. Source or dependencies changed.");
         var compiler = new DesignCompiler(measurer, reuse);

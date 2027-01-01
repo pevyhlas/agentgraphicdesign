@@ -6,10 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## Unreleased
 
-Candidate builds report version `1.0.0-experimental.15` followed by `+<commit>`; quote the
+Candidate builds report version `1.0.0-experimental.16` followed by `+<commit>`; quote the
 full `agd --version` string when reporting a problem.
 
 ### Changed
+
+- Experimental.16: [share artwork across designs](docs/agent-guide.md#share-artwork-across-designs).
+  Trace which project outputs use the default or a theme override, preview a new
+  PNG and replace just that pin with a revision guard.
 
 - Experimental.15: [share film artwork and check readability](docs/agent-guide.md#shared-artwork-and-viewing-size).
   Reuse pinned images, sequences and graphics, trace their uses, and review decoded
