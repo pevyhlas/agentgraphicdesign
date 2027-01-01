@@ -1,8 +1,8 @@
 # AGD Agent Authoring Guide
 
 The [experimental prereleases](https://github.com/pevyhlas/agentgraphicdesign/releases)
-target .NET 10 Linux x64. Current builds report `1.0.0-experimental.14` with
-`+<commit>` when revision metadata is available.
+target .NET 10 Linux x64. Read the installed package version from `agd --version`.
+It includes `+<commit>` when revision metadata is available.
 See *Unreleased* in the [CHANGELOG](../CHANGELOG.md) and
 [still import](native-still-import.md).
 Start with `agd --version` and command help, or MCP initialization,
