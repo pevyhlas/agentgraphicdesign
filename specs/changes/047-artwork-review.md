@@ -56,9 +56,6 @@ return compact counts. Prepare experimental.15 packages for isolated trials.
 
 ## Tasks
 
-- [ ] T001 Bind named artwork and expose consumers; current film plan; A1
-- [ ] T002 Produce viewing-size and local clarity evidence; T001; A2
-- [ ] T003 Teach and verify both installed tools; T001 and T002; A3
 
 <!-- Example (optional part ID): - [ ] (P2.1) T003 <outcome; dependency; check name>
 Delete the line in the PR that delivers it; do not check it off. -->
@@ -74,15 +71,15 @@ and architecture reviews, required CI, release bundle and private trial.
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
-| A1 | P1.2.B-02, Q-01 | Inline parity, consumers, text overrides, invalid references, charged expansion, targeted reuse and cold equality | 0 | NOT_RUN |
-| A2 | Q-02, Q-03, Q-04 | Check view pixels and mapping, low local contrast against global extremes, title rate and size, bounded refusal with no partial output, preserved loss verdict | 0 | NOT_RUN |
-| A3 | P4.B-02, R-03 | Linux installed CLI and MCP guide and payload parity, theme regression, private decoded HD trial, unchanged media after factoring artwork | 0 | NOT_RUN |
+| A1 | P1.2.B-02, Q-01 | Linux x64 45d2d8b: FilmTests passed inline parity, consumers, text overrides, invalid references and charged expansion. Installed guide edit reused 17/32 frames and matched cold. | 1 | PASS |
+| A2 | Q-02, Q-03, Q-04 | Linux x64 45d2d8b: view pixels and mapping, low local contrast against global extremes, title rate and size and preserved loss verdict passed. Eight installed refusal controls left no output. | 1 | PASS |
+| A3 | P4.B-02, R-03 | Linux x64 45d2d8b: installed CLI and MCP guide and review matched. Theme regression passed. All 648 PNGs, PCM and VTT matched; only delivery source digest changed. All native comparisons and 50 sample checks passed. See PR #42. | 1 | PASS |
 
 ## State
 
-**Step**: design
-**Waiting on**: independent design review
-**Next**: T001 on 047-artwork-review. Branch and PR per standing policy. Integration gated separately. No release or adoption.
+**Step**: review
+**Waiting on**: independent review and CI
+**Next**: Close for exact-head review on PR #42. Integration gated separately. No release or adoption.
 <!-- Keep remaining obligations here. Link evidence; don't transcribe the PR timeline. -->
 <!-- Set Step to specified for a spec-only PR that leaves delivery tasks open (workflows/change.md). -->
 <!-- For a T3 spec record newly delegating delivery: **Feature status**: pending -->
