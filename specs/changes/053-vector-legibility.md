@@ -47,11 +47,9 @@ defaults; compare contrast thresholds in [1,21]. Remove canvas background. Rende
 the artwork and each region alone, plus a mask of remaining paint when present.
 Residual paint excludes samples from exclusive colour even behind an opaque region.
 It has no region identity. Use stable ordinal paint order, independent of ID order.
-For analysis only, require successful bounded decoding of every rendered image,
-including pixel data. On missing, invalid or partial data, stop before drawing a
-placeholder or using a host typeface. Report `unsupported` with the affected node
-and no measurements for the reference. Never fetch images. Propagate cancellation
-and limit errors. Preserve ordinary exports and sheets.
+Analysis requires complete pixel decoding. Missing, invalid or partial images:
+`unsupported` with node ID and no measurements for the reference. No placeholder,
+host label or fetch. Propagate cancellation and limits. Preserve exports and sheets.
 
 Use D-26 ownership, coverage, core means, overlap and four-neighbour pairs.
 Composite over each ground, rounding once to a byte. Report `placementSensitive: true`.
@@ -85,6 +83,13 @@ Share 64,000,000 text units across crop measurement, artwork and all masks and s
 Before shaping each wrap candidate or final line (even empty), charge UTF-16 length
 plus 64. Exceeding this separate guard raises `RESOURCE_LIMIT` without partial output.
 
+Independently cap analysis source decoding at 64,000,000 pixels per call.
+Check embedded headers and codec agreement, then debit checked width×height before
+pixel allocation and decode on every draw across sizes and masks, including repeats.
+On excess return `RESOURCE_LIMIT` without partial results. Draw from that decode.
+Keep one RGBA8 source buffer (≤256,000,000 bytes), dispose on every path before
+the next draw and retain no decoded cache. Include codec and sampling overhead in RSS.
+
 ## Tasks
 
 - [ ] T011 Measure small marks in one bounded Core operation; 012 PR-4; A1–A4
@@ -116,15 +121,13 @@ plus 64. Exceeding this separate guard raises `RESOURCE_LIMIT` without partial o
   including the 64 MiB combined boundary and worst legal font inputs. Require ≤60 s
   and ≤2 GiB peak. Preserve 012's reduction order on a miss. Gallery trial stays open.
 
-Use square edges 1024/1023/1022/1021/1020/989/957/940 with seven regions for
-64,000,000 pixels and 1024/1020/1002/969/944 with twelve for 64,000,001.
-Also measure 32 regions plus residual at eight 485 px squares, four grounds
-and safe zone. Include separate font stress cases for 16×256 candidate files
-and maximum counted bytes with valid faces. Include actual text and report
-the number of fonts loaded. Measure whole child lifetime and peak resident memory.
-Include a wide wrapped line of short words across all eight sizes, in full and
-isolated renders. Count growing prefixes independently, approach the allowance
-in the timed child and test exact and one-over charges, including crop work.
+Time whole children and peak RSS. Test 64,000,000 and 64,000,001 output pixels,
+then 32 regions plus residual at eight 485 px squares, four grounds and safe zone.
+Count font loads with actual text at 16×256 candidates and maximum valid font bytes.
+Independently count growing wrap prefixes on a wide line of short words over eight
+full and isolated renders near the text allowance. Include crop work at and one past.
+Time compressed images: 16 draws of a 2000 px square and a single 8000 px square.
+Independently count decodes and live buffers. Refuse the next 1×1 before allocation.
 
 ## Acceptance
 
@@ -139,6 +142,6 @@ in the timed child and test exact and one-over charges, including crop work.
 
 **Step**: approach
 **Waiting on**: independent design review
-**Next**: Review correction 1 of 3 for the three [blockers](https://github.com/pevyhlas/agentgraphicdesign/pull/48#issuecomment-8315831203)
-before T011 on `053-vector-legibility`. No holds. Standing authority through .20
-per 048; all gates apply. No release or operations change.
+**Next**: Review decode limits (correction 2 of 3) before T011 on `053-vector-legibility`.
+[#48](https://github.com/pevyhlas/agentgraphicdesign/pull/48#issuecomment-8316920981):
+prior issues resolved. No holds. Authority through .20 per 048; all gates apply.
