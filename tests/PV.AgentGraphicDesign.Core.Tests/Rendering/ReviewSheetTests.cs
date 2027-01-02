@@ -34,6 +34,16 @@ public sealed class ReviewSheetTests : IDisposable
     public void Dispose() => Directory.Delete(_root, true);
 
     [Fact]
+    public void MapCapCountsTheSerializedBytesIncludingEscapes()
+    {
+        // Two quotes, one escaped newline and the remaining ASCII bytes.
+        var text = "\n" + new string('a', ReviewSheets.MaxReportBytes - 4);
+        Assert.Equal(text, ReviewSheets.BoundedNode(text).GetValue<string>());
+        Assert.Equal("OUTPUT_TOO_LARGE",
+            Assert.Throws<DocumentEngineException>(() => ReviewSheets.BoundedNode(text + "a")).Code);
+    }
+
+    [Fact]
     public void CancellationAfterStagingPreservesExistingOutputAndCleansUp()
     {
         var path = Path.Combine(_root, "sheet.png");

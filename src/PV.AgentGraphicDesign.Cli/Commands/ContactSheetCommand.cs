@@ -12,8 +12,7 @@ using Spectre.Console.Cli;
 namespace PV.AgentGraphicDesign.Cli.Commands;
 
 /// <summary>
-/// Renders several documents into one PNG grid for a quick visual review: each document is
-/// aspect-fitted into a square cell, optionally with its name underneath.
+/// Renders vector references into a PNG grid or comparison matrix without opening a store.
 /// </summary>
 public sealed class ContactSheetCommand : AsyncCommand<ContactSheetCommand.Settings>
 {
@@ -137,8 +136,16 @@ public sealed class ContactSheetCommand : AsyncCommand<ContactSheetCommand.Setti
             StrictFonts = settings.StrictFonts
         };
 
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        void Interrupt(object? sender, ConsoleCancelEventArgs e)
+        {
+            e.Cancel = true;
+            cancellation.Cancel();
+        }
+        Console.CancelKeyPress += Interrupt;
         try
         {
+            ct = cancellation.Token;
             if (settings.Captions is { Length: > 0 } labels && labels.Length != settings.Files.Length)
                 throw SheetConditions.Invalid("Supply one --label per input or omit all reference labels");
             var refs = settings.Files.Select((p, i) => AssetReference.Parse(p,
@@ -154,8 +161,7 @@ public sealed class ContactSheetCommand : AsyncCommand<ContactSheetCommand.Setti
             var result = await _sheets.RenderAsync(refs, options, conditions, settings.Transpose,
                 Environment.CurrentDirectory, outputPath, ct);
             ct.ThrowIfCancellationRequested();
-            Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
-            AtomicDocumentFile.WriteAtomic(outputPath, stream => stream.Write(result.Png), true, ct);
+            Publish(outputPath, result.Png, ct);
             AgentOutput.WriteSuccess($"Contact sheet with {refs.Length} reference(s) written to: {Spectre.Console.Markup.Escape(settings.Output)}",
                 format, result.Report);
             return ExitCodes.Success;
@@ -171,6 +177,31 @@ public sealed class ContactSheetCommand : AsyncCommand<ContactSheetCommand.Setti
         {
             AgentOutput.WriteError(EngineErrors.InvalidArguments, "Invalid sheet input or condition", format);
             return ExitCodes.InvalidArguments;
+        }
+        finally
+        {
+            Console.CancelKeyPress -= Interrupt;
+        }
+    }
+
+    private static void Publish(string outputPath, byte[] png, CancellationToken ct)
+    {
+        var directory = Path.GetDirectoryName(outputPath)!;
+        var missing = new List<string>();
+        for (string? path = directory; path is not null && !Directory.Exists(path); path = Path.GetDirectoryName(path))
+            missing.Add(path);
+        try
+        {
+            Directory.CreateDirectory(directory);
+            AtomicDocumentFile.WriteAtomic(outputPath, stream => stream.Write(png), true, ct);
+        }
+        catch
+        {
+            // Only empty directories missing before this operation, leaf first.
+            foreach (var path in missing)
+                try { Directory.Delete(path); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            throw;
         }
     }
 

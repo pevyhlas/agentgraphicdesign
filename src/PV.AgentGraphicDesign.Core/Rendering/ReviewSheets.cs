@@ -22,7 +22,7 @@ internal sealed class ReviewSheets(IRenderer renderer, IReferenceReader? reader 
 {
     internal const int InlineLimit = 2048;
     private const int MaxOutputBytes = 64 * 1024 * 1024;
-    private const int MaxReportBytes = 4 * 1024 * 1024;
+    internal const int MaxReportBytes = 4 * 1024 * 1024;
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     public async Task<SheetOutput> RenderAsync(IReadOnlyList<AssetReference> refs, ContactSheetOptions options,
@@ -167,7 +167,7 @@ internal sealed class ReviewSheets(IRenderer renderer, IReferenceReader? reader 
     private static DocumentEngineException TooLarge() => new("OUTPUT_TOO_LARGE", "Contact sheet exceeds the output limit");
 
     // Stream repeated diagnostics into a bounded buffer before materializing the two MCP copies.
-    private static JsonNode BoundedNode(object content)
+    internal static JsonNode BoundedNode(object content)
     {
         using var buffer = new ReportBuffer();
         JsonSerializer.Serialize(buffer, content, Json);
