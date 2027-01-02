@@ -115,8 +115,8 @@ installed experimental.16. Verify cold parity after editing each branch independ
 **Milestone**: A5. Verify packaged platform assets against a family of optical masters.
 **Critical path**: Satisfy 013 prerequisites for S06–S09, then T005 and T006 in order, then one release.
 **Allocation**: One sequential delivery at a time from 2027-01-01. No additional spending or deadline authorized.
-**Progress**: .15 public. .16 edits, .17 gallery and .18 motion integrated. [#46](https://github.com/pevyhlas/agentgraphicdesign/pull/46#issuecomment-8292238180) merged at `a8c3e30`: 152 placements and exact zoom samples on the vector pair.
+**Progress**: .15 public. .16 edits, .17 gallery and .18 motion integrated. [#47](https://github.com/pevyhlas/agentgraphicdesign/pull/47#issuecomment-8306888370) reproduced all 152 placements from #46 with installed tools and checked tokenized crops. Integration pending.
 **No-progress changes**: 0
 **Progress limit**: 3
-**Selection**: Expose the reviewed compositor through both tools for A5 size comparisons before analysis or target export. Keep consumer and worker changes separate.
+**Selection**: Integrate the sheet controls, then measure contrast, coverage and safe zones for A5 before target export. Keep consumer and worker changes separate.
 <!-- Verdicts live in publisher-authored PR reviews, never in this record (workflows/review.md). -->

@@ -111,24 +111,27 @@ matching structured and text results, errors and discovery from a clean archive.
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
-| A1 | J-02, Q-01, Q-02 | Frozen grids, decoded matrix pixels, maps, isolated nodes and labels | 0 | NOT_RUN |
-| A2 | Q-03, P1.B-16 | One capture and font load, bounded visits, sizing, diagnostics and disposal | 0 | NOT_RUN |
-| A3 | Q-04, P4.I-01 | Confined references, structured refusal and unchanged files | 0 | NOT_RUN |
-| A4 | P4.B-01, P4.B-02, P4.B-07 | Installed parity, object schemas, discovery and cutover | 0 | NOT_RUN |
+| A1 | J-02, Q-01, Q-02 | Frozen grids, decoded matrix pixels, maps, isolated nodes and labels | 1 | PASS |
+| A2 | Q-03, P1.B-16 | One capture and font load, bounded visits, sizing, diagnostics and disposal | 1 | PASS |
+| A3 | Q-04, P4.I-01 | Confined references, structured refusal and unchanged files | 2 | PASS |
+| A4 | P4.B-01, P4.B-02, P4.B-07 | Installed parity, object schemas, discovery and cutover | 2 | PASS |
+
+[Linux x64 verification](https://github.com/pevyhlas/agentgraphicdesign/pull/47#issuecomment-8306888370)
+on `df0d2fd`: four grid and four matrix PNGs reproduced, all 152 placements matched.
 
 ## State
 
-**Step**: build
-**Waiting on**: clean archive and installed verification
-**Next**: Verify the [revised design](https://github.com/pevyhlas/agentgraphicdesign/pull/47#issuecomment-8306434635)
-on `052-sheet-controls` ([#47](https://github.com/pevyhlas/agentgraphicdesign/pull/47)).
+**Step**: review
+**Waiting on**: closing revision verification, fresh review and GitHub gates
+**Next**: Close structurally and verify `052-sheet-controls` on
+[#47](https://github.com/pevyhlas/agentgraphicdesign/pull/47).
 Standing authority through .20 per 048. No holds. Design correction 1 of 3 after
 three medium findings on `1930943`. Initial stdio fixture read the image as text;
 corrected the fixture to read structured data. `efd8f35` failed the portability
 inventory after the one-line caller cutover. No guard or return changed. A signal
 probe left files intact but terminated the CLI directly. Cooperative exit 130 and
 the reviewed inventory passed locally. A wire probe on `91bc0b0` accepted quoted
-zoom. Require JSON integers as advertised, preserve nullable defaults and omit
-destination details from unsafe-path messages. Recheck installed results. Code, security,
+zoom. `df0d2fd` enforced integers, preserved nullable defaults and omitted
+destination details from unsafe-path messages. Installed checks passed. Code, security,
 architecture, tests and spec-fit apply. No release, CI, packaging or platform change.
 <!-- Verdicts live in publisher-authored PR reviews, never in this record (workflows/review.md). -->
