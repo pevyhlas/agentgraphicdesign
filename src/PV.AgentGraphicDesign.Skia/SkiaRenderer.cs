@@ -20,7 +20,7 @@ public sealed partial class SkiaRenderer : IRenderer, IPresentationRenderer
 {
     public const int MaxDimension = RgbaImage.MaxDimension;
     public const long MaxPixelCount = RgbaImage.MaxPixelCount;
-    public const double MaxScale = 1_000;
+    public const double MaxScale = RasterExportDimensions.MaxRenderScale;
     public const int MaxEmbeddedImageBytes = SvgResourcePolicy.MaxDecodedImageBytes;
     public const int MaxNodeCount = 10_000;
     public const int MaxTraversalDepth = 128;

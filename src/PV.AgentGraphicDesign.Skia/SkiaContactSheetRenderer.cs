@@ -1,4 +1,5 @@
 using PV.AgentGraphicDesign.Core;
+using PV.AgentGraphicDesign.Core.Documents;
 using PV.AgentGraphicDesign.Core.Lint;
 using PV.AgentGraphicDesign.Core.Rendering;
 using PV.AgentGraphicDesign.Skia.TextShaping;
@@ -51,37 +52,130 @@ public sealed class SkiaContactSheetRenderer : IContactSheetRenderer
         }
 
         var cells = layout.Cells(entries);
-        var background = ParseColor(options.Background ?? ContactSheetOptions.DefaultBackground);
-        var labelColor = ParseColor(background.Luminance > 0.35 ? DarkLabelColor : LightLabelColor);
-
-        using var surface = SKSurface.Create(new SKImageInfo(layout.Width, layout.Height, SKColorType.Rgba8888, SKAlphaType.Premul))
-            ?? throw new InvalidOperationException($"Unable to allocate Skia surface for {layout.Width}x{layout.Height} contact sheet");
-        var canvas = surface.Canvas;
-        canvas.Clear(ToSkColor(background));
-
-        // Resolve labels through the same font policy as the tiles so the sheet matches a
-        // normal export of each document.
-        using var shaping = options.Labels ? new TextShapingService(FontResolutionOptions.From(options.FontPolicy)) : null;
-        for (var i = 0; i < cells.Count; i++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            DrawTile(canvas, entries[i], cells[i], options, cancellationToken);
-            if (shaping is not null)
-                DrawLabel(canvas, shaping, entries[i].Label, layout.LabelBox(i), ToSkColor(labelColor), cancellationToken);
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        using var image = surface.Snapshot();
-        using var encoded = image.Encode(SKEncodedImageFormat.Png, 100)
-            ?? throw new InvalidOperationException("Unable to encode the contact sheet as PNG");
+        var data = Compose(layout.Width, layout.Height, options.Background ?? ContactSheetOptions.DefaultBackground,
+            options.Labels ? FontResolutionOptions.From(options.FontPolicy) : null, cells.Count,
+            (canvas, shaping, color, i) =>
+            {
+                DrawTile(canvas, entries[i], cells[i], options, cancellationToken);
+                if (shaping is not null)
+                    DrawLabel(canvas, shaping, entries[i].Label, layout.LabelBox(i), color, cancellationToken);
+            }, cancellationToken);
 
         return new ContactSheetResult
         {
-            Data = encoded.ToArray(),
+            Data = data,
             MimeType = "image/png",
             Layout = layout,
             Cells = cells
         };
+    }
+
+    private static byte[] Compose(int width, int height, string ground, FontResolutionOptions? labels,
+        int count, Action<SKCanvas, TextShapingService?, SKColor, int> draw, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var background = ParseColor(ground);
+        var color = ToSkColor(ParseColor(background.Luminance > 0.35 ? DarkLabelColor : LightLabelColor));
+        using var surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul))
+            ?? throw new DocumentEngineException("RENDER_FAILED", $"Unable to allocate {width}x{height} contact sheet");
+        var canvas = surface.Canvas;
+        canvas.Clear(ToSkColor(background));
+        using var shaping = labels is null ? null : new TextShapingService(labels);
+        for (var i = 0; i < count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            draw(canvas, shaping, color, i);
+        }
+        ct.ThrowIfCancellationRequested();
+        using var image = surface.Snapshot();
+        using var encoded = image.Encode(SKEncodedImageFormat.Png, 100)
+            ?? throw new DocumentEngineException("RENDER_FAILED", "Unable to encode the contact sheet as PNG");
+        ct.ThrowIfCancellationRequested();
+        return encoded.ToArray();
+    }
+
+    // The caller owns the session and prepares one canvas or isolated node per reference.
+    // Reference-major traversal allows the current view to be released even when transposed.
+    internal static MatrixResult RenderMatrix(MatrixSheet plan, Func<int, Document> prepare, IRenderSession session,
+        bool systemFonts, bool strictFonts, CancellationToken ct)
+    {
+        Document? current = null;
+        var diagnostics = new List<IReadOnlyList<RenderDiagnostic>>(plan.Cells.Length);
+        var labels = plan.Options.Labels ? new FontResolutionOptions { SystemFonts = false } : null;
+        var data = Compose(plan.Width, plan.Height, plan.Options.Background, labels, plan.Cells.Length,
+            (canvas, shaping, color, i) =>
+            {
+                var cell = plan.Cells[i];
+                var source = plan.References[cell.Reference];
+                var condition = plan.Conditions[cell.Condition];
+                current ??= prepare(cell.Reference);
+                if (current.Canvas.Width != source.Width || current.Canvas.Height != source.Height)
+                    throw new DocumentEngineException("RENDER_FAILED", "Prepared viewport differs from the planned size");
+                var options = new RenderOptions
+                {
+                    Scale = cell.Scale,
+                    Format = RenderFormat.Rgba8,
+                    Background = condition.Background is null ? null : "#00000000",
+                    SystemFonts = systemFonts,
+                    StrictFonts = strictFonts
+                };
+                diagnostics.Add(DrawMatrixTile(canvas, current, session, options, cell, condition.Background, ct));
+                if (cell.Condition == plan.Conditions.Length - 1) current = null;
+                if (shaping is not null)
+                {
+                    var box = cell.Cell;
+                    var band = new PixelBox(box.X, box.Bottom, box.Width / 2, ContactSheetLayout.LabelHeight);
+                    DrawLabel(canvas, shaping, source.Label!, band, color, ct, matrix: true);
+                    DrawLabel(canvas, shaping, condition.Label!, band with { X = band.Right, Width = box.Width - band.Width },
+                        color, ct, matrix: true);
+                }
+            }, ct);
+        return new MatrixResult(plan, data, diagnostics);
+    }
+
+    private static IReadOnlyList<RenderDiagnostic> DrawMatrixTile(SKCanvas canvas, Document document,
+        IRenderSession session, RenderOptions options, MatrixCell cell, string? ground, CancellationToken ct)
+    {
+        RenderResult result;
+        RgbaImage pixels;
+        try
+        {
+            ct.ThrowIfCancellationRequested();
+            result = session.Render(document, options, ct);
+            ct.ThrowIfCancellationRequested();
+            pixels = RgbaImage.FromRender(result);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException)
+        {
+            throw new DocumentEngineException("RENDER_FAILED", $"Cannot render matrix cell ({cell.Row}, {cell.Column})");
+        }
+        if (pixels.Width != cell.RenderWidth || pixels.Height != cell.RenderHeight)
+            throw new DocumentEngineException("RENDER_FAILED", "Rendered matrix tile differs from the planned size");
+
+        var box = cell.Cell;
+        if (ground is not null)
+        {
+            using var paint = new SKPaint { Color = ground == "checker" ? SKColors.White : SKColor.Parse(ground) };
+            canvas.DrawRect(box.X, box.Y, box.Width, box.Height, paint);
+            if (ground == "checker")
+            {
+                paint.Color = SKColor.Parse("#d4d4d8");
+                var step = 4 * cell.Zoom;
+                for (var y = 0; y < box.Height; y += step)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    for (var x = y / step % 2 == 0 ? step : 0; x < box.Width; x += 2 * step)
+                        canvas.DrawRect(box.X + x, box.Y + y, Math.Min(step, box.Width - x), Math.Min(step, box.Height - y), paint);
+                }
+            }
+        }
+        using var tile = SKImage.FromPixelCopy(new SKImageInfo(pixels.Width, pixels.Height,
+            SKColorType.Rgba8888, SKAlphaType.Unpremul), pixels.Pixels.Span)
+            ?? throw new DocumentEngineException("RENDER_FAILED", "Cannot copy matrix tile");
+        var image = cell.Image;
+        canvas.DrawImage(tile, SKRect.Create(image.X, image.Y, image.Width, image.Height),
+            new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None));
+        return result.Diagnostics;
     }
 
     private void DrawTile(SKCanvas canvas, ContactSheetEntry entry, ContactSheetCell cell, ContactSheetOptions options, CancellationToken cancellationToken)
@@ -121,13 +215,16 @@ public sealed class SkiaContactSheetRenderer : IContactSheetRenderer
         string label,
         PixelBox box,
         SKColor color,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool matrix = false)
     {
         if (box.Width <= 0 || box.Height <= 0)
             return;
 
         var options = new TextShapingOptions { FontSize = LabelFontSize, FontWeight = 400 };
-        var shaped = FitLabel(shaping, Sanitize(label), options, box.Width - 2 * LabelPadding, cancellationToken);
+        var width = box.Width - 2 * LabelPadding;
+        var shaped = matrix ? FitMatrixLabel(shaping, label, options, width, cancellationToken)
+            : FitLabel(shaping, Sanitize(label), options, width, cancellationToken);
         if (shaped is null || shaped.Glyphs.Count == 0)
             return;
 
@@ -143,6 +240,32 @@ public sealed class SkiaContactSheetRenderer : IContactSheetRenderer
         {
             canvas.Restore();
         }
+    }
+
+    // Core has already bounded and sanitized these labels. Search scalar boundaries, not UTF-16 halves.
+    private static ShapedText? FitMatrixLabel(TextShapingService shaping, string label, TextShapingOptions options,
+        int width, CancellationToken ct)
+    {
+        if (label.Length == 0) return null;
+        var full = shaping.ShapeText(label, options, ct);
+        if (full.TotalWidth <= width) return full;
+        var ends = new List<int> { 0 };
+        foreach (var rune in label.EnumerateRunes())
+            ends.Add(ends[^1] + rune.Utf16SequenceLength);
+        ShapedText? best = null;
+        int left = 0, right = ends.Count - 2;
+        while (left <= right)
+        {
+            var mid = (left + right) / 2;
+            var candidate = shaping.ShapeText(label[..ends[mid]].TrimEnd() + LabelEllipsis, options, ct);
+            if (candidate.TotalWidth > width) right = mid - 1;
+            else
+            {
+                best = candidate;
+                left = mid + 1;
+            }
+        }
+        return best;
     }
 
     /// <summary>Shapes the label, trimming it with an ellipsis until it fits the cell width.</summary>

@@ -1,0 +1,1 @@
+- 2027-01-01 051-matrix-sheets: Compare vector marks at delivery sizes — J-02, D-26 — in-process matrix verified; public controls remain in 012 — #46 · **Tags**: artwork, review

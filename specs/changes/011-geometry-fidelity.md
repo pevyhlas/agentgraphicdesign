@@ -112,10 +112,8 @@ behaviors and the identifier get tests; CLI and MCP stay registered in the surfa
 
 ## Acceptance
 
-Design acceptance criteria 011/AC-01 to 011/AC-34 group as below. Only the group labels are public:
-each criterion's full text, and each task's acceptance text, stay in the pre-public history. D-21,
-with the cross-cutting rules of D-27, holds the binding contract; the pull request that ports or
-implements an increment restates, in its body and in this record, the criteria and tasks it closes.
+D-21 and D-27 bind AC-01–34. Restate each increment's tasks and criteria here and
+in its PR from pre-public history or follow [013 for missing text](013-brand-workflow-uptake.md#missing-acceptance-text-for-s04-and-s05).
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
@@ -137,6 +135,6 @@ code, security, test) after one fix round, with low notes only; the security rev
 special-file residuals (check-then-open race, macOS before change 008, font directories, the
 store's reparse-point asymmetry); the ranges, review reports and the criterion and task text are
 not public
-**Waiting on**: the owner, on porting (inbox) and the glyph-outline platform class (inbox, PR 5 only)
-**Next**: port PR 0 as its own pull request, restating the criteria and tasks it closes, then
-PR 1a
+**Waiting on**: the owner for the glyph-outline platform class (inbox, PR 5 only).
+**Next**: Restate T027 and its applicable checks for independent design review before
+the separate PR 0 special-file gate. PR 1a follows.

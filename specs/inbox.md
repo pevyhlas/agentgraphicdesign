@@ -185,17 +185,11 @@ preview, with an "experimental, interfaces may change" promise and proposed exit
 
 *2026-10-22 · agent · open*
 
-Changes [006](changes/006-agent-tool-usability.md) to [012](changes/012-review-analysis.md)
-under [013](changes/013-brand-workflow-uptake.md) were in flight before this repository started
-from fresh history (designs approved; 006, 010 and the first pieces of 008, 011 and 012
-implemented and reviewed in the pre-public history), so their branches cannot merge here. What
-is public here is the binding contracts, decisions [D-21 to D-29](architecture/decisions.md), and
-per change a record with its bounds, task increments, grouped acceptance and review outcomes. The
-full text of each acceptance criterion (008/AC-01 and the like) and task (011/T005 and the like),
-and the review reports, stay in the pre-public history; each porting pull request restates the
-criteria and tasks it closes in its body and its change record. Changes 006 and 010 already
-landed publicly (PRs #5 and #4). Remaining source ports include 008's first increment (the
-platform registry), 011's special-file gate and 012's raw RGBA/legacy characterization in child 018.
+Pre-public branches cannot merge into the fresh public history. For 011 and 012,
+[013](changes/013-brand-workflow-uptake.md#missing-acceptance-text-for-s04-and-s05)
+now governs missing task and acceptance text. Changes 006, 010 and the platform
+registry landed in #5, #4 and #16. How should other outstanding pre-public work
+under [013](changes/013-brand-workflow-uptake.md) land?
 
 1. **Port each change as its own pull request here** (Recommended): reapply its reviewed work
    onto this tree with the criteria and tasks it closes restated, rerun CI and the recorded

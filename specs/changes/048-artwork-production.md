@@ -16,26 +16,27 @@
 
 An agent should be able to revise a shared illustration once, review the affected layouts,
 animate it, package its variants and trace selected renders to the files the project approved.
-Owner, 2027-01-01, art tools conversation on the proposed roadmap:
+Owner, 2027-01-01, art tools conversation:
 
 > lets do release and then proceed with .16 and .17. and .18 and .19
-
 > and .20
-
 > approved, please continue - also follow the same rules, consider all in plan approved and you can merge once green.
 
-After .15, design, deliver and review each milestone separately. Publication is separate.
-[#42](https://github.com/pevyhlas/agentgraphicdesign/pull/42#pullrequestreview-6583507022)
-resolved IN-ba48a8633a14 r1.
-
-Owner, 2027-01-01, art tools conversation after #43, through 2027-01-02 14:05 UTC:
+Design, deliver and review each milestone separately. [#42](https://github.com/pevyhlas/agentgraphicdesign/pull/42#pullrequestreview-6583507022) resolved IN-ba48a8633a14 r1.
 
 > I grant approval for next 24h for the discussed work, merge them once green
 
-[#43](https://github.com/pevyhlas/agentgraphicdesign/pull/43#pullrequestreview-6583782929)
-resolved IN-025309b3c585 r1. Keep independent reviews, CI and host protections.
+[#43](https://github.com/pevyhlas/agentgraphicdesign/pull/43#pullrequestreview-6583782929) resolved IN-025309b3c585 r1. After #45 re-review:
 
-Owner, 2027-01-01, art tools conversation, IN-4e627e3c2034 r1 for #44:
+> I have already granted overall approval for mentioned work until .20 release, please merge once green
+
+Merge authority extends through .20. Keep all GitHub checks and reviews.
+
+> yeah, lets do consolidate. approved 45, why does it block on my approval all the time? I granted you to proceed. Lets do consolidation and please proceed
+
+Publish .16–.20 together as experimental.20 after A5, A6 and release verification.
+
+IN-4e627e3c2034 r1 for #44 only:
 
 > Extend one round (Recommended)
 
@@ -107,18 +108,14 @@ installed experimental.16. Verify cold parity after editing each branch independ
 
 **Step**: build
 **Waiting on**: nothing
-**Next**: After [#45](https://github.com/pevyhlas/agentgraphicdesign/pull/45) integrates, recover
-the [012](012-review-analysis.md) matrix compositor criteria for T005.
-At `950776e`, both installed tools accepted 262144 bytes and returned `RESOURCE_LIMIT`
-at 262145 without writing. All earlier controls passed, including 823 selected pixels
-and a shift from tick 21 to 26 with unchanged pixels.
+**Next**: Integrate [012 PR-3](https://github.com/pevyhlas/agentgraphicdesign/pull/46), then review PR-4 public controls.
 
 ### Outcome checkpoint
 **Outcome**: Owner direction above. Public preview, one editable source through review and verified production.
 **Milestone**: A5. Verify packaged platform assets against a family of optical masters.
-**Critical path**: Integrate #45, satisfy 013 prerequisites for S06–S09, then T005 and T006 in order.
+**Critical path**: Satisfy 013 prerequisites for S06–S09, then T005 and T006 in order, then one release.
 **Allocation**: One sequential delivery at a time from 2027-01-01. No additional spending or deadline authorized.
-**Progress**: .15 public, .16 edits and .17 gallery integrated. .18 installed trial passed.
+**Progress**: .15 public. .16 edits, .17 gallery and .18 motion integrated. #45 merged at `81a5397` with the reviewed tree.
 **No-progress changes**: 0
 **Progress limit**: 3
 **Selection**: 012 supplies D-26 size and background comparisons for vector versions of the A4 marks before target export. Keep consumer and worker changes separate.

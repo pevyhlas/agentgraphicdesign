@@ -73,6 +73,11 @@ Tests: `RuntimeReviewTests`, `PngRgbaVerifierTests`.
 - Legacy contact sheets retain their pre-refactor grid, cell-map and surface-output baselines;
   PNG hashes are Linux x64-specific, while cell maps and refusal messages are platform-neutral.
   Tests: `LegacyContactSheetCharacterizationTests` on Skia, CLI and MCP.
+- [D-26 matrix sheets](../../decisions/D-26.md#contact-sheet-matrix) plan all cells before
+  drawing. The in-process map preserves reference and condition order in either orientation.
+  Each prepared view renders directly to straight RGBA8 at its requested size in one borrowed
+  session. Integer zoom replicates samples over the selected ground. Labels use bundled Inter.
+  Tests: `MatrixSheetTests`, `MatrixContactSheetTests`, `RenderSessionTests`.
 
 - The D-26 review-input foundation resolves document-only `AssetReference` values against an
   explicit base. Only a last `#` followed by an exact canonical GUID selects a node. Native pixel
