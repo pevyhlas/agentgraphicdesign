@@ -113,18 +113,16 @@ Tests: `RuntimeReviewTests`, `PngRgbaVerifierTests`.
 
 `VectorLegibility` applies [D-26](../../decisions/D-26.md#legibility-analysis-core-over-rgbaimage)
 in process. One capture, private snapshot and inspected session serve the crop and all
-sizes. System fonts default off. Automatic regions use the authored root's visible
-children. Explicit regions are unique disjoint subtrees in paint order. Render artwork,
-each region and any remaining paint separately on transparent ground. Residual paint
+sizes. Resolve regions under the authored root, excluding generated crop wrappers.
+Render artwork, each region and remaining paint separately on transparent ground. Residual paint
 prevents exclusive sampling even behind opaque artwork. Never measure placeholders:
 an unavailable or incompletely decoded image yields `unsupported` with its node ID and
 no measurements. Diagnostic messages are distinct, ordered and capped at 64 plus notice.
 
-The S05a checks are coverage, contrast and optional safe zone. A shift can change the
-result. Compare unrounded ratios, report six decimal places and round channel means
-only after compositing. Missing colour evidence leaves measured coverage available.
+S05a reports `placementSensitive: true` for sampled contrast. Report six decimal places
+and round channel means only after compositing. Missing colour evidence leaves coverage available.
 Reserve each size in order before drawing. An unaffordable step and the remaining
-suffix have no measurements. Findings take precedence over incomplete or unsupported.
+suffix have no measurements.
 
 Preflight 64 million output pixels across all surfaces. Independently charge each
 source decode before pixel allocation against 64 million source pixels, including

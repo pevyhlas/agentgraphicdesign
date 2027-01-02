@@ -110,7 +110,7 @@ deliberately invalid inputs. Verify every publication independently.
 
 **Step**: build
 **Waiting on**: nothing
-**Next**: Review [012 PR-5](012-review-analysis.md#tasks), then expose analysis in PR-6.
+**Next**: Integrate [Core analysis](https://github.com/pevyhlas/agentgraphicdesign/pull/48#issuecomment-8317248056), then expose it in [012 PR-6](012-review-analysis.md#tasks).
 
 ### Outcome checkpoint
 **Outcome**: Owner direction above. Public preview, one editable source through review and verified production.

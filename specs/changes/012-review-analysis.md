@@ -63,7 +63,6 @@ the owner (option A of 012/OD-S05-1), removed by the change 008 increment that a
 
 ## Tasks
 
-- [ ] [PR-5](053-vector-legibility.md): T011 contrast table and the analysis frame; T012 analysis fixtures and the work-bound fixture.
 - [ ] PR-6: T013 `agd analyze` and `analyze_legibility`; T014 their tests.
 - [ ] PR-7: T015 gallery model and HTML; T016 strict-parse corpus. PR-8a: T017 `GalleryWriter`;
   T018 its tests. PR-8b: T030 surfaces; T031 surface tests and the gallery work-bound fixture.
@@ -115,8 +114,9 @@ pre-public history or follows [013 for missing text](013-brand-workflow-uptake.m
 pre-public history; PR-1 passed implementation review round 1 in all four lenses (architecture, code,
 security, test), with its Linux x64 CI run recorded; the ranges, review reports and the criterion
 and task text are not public
-**Waiting on**: PR-5 implementation verification
-**Next**: Verify [Core analysis](053-vector-legibility.md) against the restated checks.
+**Waiting on**: PR-5 integration
+**Next**: Restate PR-6 checks and review the public analysis design against the
+[Core measurements](https://github.com/pevyhlas/agentgraphicdesign/pull/48#issuecomment-8317248056).
 Rendering foundations (018, 020, 021, 023, 025) and the [matrix](https://github.com/pevyhlas/agentgraphicdesign/pull/46)
 and [sheet controls](https://github.com/pevyhlas/agentgraphicdesign/pull/47#issuecomment-8313441673)
 are integrated. Keep gallery, topology, widths and public parity open.

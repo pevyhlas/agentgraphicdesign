@@ -7,8 +7,7 @@
 
 ## Intent
 
-Measure which parts of an icon disappear against a chosen background before
-building [platform assets](048-artwork-production.md#outcome-checkpoint).
+Detect disappearing icon details before [export](048-artwork-production.md).
 
 ## Spec edits
 
@@ -58,10 +57,9 @@ Use D-26's literal table, unrounded comparisons and rounding rule with six decim
 Always report adjacent ratios; enforce on request. Test the square safe zone at
 pixel centres on artwork only, boundary safe ([D-24](../decisions/D-24.md)).
 
-Use D-26 identity, digest, path and outcome precedence. Include settings, IDs,
-sizes, colour bases, steps, findings and measurements for completed steps only.
-Retain 64 ordered diagnostics plus notice per call, deduplicated across tiles.
-Leave CLI/MCP, gallery, topology, widths and their evidence in 012.
+D-26 identity, digest, path and precedence. Include settings, IDs, sizes, colour bases,
+steps, findings and measurements for completed steps only. Retain 64 ordered distinct
+diagnostics plus notice per call. Leave surfaces, gallery, topology and widths in 012.
 
 ### Work accounting
 
@@ -133,14 +131,15 @@ Independently count decodes and live buffers. Refuse the next 1×1 before alloca
 
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
-| A1 | P1.B-15, Q-02 | Ownership and coverage controls | 0 | NOT_RUN |
-| A2 | Q-01, P1.B-16 | Independent contrast, badge and font controls | 0 | NOT_RUN |
-| A3 | Q-01, Q-02 | Safe zone, report and precedence controls | 0 | NOT_RUN |
-| A4 | Q-03, Q-04 | Work-bound child, boundaries and unchanged inputs | 0 | NOT_RUN |
+| A1 | P1.B-15, Q-02 | Ownership and coverage controls | 1 | PASS |
+| A2 | Q-01, P1.B-16 | Independent contrast, badge and font controls | 1 | PASS |
+| A3 | Q-01, Q-02 | Safe zone, report and precedence controls | 1 | PASS |
+| A4 | Q-03, Q-04 | Work-bound child, boundaries and unchanged inputs | 2 | PASS |
+
+[Linux x64 controls at e321bb4](https://github.com/pevyhlas/agentgraphicdesign/pull/48#issuecomment-8317248056).
 
 ## State
 
-**Step**: build
-**Waiting on**: nothing
-**Next**: Verify T011/T012 on `053-vector-legibility` after [design correction 2](https://github.com/pevyhlas/agentgraphicdesign/pull/48#issuecomment-8316990416).
-No holds. Authority through .20 per 048; all gates apply.
+**Step**: review
+**Waiting on**: final checks and independent reviews
+**Next**: Review `053-vector-legibility` on #48. No holds. Authority through .20 per 048.
