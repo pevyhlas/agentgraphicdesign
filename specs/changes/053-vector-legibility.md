@@ -29,7 +29,7 @@ pixels visible. Measure them by region before exposing a command or building the
 ## Bounds
 
 - C-01, C-03, C-04: .NET Core owns measurements, Skia rasterizes. Reuse licensed fixtures.
-- Q-01, Q-02: deterministic per platform and font policy. Report missing evidence.
+- Q-01, Q-02: conflict on D-26 colour stability; [owner decision](../inbox.md#contrast-after-a-subpixel-shift).
 - C-06, C-10, Q-03, Q-04: bound inspected reads, snapshots, work and results; no writes or host paths.
 - C-08, C-09: synthetic vectors only. No format, manifest or tool cutover.
 - C-11, Q-05: Linux x64 evidence. Keep D-26's off-profile read deviation and the D-28 gate.
@@ -57,6 +57,11 @@ defaults; compare contrast thresholds in [1,21]. Remove canvas background. Rende
 the artwork and each region alone, plus a mask of remaining paint when present.
 Residual paint excludes samples from exclusive colour even behind an opaque region.
 It has no region identity. Use stable ordinal paint order, independent of ID order.
+For analysis only, require successful bounded decoding of every rendered image,
+including pixel data. On missing, invalid or partial data, stop before drawing a
+placeholder or using a host typeface. Report `unsupported` with the affected node
+and no measurements for the reference. Never fetch images. Propagate cancellation
+and limit errors. Preserve ordinary exports and sheets.
 
 Coverage sums the owner's region-alone alpha. Use four-neighbour owner pairs.
 Core samples are owned and at least 75% of peak region-alone alpha. Average straight
@@ -77,7 +82,7 @@ measurements. Leave CLI/MCP, gallery, topology, widths and their evidence in 012
 
 ### Work accounting
 
-[D-27](../decisions/D-27.md#resource-limits): preflight all raster pixels before
+[D-27](../decisions/D-27.md#resource-limits-q-03): preflight all raster pixels before
 drawing. For P pixels, R regions, G grounds and S surfaces (1 + R + residual if
 needed), charge P×S per size. Above 64,000,000 total refuse with `RESOURCE_LIMIT`.
 Reserve analysis operations in size order with checked 64-bit counts. One S05a step
@@ -91,6 +96,12 @@ and exclusivity visits, P coverage/colour visits, 2P neighbour checks, P if safe
 zone requested, and G×(1 + 2R + R×(R−1)/2) colour and comparison units. These count
 logical operations. Existing renderer, node and text limits still apply.
 
+Additionally share one analysis text allowance of 64,000,000 units across crop
+measurement, whole artwork and every mask and size. Before each shaping request
+charge its UTF-16 length plus 64 for the call, including wrap candidates, empty
+and final lines. Exhaustion raises `RESOURCE_LIMIT` without partial output.
+Keep this renderer guard distinct from the analysis step budget.
+
 ## Tasks
 
 - [ ] T011 Measure small marks in one bounded Core operation; 012 PR-4; A1–A4
@@ -101,10 +112,14 @@ logical operations. Existing renderer, node and text limits still apply.
 - A1, D-26 ownership and coverage: hand-count alpha 0/1/127/128/255, overlap,
   identical paint behind a region, reversed selections, repeated sizes,
   group opacity, empty regions, tokens and isolated leaves. Verify areas and fractions.
+  Compare missing, corrupt, truncated, hidden and valid embedded images. Prove
+  no placeholder or host font access and unchanged ordinary exports.
 - A2, D-26 contrast, 012 IN-2 and RC-05–07: verify the entire table independently,
   1:1, 21:1, threshold rounding, translucent plateau, 75% boundary, two-colour mean,
   corner-only contact and overlapping cores. Measure edge and centre samples and
   record the contrast margin of a synthetic anti-aliased badge and failing control.
+  Repeat the [shifted bars](https://github.com/pevyhlas/agentgraphicdesign/pull/48#issuecomment-8315831203)
+  and single-colour controls independently under the owner-selected contract.
   Anchor weight 400 with bundled Inter and the checked OFL Noto Sans fallback.
 - A3, D-24/D-26: independently count at, inside and outside the circle at 127/128
   with opaque canvas, and reject non-square requests. Check identity, ordering,
@@ -123,6 +138,9 @@ Also measure 32 regions plus residual at eight 485 px squares, four grounds
 and safe zone. Include separate font stress cases for 16×256 candidate files
 and maximum counted bytes with valid faces. Include actual text and report
 the number of fonts loaded. Measure whole child lifetime and peak resident memory.
+Include a wide wrapped line of short words across all eight sizes, in full and
+isolated renders. Count growing prefixes independently, approach the allowance
+in the timed child and test exact and one-over charges, including crop work.
 
 ## Acceptance
 
@@ -138,9 +156,20 @@ the number of fonts loaded. Measure whole child lifetime and peak resident memor
 ## State
 
 **Step**: approach
-**Waiting on**: independent design review
-**Next**: Review the proposed checks on `053-vector-legibility` before T011.
-Escalate unresolved gaps. No holds or corrections. Standing authority through .20
-per 048; all gates apply. Code, architecture, safety/license, tests and spec-fit.
-No release or operations change.
+**Waiting on**: owner: T011
+**Next**: Resolve IN-7516d5d6518a r1, then review the whole design correction on
+`053-vector-legibility` ([#48](https://github.com/pevyhlas/agentgraphicdesign/pull/48))
+before implementation. Initial [review](https://github.com/pevyhlas/agentgraphicdesign/pull/48#issuecomment-8315831203):
+three blockers, zero correction rounds submitted of three. No holds. Standing
+authority through .20 per 048; all gates apply. No release or operations change.
+
+### Colour stability decision
+
+The proposed mean conflicts with D-26's ±1 channel promise. A half-pixel shift
+of two bars changed the mean from 170 to 255 and reversed the 3:1 result.
+Skia and the same cutoff lose the narrow bar even with accurate colour conversion.
+Recommend measuring each delivered raster, stating the limitation and testing ±1
+on uniform controls with stable peak opacity. Alternatively withhold scores unless
+stability is established. This reduces useful coverage of gradients and groups.
+No relaxation is assumed.
 <!-- Verdicts live in publisher-authored PR reviews, never in this record (workflows/review.md). -->
