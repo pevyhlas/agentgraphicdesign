@@ -168,7 +168,8 @@ public sealed class ContactSheetCommand : AsyncCommand<ContactSheetCommand.Setti
         }
         catch (DocumentEngineException ex)
         {
-            AgentOutput.WriteError(ex.Code, ex.Message, format);
+            AgentOutput.WriteError(ex.Code, ex.Code == EngineErrors.PathEscape
+                ? "Sheet paths must be link-free and of the required file type" : ex.Message, format);
             return ex.Code is EngineErrors.InvalidArguments or EngineErrors.InvalidProperty or EngineErrors.InvalidDimensions or "INPUT_TOO_LARGE"
                 ? ExitCodes.InvalidArguments
                 : ExitCodes.GeneralError;

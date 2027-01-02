@@ -126,7 +126,9 @@ Standing authority through .20 per 048. No holds. Design correction 1 of 3 after
 three medium findings on `1930943`. Initial stdio fixture read the image as text;
 corrected the fixture to read structured data. `efd8f35` failed the portability
 inventory after the one-line caller cutover. No guard or return changed. A signal
-probe left files intact but terminated the CLI directly. Verify cooperative exit 130
-and the reviewed inventory correction on the next revision. Code, security,
+probe left files intact but terminated the CLI directly. Cooperative exit 130 and
+the reviewed inventory passed locally. A wire probe on `91bc0b0` accepted quoted
+zoom. Require JSON integers as advertised, preserve nullable defaults and omit
+destination details from unsafe-path messages. Recheck installed results. Code, security,
 architecture, tests and spec-fit apply. No release, CI, packaging or platform change.
 <!-- Verdicts live in publisher-authored PR reviews, never in this record (workflows/review.md). -->

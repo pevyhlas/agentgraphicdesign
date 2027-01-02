@@ -109,6 +109,17 @@ public static class Program
                                         "zoom" or "transpose" or "gap" or "background")))
                                     return ToolResult.Fail(EngineErrors.InvalidArguments, "Expected refs and documented sheet options; paths was removed.");
                                 using var checkedSheet = JsonDocument.Parse(original, new JsonDocumentOptions { AllowDuplicateProperties = false });
+                                // The SDK can coerce numeric strings before invoking the typed method.
+                                // Preserve the advertised JSON types for the sheet's integer options.
+                                foreach (var (name, value) in sheet)
+                                {
+                                    if (name is not ("zoom" or "columns" or "gap" or "cell"))
+                                        continue;
+                                    if (value.ValueKind == JsonValueKind.Null && name is "zoom" or "columns")
+                                        continue;
+                                    if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out _))
+                                        return ToolResult.Fail(EngineErrors.InvalidArguments, $"Expected an integer for {name}");
+                                }
                                 var refs = sheet["refs"];
                                 if (refs.ValueKind != JsonValueKind.Array || refs.EnumerateArray().Any(r =>
                                     r.ValueKind != JsonValueKind.Object || !r.TryGetProperty("document", out _) ||

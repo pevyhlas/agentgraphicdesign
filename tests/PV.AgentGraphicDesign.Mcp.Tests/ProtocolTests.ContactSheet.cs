@@ -69,6 +69,15 @@ public partial class ProtocolTests
         await Reject(new { refs = new[] { new { document = file, nodeId = "bad" } } }, "INVALID_ARGUMENTS");
         await Reject(new { refs, conditions = new[] { new { size = 1, extra = 1 } } }, "INVALID_ARGUMENTS");
         await Reject(new { refs, conditions = new[] { new { size = 1 } }, zoom = 1 }, "INVALID_ARGUMENTS");
+        await Reject(new { refs, zoom = "2" }, "INVALID_ARGUMENTS");
+        await Reject(new { refs, cell = "128" }, "INVALID_ARGUMENTS");
+        await Reject(new { refs, columns = "1" }, "INVALID_ARGUMENTS");
+        await Reject(new { refs, gap = "8" }, "INVALID_ARGUMENTS");
+        await Reject(new { refs, conditions = new object?[] { null } }, "INVALID_ARGUMENTS");
+        await Reject(new { refs, conditions = new[] { new { size = 1, label = (string?)null } } }, "INVALID_ARGUMENTS");
+        await Reject(new { refs = new[] { new { document = file, label = new string('x', 257) } } }, "INVALID_PROPERTY");
+        var defaults = await Call(new { refs, columns = (int?)null, zoom = (int?)null });
+        Assert.False(defaults.GetProperty("isError").GetBoolean());
         await Reject(new { refs, sizes = new[] { 2049 }, gap = 0 }, "INVALID_DIMENSIONS");
         await Reject(new { refs = new[] { new { document = "../outside" } } }, "PATH_ESCAPE");
         await Reject(new { refs = new[] { new { document = "asset.agd-pixels.json" } } }, "REFERENCE_KIND_UNSUPPORTED");
