@@ -593,6 +593,14 @@ internal static class AtomicDocumentFile
         string targetPath,
         string content,
         bool overwrite,
+        CancellationToken cancellationToken) =>
+        WriteAtomic(targetPath, stream =>
+        {
+            using var writer = new StreamWriter(stream, leaveOpen: true);
+            writer.Write(content);
+        }, overwrite, cancellationToken);
+
+    internal static void WriteAtomic(string targetPath, Action<FileStream> write, bool overwrite,
         CancellationToken cancellationToken)
     {
         var tempPath = targetPath + $".{Guid.NewGuid():N}.tmp";
@@ -605,11 +613,9 @@ internal static class AtomicDocumentFile
                        FileShare.None,
                        bufferSize: 4096,
                        FileOptions.WriteThrough))
-            using (var writer = new StreamWriter(stream))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                writer.Write(content);
-                writer.Flush();
+                write(stream);
                 stream.Flush(flushToDisk: true);
             }
 

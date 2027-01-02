@@ -42,20 +42,7 @@ internal sealed class TransientDocumentBuilder(
 
         // Selected nodes are isolated from ancestors, exactly as in D-10. Tokens belong to
         // the private snapshot; the probe and resulting viewport reuse that snapshot's nodes.
-        var probe = nodeId is null ? copy : new Document
-        {
-            Id = Guid.NewGuid(),
-            Name = copy.Name,
-            Tokens = copy.Tokens,
-            Canvas = new Canvas { Width = copy.Canvas.Width, Height = copy.Canvas.Height },
-            Root = new FrameNode
-            {
-                ClipContent = false,
-                Width = copy.Canvas.Width,
-                Height = copy.Canvas.Height,
-                Children = [node]
-            }
-        };
+        var probe = nodeId is null ? copy : Isolate(copy, node);
         // Hidden geometry can affect the legacy crop. Only the renderer decides whether a
         // missing rendered font is fatal; measuring that hidden geometry must stay non-strict.
         var policy = (fontPolicy ?? FontPolicy.Default) with { StrictFonts = false };
@@ -90,6 +77,22 @@ internal sealed class TransientDocumentBuilder(
         }
         return new TransientDocument(copy, sourceBackground, box, measurement.Diagnostics, cancellationToken);
     }
+
+    // A non-owning probe: callers must not edit the borrowed node or tokens.
+    internal static Document Isolate(Document source, Node node) => new()
+    {
+        Id = Guid.NewGuid(),
+        Name = source.Name,
+        Tokens = source.Tokens,
+        Canvas = new Canvas { Width = source.Canvas.Width, Height = source.Canvas.Height },
+        Root = new FrameNode
+        {
+            ClipContent = false,
+            Width = source.Canvas.Width,
+            Height = source.Canvas.Height,
+            Children = [node]
+        }
+    };
 }
 
 /// <summary>Owned mutable snapshot. Masks and background changes never copy or mutate the source.</summary>

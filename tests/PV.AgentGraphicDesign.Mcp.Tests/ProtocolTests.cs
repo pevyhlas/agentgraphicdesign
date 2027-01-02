@@ -919,7 +919,7 @@ public partial class ProtocolTests : IDisposable
         Assert.Equal(512, bitmap.Width);
         Assert.Equal(256, bitmap.Height);
         Assert.Equal(SKColors.Red, bitmap.GetPixel(500, 100)); // far-right geometry survives fitting
-        var sheet = await CallToolAsync("render_contact_sheet", new { paths = "[\"" + locator + "\"]", cell = 128 });
+        var sheet = await CallToolAsync("render_contact_sheet", new { refs = new[] { new { document = locator } }, cell = 128 });
         var sheetImage = Assert.Single(sheet.GetProperty("content").EnumerateArray(), block => block.GetProperty("type").GetString() == "image");
         using var sheetBitmap = SKBitmap.Decode(Convert.FromBase64String(sheetImage.GetProperty("data").GetString()!));
         Assert.NotNull(sheetBitmap);

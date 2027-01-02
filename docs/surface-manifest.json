@@ -85,7 +85,7 @@
     { "name": "distribute_nodes", "method": "DistributeNodes", "title": "Distribute Nodes" },
     { "name": "fit_frame", "method": "FitFrame", "title": "Fit Frame" },
     { "name": "lint_document", "method": "LintDocument", "title": "Lint Document" },
-    { "name": "render_contact_sheet", "method": "RenderContactSheet", "title": "Render Contact Sheet" },
+    { "name": "render_contact_sheet", "method": "RenderContactSheet", "title": "Compare Vector References" },
     { "name": "create_pixel_asset", "method": "CreatePixelAsset", "title": "Create Pixel Asset" },
     { "name": "import_pixel_asset", "method": "ImportPixelAsset", "title": "Import Pixel Asset" },
     { "name": "import_pixel_layer", "method": "ImportPixelLayer", "title": "Import Pixel Layer" },

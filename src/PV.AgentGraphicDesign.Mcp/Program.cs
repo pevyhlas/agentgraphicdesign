@@ -99,6 +99,34 @@ public static class Program
 
                         try
                         {
+                            // The SDK otherwise ignores obsolete/unknown arguments during binding.
+                            if (request.Params?.Name == "render_contact_sheet")
+                            {
+                                if (request.JsonRpcRequest.Context?.Items?[RawCapturingStdioServerTransport.RawUtf8ItemKey] is not byte[] original ||
+                                    request.Params.Arguments is not { } sheet || !sheet.ContainsKey("refs") ||
+                                    sheet.Keys.Any(k => k is not ("refs" or "columns" or "cell" or "labels" or "fontDirs" or
+                                        "systemFonts" or "strictFonts" or "conditions" or "sizes" or "backgrounds" or
+                                        "zoom" or "transpose" or "gap" or "background")))
+                                    return ToolResult.Fail(EngineErrors.InvalidArguments, "Expected refs and documented sheet options; paths was removed.");
+                                using var checkedSheet = JsonDocument.Parse(original, new JsonDocumentOptions { AllowDuplicateProperties = false });
+                                // The SDK can coerce numeric strings before invoking the typed method.
+                                // Preserve the advertised JSON types for the sheet's integer options.
+                                foreach (var (name, value) in sheet)
+                                {
+                                    if (name is not ("zoom" or "columns" or "gap" or "cell"))
+                                        continue;
+                                    if (value.ValueKind == JsonValueKind.Null && name is "zoom" or "columns")
+                                        continue;
+                                    if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out _))
+                                        return ToolResult.Fail(EngineErrors.InvalidArguments, $"Expected an integer for {name}");
+                                }
+                                var refs = sheet["refs"];
+                                if (refs.ValueKind != JsonValueKind.Array || refs.EnumerateArray().Any(r =>
+                                    r.ValueKind != JsonValueKind.Object || !r.TryGetProperty("document", out _) ||
+                                    r.EnumerateObject().Any(p => p.Name is not ("document" or "nodeId" or "label") ||
+                                        p.Value.ValueKind != JsonValueKind.String && !(p.Name != "document" && p.Value.ValueKind == JsonValueKind.Null))))
+                                    return ToolResult.Fail(EngineErrors.InvalidArguments, "Expected {document, nodeId?, label?} references");
+                            }
                             if (request.Params?.Name == "design")
                             {
                                 if (request.JsonRpcRequest.Context?.Items?[RawCapturingStdioServerTransport.RawUtf8ItemKey] is not byte[] raw ||

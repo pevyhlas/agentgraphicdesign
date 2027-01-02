@@ -1,0 +1,1 @@
+- 2027-01-02 052-sheet-controls: Compare vector marks in CLI and MCP — J-02, D-26 — installed sheets verified; analysis remains in 012 — #47 · **Tags**: artwork, review

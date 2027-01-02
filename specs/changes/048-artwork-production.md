@@ -43,6 +43,14 @@ IN-4e627e3c2034 r1 for #44 only:
 One additional correction and verification round for A3, including independent review.
 Retain measured local role changes and leave contrast unpaired under missing state.
 
+IN-836cd9e46790 r1, owner, 2027-01-02, artwork roadmap conversation, #47 only:
+
+> Extend one round (Recommended)
+
+Allow one additional correction and verification attempt for 052 A2/A3, covering
+sheet input limits and structured errors, installed tests and independent review.
+Keep all review and merge gates. This permits implementation correction 3 of 3.
+
 ## Spec edits
 
 | Level | ID | Edit | Note |
@@ -108,15 +116,15 @@ installed experimental.16. Verify cold parity after editing each branch independ
 
 **Step**: build
 **Waiting on**: nothing
-**Next**: Integrate [012 PR-3](https://github.com/pevyhlas/agentgraphicdesign/pull/46), then review PR-4 public controls.
+**Next**: Verify and integrate [012 PR-4](https://github.com/pevyhlas/agentgraphicdesign/pull/47), then the analysis increments.
 
 ### Outcome checkpoint
 **Outcome**: Owner direction above. Public preview, one editable source through review and verified production.
 **Milestone**: A5. Verify packaged platform assets against a family of optical masters.
 **Critical path**: Satisfy 013 prerequisites for S06–S09, then T005 and T006 in order, then one release.
 **Allocation**: One sequential delivery at a time from 2027-01-01. No additional spending or deadline authorized.
-**Progress**: .15 public. .16 edits, .17 gallery and .18 motion integrated. #45 merged at `81a5397` with the reviewed tree.
+**Progress**: .15 public. .16 edits, .17 gallery and .18 motion integrated. [#47](https://github.com/pevyhlas/agentgraphicdesign/pull/47#issuecomment-8306888370) reproduced all 152 placements from #46 with installed tools and checked tokenized crops. Integration pending.
 **No-progress changes**: 0
 **Progress limit**: 3
-**Selection**: 012 supplies D-26 size and background comparisons for vector versions of the A4 marks before target export. Keep consumer and worker changes separate.
+**Selection**: Integrate the sheet controls, then measure contrast, coverage and safe zones for A5 before target export. Keep consumer and worker changes separate.
 <!-- Verdicts live in publisher-authored PR reviews, never in this record (workflows/review.md). -->

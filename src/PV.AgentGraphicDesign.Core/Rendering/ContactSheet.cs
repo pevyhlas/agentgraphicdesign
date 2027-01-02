@@ -229,6 +229,8 @@ public sealed record ContactSheetResult
 
     public required IReadOnlyList<ContactSheetCell> Cells { get; init; }
 
+    internal IReadOnlyList<IReadOnlyList<RenderDiagnostic>> Diagnostics { get; init; } = [];
+
     public int Width => Layout.Width;
 
     public int Height => Layout.Height;

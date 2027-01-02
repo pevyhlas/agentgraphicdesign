@@ -22,6 +22,17 @@ public sealed class CapabilitiesTools(PathConfinement confinement)
         templates = DocumentTemplates.All.Select(template => template.Id).ToArray(),
         formats = new { vector = 1, nativePixels = 1, providedArtifact = 1, semanticDesign = 1, artwork = 1, sprite = 1, project = 1, designSystem = 1, delivery = 1, workflow = 1, matrix = 1, film = 1, layoutGallery = 1 },
         guide = new { action = "guide", target = "index" },
+        contactSheet = new
+        {
+            references = "refs",
+            nodeCrops = true,
+            matrix = true,
+            maxGridReferences = Core.Rendering.ContactSheetLayout.MaxEntries,
+            maxMatrixReferences = Core.Rendering.MatrixSheet.MaxReferences,
+            maxConditions = Core.Rendering.MatrixSheet.MaxConditions,
+            maxCells = Core.Rendering.ContactSheetLayout.MaxEntries,
+            maxInlineSide = Core.Rendering.ReviewSheets.InlineLimit
+        },
         domains = new
         {
             vector = true,

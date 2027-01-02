@@ -974,7 +974,7 @@ public sealed class DocumentEngine : IDocumentEngine
         return result with { Diagnostics = [.. transient.Diagnostics, .. result.Diagnostics] };
     }
 
-    private TransientMeasurement MeasureTransient(Document document, Guid? nodeId, FontPolicy policy,
+    internal TransientMeasurement MeasureTransient(Document document, Guid? nodeId, FontPolicy policy,
         CancellationToken cancellationToken)
     {
         // Clipped-frame crops used not to visit their text. Refuse oversized visible content

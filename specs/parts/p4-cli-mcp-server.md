@@ -68,11 +68,19 @@ PNG legibility advisories permit export including the offline gallery.
 - **P4.I-02 No hidden state**: no command depends on state from an earlier call other than the
   files it names; there are no sessions or unsaved edits. Enforced by: owner review.
 
+P4.B-01, P4.B-02, P4.B-03: [contact sheets](../../docs/agent-guide.md#compare-vector-marks)
+accept vector references and optional matrix conditions. The CLI stages its PNG
+outside the inputs. MCP accepts closed `refs` instead of `paths` and checks the
+[inline limit](../decisions/D-26.md#contact-sheet-matrix) before drawing.
+Both cap the UTF-8 map at 4 MiB, including any CLI JSON indentation.
+The CLI also reports map diagnostics in text mode. Test: `ContactSheetCommandTests`,
+`ProtocolTests.ContactSheet_ClosedReferencesAndConditionsThroughStdio`.
+
 ### agd CLI
 
 Reads and writes caller-chosen paths without a sandbox
 ([security](../architecture/security.md)); ID-based lookups use the store under
-the current directory, and validation, asset batches and path geometry create no store (P1.B-08,
+the current directory, and validation, contact sheets, asset batches and path geometry create no store (P1.B-08,
 P1.B-26). The asset pipeline is CLI-only batch work.
 
 ### agd-mcp server

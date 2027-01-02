@@ -24,6 +24,9 @@ public sealed class SkiaTextMeasurer : ITextMeasurer, IInkMeasurer, IDisposable
     /// <summary>Measures with the default font policy (bundled family, host fonts, non-strict).</summary>
     public SkiaTextMeasurer() => _shaping = new TextShapingService();
 
+    internal SkiaTextMeasurer(FontPolicy policy, FontDirectoryCatalog catalog) =>
+        _shaping = new TextShapingService(FontResolutionOptions.From(policy), catalog);
+
     /// <summary>Measures with the fonts resolved by <paramref name="policy"/>.</summary>
     public SkiaTextMeasurer(FontPolicy policy)
     {

@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using PV.AgentGraphicDesign.Core;
@@ -83,6 +84,19 @@ public static class AgentOutput
     public static void WriteJson(OutputEnvelope envelope)
     {
         Console.WriteLine(JsonSerializer.Serialize(envelope, JsonOptions));
+    }
+
+    // Measure the exact indented data before publishing a file. The envelope is separate.
+    internal static string PrepareBoundedSuccess(object data, int maxDataBytes)
+    {
+        var json = JsonSerializer.Serialize(OutputEnvelope.Success(data), JsonOptions);
+        if (Encoding.UTF8.GetByteCount(json) > maxDataBytes)
+        {
+            using var document = JsonDocument.Parse(json);
+            if (Encoding.UTF8.GetByteCount(document.RootElement.GetProperty("data").GetRawText()) > maxDataBytes)
+                throw new DocumentEngineException("OUTPUT_TOO_LARGE", "The formatted result exceeds the output limit");
+        }
+        return json;
     }
 
     public static void WriteData(object data, OutputFormat format)

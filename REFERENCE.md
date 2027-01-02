@@ -124,7 +124,7 @@ Current capabilities include:
 - SVG export (including symbol fragments and `currentColor` substitution) and best-effort SVG import
 - PNG, JPEG, and WebP rendering through SkiaSharp with a bundled default text family (Inter) so raster text is reproducible across hosts
 - `nonzero`/`evenodd` fill rules on path and polygon nodes, honored by SVG export, raster rendering, SVG import, and path operations
-- Design lint (`agd lint`): seven advisory rules (WCAG text contrast, hairline strokes, off-grid icon geometry, content outside the canvas, unused tokens, invisible content, symbol readiness) that never block export, plus `agd contact-sheet` to compose documents into one PNG grid
+- Design lint (`agd lint`): seven advisory rules (WCAG text contrast, hairline strokes, off-grid icon geometry, content outside the canvas, unused tokens, invisible content, symbol readiness) that never block export. Use [`agd contact-sheet`](docs/agent-guide.md#compare-vector-marks) to compare vector documents or isolated nodes in a grid or a size and background matrix.
 - Path boolean and offset operations through Clipper2
 - Embedded color/typography tokens, bundled palettes, and DTCG import/export
 - CLI and MCP adapters over the same `IDocumentEngine`, with shared canvas templates for creation
@@ -382,7 +382,7 @@ The current protocol names, backing methods, and human-readable titles are:
 | `preflight_artifact` | `PreflightArtifact` | Preflight Artifact |
 | `verify_artifact` | `VerifyArtifact` | Verify Artifact |
 | `lint_document` | `LintDocument` | Lint Document |
-| `render_contact_sheet` | `RenderContactSheet` | Render Contact Sheet |
+| `render_contact_sheet` | `RenderContactSheet` | Compare Vector References |
 | `import_pixel_asset` | `ImportPixelAsset` | Import Pixel Asset |
 | `import_pixel_layer` | `ImportPixelLayer` | Import Pixel Layer |
 | `create_pixel_asset` | `CreatePixelAsset` | Create Pixel Asset |

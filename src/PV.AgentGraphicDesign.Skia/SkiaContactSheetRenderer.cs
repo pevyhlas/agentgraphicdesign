@@ -56,7 +56,7 @@ public sealed class SkiaContactSheetRenderer : IContactSheetRenderer
             options.Labels ? FontResolutionOptions.From(options.FontPolicy) : null, cells.Count,
             (canvas, shaping, color, i) =>
             {
-                DrawTile(canvas, entries[i], cells[i], options, cancellationToken);
+                DrawTile(canvas, entries[i], cells[i], options, _renderer.Render, cancellationToken);
                 if (shaping is not null)
                     DrawLabel(canvas, shaping, entries[i].Label, layout.LabelBox(i), color, cancellationToken);
             }, cancellationToken);
@@ -70,8 +70,33 @@ public sealed class SkiaContactSheetRenderer : IContactSheetRenderer
         };
     }
 
+    internal static ContactSheetResult RenderGrid(ContactSheetLayout layout, SheetViews views, IRenderSession session,
+        ContactSheetOptions options, FontDirectoryCatalog catalog, CancellationToken ct)
+    {
+        var cells = views.References.Select((r, i) =>
+        {
+            var box = layout.CellBox(i);
+            var label = r.Label is null ? r.Name : MatrixSheet.CleanLabel(r.Label, true);
+            return new ContactSheetCell(i, label, i % layout.Columns, i / layout.Columns, box,
+                ContactSheetLayout.Fit(r.Width, r.Height, box));
+        }).ToArray();
+        var diagnostics = new IReadOnlyList<RenderDiagnostic>[cells.Length];
+        var data = Compose(layout.Width, layout.Height, options.Background ?? ContactSheetOptions.DefaultBackground,
+            options.Labels ? FontResolutionOptions.From(options.FontPolicy) : null, cells.Length,
+            (canvas, shaping, color, visit) =>
+            {
+                var i = views.Order[visit];
+                var entry = new ContactSheetEntry(views.Prepare(i), cells[i].Label);
+                diagnostics[i] = DrawTile(canvas, entry, cells[i], options, session.Render, ct);
+                if (shaping is not null)
+                    DrawLabel(canvas, shaping, entry.Label, layout.LabelBox(i), color, ct);
+            }, ct, catalog);
+        return new ContactSheetResult { Data = data, MimeType = "image/png", Layout = layout, Cells = cells, Diagnostics = diagnostics };
+    }
+
     private static byte[] Compose(int width, int height, string ground, FontResolutionOptions? labels,
-        int count, Action<SKCanvas, TextShapingService?, SKColor, int> draw, CancellationToken ct)
+        int count, Action<SKCanvas, TextShapingService?, SKColor, int> draw, CancellationToken ct,
+        FontDirectoryCatalog? catalog = null)
     {
         ct.ThrowIfCancellationRequested();
         var background = ParseColor(ground);
@@ -80,7 +105,8 @@ public sealed class SkiaContactSheetRenderer : IContactSheetRenderer
             ?? throw new DocumentEngineException("RENDER_FAILED", $"Unable to allocate {width}x{height} contact sheet");
         var canvas = surface.Canvas;
         canvas.Clear(ToSkColor(background));
-        using var shaping = labels is null ? null : new TextShapingService(labels);
+        using var shaping = labels is null ? null : catalog is null
+            ? new TextShapingService(labels) : new TextShapingService(labels, catalog);
         for (var i = 0; i < count; i++)
         {
             ct.ThrowIfCancellationRequested();
@@ -97,14 +123,16 @@ public sealed class SkiaContactSheetRenderer : IContactSheetRenderer
     // The caller owns the session and prepares one canvas or isolated node per reference.
     // Reference-major traversal allows the current view to be released even when transposed.
     internal static MatrixResult RenderMatrix(MatrixSheet plan, Func<int, Document> prepare, IRenderSession session,
-        bool systemFonts, bool strictFonts, CancellationToken ct)
+        bool systemFonts, bool strictFonts, CancellationToken ct, int[]? order = null)
     {
         Document? current = null;
-        var diagnostics = new List<IReadOnlyList<RenderDiagnostic>>(plan.Cells.Length);
+        var diagnostics = new IReadOnlyList<RenderDiagnostic>[plan.Cells.Length];
         var labels = plan.Options.Labels ? new FontResolutionOptions { SystemFonts = false } : null;
         var data = Compose(plan.Width, plan.Height, plan.Options.Background, labels, plan.Cells.Length,
-            (canvas, shaping, color, i) =>
+            (canvas, shaping, color, visit) =>
             {
+                var count = plan.Conditions.Length;
+                var i = order is null ? visit : order[visit / count] * count + visit % count;
                 var cell = plan.Cells[i];
                 var source = plan.References[cell.Reference];
                 var condition = plan.Conditions[cell.Condition];
@@ -119,7 +147,7 @@ public sealed class SkiaContactSheetRenderer : IContactSheetRenderer
                     SystemFonts = systemFonts,
                     StrictFonts = strictFonts
                 };
-                diagnostics.Add(DrawMatrixTile(canvas, current, session, options, cell, condition.Background, ct));
+                diagnostics[i] = DrawMatrixTile(canvas, current, session, options, cell, condition.Background, ct);
                 if (cell.Condition == plan.Conditions.Length - 1) current = null;
                 if (shaping is not null)
                 {
@@ -178,7 +206,8 @@ public sealed class SkiaContactSheetRenderer : IContactSheetRenderer
         return result.Diagnostics;
     }
 
-    private void DrawTile(SKCanvas canvas, ContactSheetEntry entry, ContactSheetCell cell, ContactSheetOptions options, CancellationToken cancellationToken)
+    private static IReadOnlyList<RenderDiagnostic> DrawTile(SKCanvas canvas, ContactSheetEntry entry, ContactSheetCell cell, ContactSheetOptions options,
+        Func<Document, RenderOptions, CancellationToken, RenderResult> render, CancellationToken cancellationToken)
     {
         var document = entry.Document;
         var target = cell.Image;
@@ -188,7 +217,7 @@ public sealed class SkiaContactSheetRenderer : IContactSheetRenderer
         RenderResult rendered;
         try
         {
-            rendered = _renderer.Render(document, new RenderOptions
+            rendered = render(document, new RenderOptions
             {
                 Scale = scale,
                 Format = RenderFormat.Png,
@@ -207,6 +236,7 @@ public sealed class SkiaContactSheetRenderer : IContactSheetRenderer
             ?? throw new DocumentEngineException("RENDER_FAILED", $"Cannot decode the rendered tile for '{entry.Label}'");
         var destination = new SKRect(target.X, target.Y, target.Right, target.Bottom);
         canvas.DrawImage(tile, destination, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None));
+        return rendered.Diagnostics;
     }
 
     internal static void DrawLabel(

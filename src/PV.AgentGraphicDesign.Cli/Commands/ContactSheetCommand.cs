@@ -1,32 +1,35 @@
 using System.ComponentModel;
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using PV.AgentGraphicDesign.Cli.Infrastructure;
 using PV.AgentGraphicDesign.Cli.Output;
 using PV.AgentGraphicDesign.Core;
 using PV.AgentGraphicDesign.Core.Paths;
+using PV.AgentGraphicDesign.Core.Persistence;
 using PV.AgentGraphicDesign.Core.Rendering;
 using Spectre.Console.Cli;
 
 namespace PV.AgentGraphicDesign.Cli.Commands;
 
 /// <summary>
-/// Renders several documents into one PNG grid for a quick visual review: each document is
-/// aspect-fitted into a square cell, optionally with its name underneath.
+/// Renders vector references into a PNG grid or comparison matrix without opening a store.
 /// </summary>
 public sealed class ContactSheetCommand : AsyncCommand<ContactSheetCommand.Settings>
 {
     public const int MaxDocuments = ContactSheetLayout.MaxEntries;
 
-    private readonly IDocumentEngine _engine;
+    private readonly ReviewSheets _sheets;
 
-    public ContactSheetCommand(IDocumentEngine engine)
+    public ContactSheetCommand(IRenderer renderer)
     {
-        _engine = engine;
+        _sheets = new ReviewSheets(renderer);
     }
 
     public sealed class Settings : CommandSettings
     {
         [CommandArgument(0, "<FILES>")]
-        [Description("Paths to the .agd.json document files to place on the sheet, in grid order")]
+        [Description("Vector paths, optionally followed by # and a canonical node GUID")]
         public required string[] Files { get; init; }
 
         [CommandOption("-o|--output <PATH>")]
@@ -53,8 +56,32 @@ public sealed class ContactSheetCommand : AsyncCommand<ContactSheetCommand.Setti
         [Description("Print each document's name under its cell")]
         public bool Labels { get; init; }
 
+        [CommandOption("--label <TEXT>")]
+        [Description("Reference caption, once per input in order. Use --labels to draw captions")]
+        public string[]? Captions { get; init; }
+
+        [CommandOption("--condition <JSON>")]
+        [Description("Repeatable object with size and optional background, zoom and label; excludes shorthand")]
+        public string[]? Conditions { get; init; }
+
+        [CommandOption("--sizes <LIST>")]
+        [Description("Comma-separated native, fit or integer edges from 1 to 4096")]
+        public string? Sizes { get; init; }
+
+        [CommandOption("--backgrounds <LIST>")]
+        [Description("Comma-separated opaque CSS colours, checker or null (source)")]
+        public string? Backgrounds { get; init; }
+
+        [CommandOption("--zoom <N>")]
+        [Description("Magnify rendered samples by an integer factor from 1 to 16")]
+        public int? Zoom { get; init; }
+
+        [CommandOption("--transpose")]
+        [Description("Place references in columns and conditions in rows")]
+        public bool Transpose { get; init; }
+
         [CommandOption("--font-dir <DIR>")]
-        [Description("Directory of .ttf/.otf files searched before the bundled Inter family and system fonts for every tile and label (repeatable)")]
+        [Description("Font directory for tiles and grid labels (repeatable). Matrix captions always use bundled Inter")]
         public string[]? FontDirs { get; init; }
 
         [CommandOption("--no-system-fonts")]
@@ -98,14 +125,6 @@ public sealed class ContactSheetCommand : AsyncCommand<ContactSheetCommand.Setti
             return ExitCodes.InvalidArguments;
         }
 
-        var fontResult = FontPolicyOptions.Resolve(settings.FontDirs, settings.NoSystemFonts, settings.StrictFonts);
-        if (!fontResult.Success)
-        {
-            AgentOutput.WriteError(fontResult.ErrorCode!, fontResult.ErrorMessage!, format);
-            return ExitCodes.InvalidArguments;
-        }
-        var fontPolicy = fontResult.Policy ?? FontPolicy.Default;
-
         var options = new ContactSheetOptions
         {
             Columns = settings.Columns,
@@ -113,95 +132,139 @@ public sealed class ContactSheetCommand : AsyncCommand<ContactSheetCommand.Setti
             Gap = settings.Gap ?? ContactSheetOptions.DefaultGap,
             Background = settings.Background,
             Labels = settings.Labels,
-            FontDirectories = fontPolicy.FontDirectories,
-            SystemFonts = fontPolicy.SystemFonts,
-            StrictFonts = fontPolicy.StrictFonts
+            FontDirectories = settings.FontDirs ?? [],
+            SystemFonts = !settings.NoSystemFonts,
+            StrictFonts = settings.StrictFonts
         };
 
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        void Interrupt(object? sender, ConsoleCancelEventArgs e)
+        {
+            e.Cancel = true;
+            cancellation.Cancel();
+        }
+        Console.CancelKeyPress += Interrupt;
         try
         {
-            // Fail on grid limits before reading any file.
-            ContactSheetLayout.Compute(settings.Files.Length, options);
-
-            var entries = new List<ContactSheetEntry>(settings.Files.Length);
-            foreach (var input in settings.Files)
-            {
-                ct.ThrowIfCancellationRequested();
-                if (!SurfaceIO.TryResolvePath(input, out var file) || !File.Exists(file))
-                {
-                    AgentOutput.WriteError("FILE_NOT_FOUND", $"File not found: {input}", format);
-                    return ExitCodes.GeneralError;
-                }
-                if (!SurfaceIO.TryCheckFileSize(file, SurfaceIO.MaxInputFileBytes, out var sizeError))
-                {
-                    AgentOutput.WriteError("INPUT_TOO_LARGE", sizeError!, format);
-                    return ExitCodes.InvalidArguments;
-                }
-
-                var loadResult = _engine.TryLoadDocumentFromFile(file, ct);
-                if (!loadResult.Success || loadResult.Document is null)
-                {
-                    var loadError = loadResult.Error;
-                    AgentOutput.WriteError("PARSE_ERROR",
-                        $"{file}: {loadError?.Message ?? "Failed to parse document"}", format, loadError?.Path);
-                    return ExitCodes.GeneralError;
-                }
-
-                entries.Add(new ContactSheetEntry(loadResult.Document, loadResult.Document.Name));
-            }
-
-            var result = _engine.RenderContactSheet(entries, options, ct);
-            if (result.Data.LongLength > SurfaceIO.MaxOutputBytes)
-            {
-                AgentOutput.WriteError("OUTPUT_TOO_LARGE",
-                    $"Output exceeds the {SurfaceIO.MaxOutputBytes} byte limit", format);
-                return ExitCodes.GeneralError;
-            }
-
+            ct = cancellation.Token;
+            if (settings.Captions is { Length: > 0 } labels && labels.Length != settings.Files.Length)
+                throw SheetConditions.Invalid("Supply one --label per input or omit all reference labels");
+            var refs = settings.Files.Select((p, i) => AssetReference.Parse(p,
+                settings.Captions is { Length: > 0 } captions ? captions[i] : null)).ToArray();
+            if (settings.Conditions?.Length > MatrixSheet.MaxConditions)
+                throw SheetConditions.Limit();
+            var conditions = SheetConditions.Expand(refs.Length,
+                settings.Conditions is { Length: > 0 } list ? list.Select(s => JsonElement.Parse(s)).ToArray() : null,
+                Split(settings.Sizes)?.Select(s => int.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var n)
+                    ? JsonSerializer.SerializeToElement(n) : JsonSerializer.SerializeToElement(s)).ToArray(),
+                Split(settings.Backgrounds)?.Select(s => s == "null" ? null : s).ToArray(), settings.Zoom);
             var outputPath = PlatformPaths.FullPath(settings.Output);
-            var outputDir = Path.GetDirectoryName(outputPath);
-            if (!string.IsNullOrEmpty(outputDir))
+            var result = await _sheets.RenderAsync(refs, options, conditions, settings.Transpose,
+                Environment.CurrentDirectory, outputPath, ct);
+            var json = format == OutputFormat.Json
+                ? AgentOutput.PrepareBoundedSuccess(result.Report, ReviewSheets.MaxReportBytes) : null;
+            ct.ThrowIfCancellationRequested();
+            Publish(outputPath, result.Png, ct);
+            if (json is not null)
+                Console.WriteLine(json);
+            else
             {
-                Directory.CreateDirectory(outputDir);
+                WriteDiagnostics(result.Report);
+                AgentOutput.WriteSuccess($"Contact sheet with {refs.Length} reference(s) written to: {Spectre.Console.Markup.Escape(settings.Output)}",
+                    format);
             }
-
-            await File.WriteAllBytesAsync(outputPath, result.Data, ct);
-
-            var sheet = new
-            {
-                path = SurfaceIO.DisplayPath(outputPath),
-                width = result.Width,
-                height = result.Height,
-                columns = result.Layout.Columns,
-                rows = result.Layout.Rows,
-                cellSize = result.Layout.CellSize,
-                gap = result.Layout.Gap,
-                labels = options.Labels,
-                size = result.Data.Length,
-                mimeType = result.MimeType,
-                cells = result.Cells.Select((cell, index) => new
-                {
-                    index = cell.Index,
-                    label = cell.Label,
-                    source = SurfaceIO.DisplayPath(settings.Files[index]),
-                    column = cell.Column,
-                    row = cell.Row,
-                    cell = new { x = cell.Cell.X, y = cell.Cell.Y, width = cell.Cell.Width, height = cell.Cell.Height },
-                    image = new { x = cell.Image.X, y = cell.Image.Y, width = cell.Image.Width, height = cell.Image.Height }
-                })
-            };
-
-            AgentOutput.WriteSuccess(
-                $"Contact sheet with {entries.Count} document(s) ({result.Width}x{result.Height}) written to: {settings.Output}",
-                format, sheet);
             return ExitCodes.Success;
         }
         catch (DocumentEngineException ex)
         {
-            AgentOutput.WriteError(ex.Code, ex.Message, format);
-            return ex.Code is EngineErrors.InvalidArguments or EngineErrors.InvalidProperty or EngineErrors.InvalidDimensions
+            AgentOutput.WriteError(ex.Code, ex.Code == EngineErrors.PathEscape
+                ? "Sheet paths must be link-free and of the required file type" : ex.Message, format);
+            return ex.Code is EngineErrors.InvalidArguments or EngineErrors.InvalidProperty or EngineErrors.InvalidDimensions or "INPUT_TOO_LARGE"
                 ? ExitCodes.InvalidArguments
                 : ExitCodes.GeneralError;
         }
+        catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidOperationException)
+        {
+            AgentOutput.WriteError(EngineErrors.InvalidArguments, "Invalid sheet input or condition", format);
+            return ExitCodes.InvalidArguments;
+        }
+        finally
+        {
+            Console.CancelKeyPress -= Interrupt;
+        }
+    }
+
+    private static void WriteDiagnostics(JsonObject report)
+    {
+        // Follow the bounded map in reference order, then cell order, even after transpose.
+        var remaining = 64;
+        foreach (var section in new[] { "refs", "cells" })
+        {
+            if (report[section] is not JsonArray entries)
+                continue;
+            for (var i = 0; i < entries.Count; i++)
+            {
+                if (entries[i]?["diagnostics"] is not JsonArray notes)
+                    continue;
+                foreach (var note in notes)
+                {
+                    if (remaining-- == 0)
+                    {
+                        AgentOutput.WriteDiagnostic(RenderDiagnosticCodes.DiagnosticsTruncated,
+                            "Showing the first 64 sheet diagnostics. Use -f json. Split inputs or conditions if the map exceeds 4 MiB.",
+                            OutputFormat.Text);
+                        return;
+                    }
+                    AgentOutput.WriteDiagnostic(note!["code"]!.GetValue<string>(),
+                        $"{section}[{i}]: {note["message"]!.GetValue<string>()}", OutputFormat.Text);
+                }
+            }
+        }
+    }
+
+    private static void Publish(string outputPath, byte[] png, CancellationToken ct)
+    {
+        var directory = Path.GetDirectoryName(outputPath)!;
+        var missing = new List<string>();
+        for (string? path = directory; path is not null && !Directory.Exists(path); path = Path.GetDirectoryName(path))
+            missing.Add(path);
+        try
+        {
+            Directory.CreateDirectory(directory);
+            AtomicDocumentFile.WriteAtomic(outputPath, stream => stream.Write(png), true, ct);
+        }
+        catch
+        {
+            // Only empty directories missing before this operation, leaf first.
+            foreach (var path in missing)
+                try { Directory.Delete(path); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            throw;
+        }
+    }
+
+    private static List<string>? Split(string? list)
+    {
+        if (list is null)
+            return null;
+        var result = new List<string>();
+        int depth = 0, start = 0;
+        for (var i = 0; i <= list.Length; i++)
+        {
+            if (i < list.Length)
+            {
+                if (list[i] == '(') depth++;
+                if (list[i] == ')' && --depth < 0) throw SheetConditions.Invalid("Unexpected closing parenthesis");
+                if (list[i] != ',' || depth != 0) continue;
+            }
+            if (result.Count == MatrixSheet.MaxConditions)
+                throw SheetConditions.Limit();
+            var item = list[start..i].Trim();
+            if (item.Length == 0 || depth != 0)
+                throw SheetConditions.Invalid("Expected a non-empty, balanced list");
+            result.Add(item);
+            start = i + 1;
+        }
+        return result;
     }
 }

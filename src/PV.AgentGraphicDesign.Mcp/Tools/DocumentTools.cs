@@ -1231,7 +1231,11 @@ public sealed class DocumentTools
     /// Splits a comma-separated font directory list and confines every entry to the
     /// working directory. Entries must already exist as directories.
     /// </summary>
-    private (IReadOnlyList<string> Directories, CallToolResult? Error) ConfineFontDirectories(string? fontDirs)
+    private (IReadOnlyList<string> Directories, CallToolResult? Error) ConfineFontDirectories(string? fontDirs) =>
+        ConfineFontDirectories(_pathConfinement, fontDirs);
+
+    internal static (IReadOnlyList<string> Directories, CallToolResult? Error) ConfineFontDirectories(
+        PathConfinement confinement, string? fontDirs)
     {
         if (string.IsNullOrWhiteSpace(fontDirs))
         {
@@ -1250,7 +1254,7 @@ public sealed class DocumentTools
         var directories = new List<string>(entries.Length);
         foreach (var entry in entries)
         {
-            var confined = _pathConfinement.Confine(entry);
+            var confined = confinement.Confine(entry);
             if (!confined.Success)
             {
                 return ([], ToolResult.Fail(EngineErrors.PathEscape, confined.Error!));
@@ -1411,7 +1415,7 @@ public sealed class DocumentTools
         }
     }
 
-    // ---- Design feedback: lint and contact sheet ----
+    // ---- Design feedback: lint ----
 
     [McpServerTool(Title = "Lint Document")]
     [Description("Run advisory design lints (LINT001 text contrast, LINT002 hairline strokes, LINT003 off-grid icon geometry, LINT004 content outside the canvas, LINT005 unused tokens, LINT006 invisible content, LINT007 symbol readiness) and return the findings. Lint never blocks export.")]
@@ -1466,141 +1470,6 @@ public sealed class DocumentTools
         catch (Exception ex) when (IsExpected(ex))
         {
             return ToolResult.FromException(ex, "LINT_FAILED");
-        }
-    }
-
-    [McpServerTool(Title = "Render Contact Sheet")]
-    [Description("Render several documents into one PNG grid (each aspect-fitted into a square cell, optionally labelled with its name) and return it as an inline image block. EXPERIMENTAL.")]
-    public CallToolResult RenderContactSheet(
-        [Description("Document file paths within the working directory: comma-separated, or a JSON array string (max 256)")] string paths,
-        [Description("Grid columns (default: ceil(sqrt(count)), max: 256)")] int? columns = null,
-        [Description("Square cell size in pixels (default: 128, range 8-2048)")] int cell = ContactSheetOptions.DefaultCellSize,
-        [Description("Print each document's name under its cell")] bool labels = false,
-        [Description("Comma-separated directories within the working directory whose .ttf/.otf files are searched before the bundled Inter family and system fonts for every tile and label")] string? fontDirs = null,
-        [Description("Allow host-installed fonts for families that the font directories and bundled Inter do not provide (default: true)")] bool systemFonts = true,
-        [Description("Fail a tile with FONT_NOT_FOUND when a font family cannot be resolved instead of substituting bundled Inter")] bool strictFonts = false,
-        CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!PathList.TryParse(paths, ContactSheetLayout.MaxEntries, out var pathList, out var pathError))
-        {
-            return ToolResult.Fail(EngineErrors.InvalidArguments, pathError!);
-        }
-        if (cell < ContactSheetOptions.MinCellSize || cell > MaxRasterDimension)
-        {
-            return ToolResult.Fail(EngineErrors.InvalidProperty,
-                $"Cell size must be between {ContactSheetOptions.MinCellSize} and {MaxRasterDimension}");
-        }
-        if (columns is < 1 or > ContactSheetLayout.MaxColumns)
-        {
-            return ToolResult.Fail(EngineErrors.InvalidProperty,
-                $"Columns must be between 1 and {ContactSheetLayout.MaxColumns}");
-        }
-
-        var (fontDirectories, fontError) = ConfineFontDirectories(fontDirs);
-        if (fontError is not null)
-        {
-            return fontError;
-        }
-
-        var options = new ContactSheetOptions
-        {
-            Columns = columns,
-            CellSize = cell,
-            Labels = labels,
-            FontDirectories = fontDirectories,
-            SystemFonts = systemFonts,
-            StrictFonts = strictFonts
-        };
-
-        ContactSheetLayout layout;
-        try
-        {
-            layout = ContactSheetLayout.Compute(pathList.Count, options);
-        }
-        catch (DocumentEngineException ex)
-        {
-            return ToolResult.Fail(ex.Code, ex.Message);
-        }
-
-        if (layout.Width > MaxRasterDimension || layout.Height > MaxRasterDimension)
-        {
-            return ToolResult.Fail(EngineErrors.InvalidDimensions,
-                $"Effective contact sheet dimensions cannot exceed {MaxRasterDimension}; got {layout.Width}x{layout.Height}");
-        }
-
-        var entries = new List<ContactSheetEntry>(pathList.Count);
-        var sources = new List<string>(pathList.Count);
-        foreach (var path in pathList)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var confined = _pathConfinement.Confine(path);
-            if (!confined.Success)
-            {
-                return ToolResult.Fail(EngineErrors.PathEscape, $"{path}: {confined.Error}");
-            }
-            if (!File.Exists(confined.Path!))
-            {
-                return DocumentNotFound(path);
-            }
-            if (new FileInfo(confined.Path!).Length > MaxInputFileBytes)
-            {
-                return ToolResult.Fail("INPUT_TOO_LARGE", $"{path}: document exceeds the {MaxInputFileBytes} byte limit");
-            }
-
-            try
-            {
-                var handle = _engine.Open(confined.Path!, cancellationToken);
-                if (handle is null)
-                {
-                    return DocumentNotFound(path);
-                }
-
-                entries.Add(new ContactSheetEntry(handle.Document, handle.Document.Name));
-                sources.Add(_pathConfinement.RelativePath(confined.Path!));
-            }
-            catch (Exception ex) when (IsExpected(ex))
-            {
-                return ToolResult.FromException(ex, "OPEN_FAILED");
-            }
-        }
-
-        try
-        {
-            var result = _engine.RenderContactSheet(entries, options, cancellationToken);
-            if (result.Data.LongLength > MaxOutputBytes)
-            {
-                return ToolResult.Fail("OUTPUT_TOO_LARGE", "Contact sheet exceeds the output limit");
-            }
-
-            var response = ToolResult.Success(new
-            {
-                width = result.Width,
-                height = result.Height,
-                columns = result.Layout.Columns,
-                rows = result.Layout.Rows,
-                cellSize = result.Layout.CellSize,
-                gap = result.Layout.Gap,
-                labels,
-                size = result.Data.Length,
-                mimeType = result.MimeType,
-                cells = result.Cells.Select((sheetCell, index) => new
-                {
-                    index = sheetCell.Index,
-                    label = sheetCell.Label,
-                    source = sources[index],
-                    column = sheetCell.Column,
-                    row = sheetCell.Row,
-                    cell = new { x = sheetCell.Cell.X, y = sheetCell.Cell.Y, width = sheetCell.Cell.Width, height = sheetCell.Cell.Height },
-                    image = new { x = sheetCell.Image.X, y = sheetCell.Image.Y, width = sheetCell.Image.Width, height = sheetCell.Image.Height }
-                })
-            });
-            response.Content.Insert(0, ImageContentBlock.FromBytes(result.Data, result.MimeType));
-            return response;
-        }
-        catch (Exception ex) when (IsExpected(ex))
-        {
-            return ToolResult.FromException(ex, "RENDER_FAILED");
         }
     }
 

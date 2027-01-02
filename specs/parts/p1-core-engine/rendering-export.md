@@ -101,8 +101,13 @@ Tests: `RuntimeReviewTests`, `PngRgbaVerifierTests`.
   error. The caller disposes the session on every path; partial load failure/cancellation disposes
   acquired faces. The default renderer session only accepts zero entries. Ordinary renders use
   the shared directory rules without the review inspection pre-pass, preserving export policy.
-  Tests: `RenderSessionTests`, existing text-shaping and legacy sheet goldens. Public review-command
-  integration, including shared legacy labels, remains subsequent D-26 work.
+  Tests: `RenderSessionTests`, existing text-shaping and legacy sheet goldens.
+- The [sheet operation](../../../docs/agent-guide.md#compare-vector-marks) shares one inspected
+  session for crops, renders and grid labels. Measure isolated nodes on borrowed geometry,
+  plan before rasterization and group identical crops for one private snapshot per group.
+  Preserve the captured numeric precision and occurrence order in the result.
+  Check shorthand products before expansion.
+  Tests: `ReviewSheetTests`, `ReviewInputTests`, `LegacyContactSheetCharacterizationTests`.
 
 - Raster document colors use Core's CSS RGBA parser, including `#rgba` and `#rrggbbaa`;
   Skia's ARGB hex interpretation never overrides document semantics. Regression:
