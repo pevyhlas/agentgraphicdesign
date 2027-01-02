@@ -7,7 +7,7 @@
 Let agents and maintainers review small artwork under controlled conditions and with numbers:
 comparison sheets of assets by conditions (size, background, integer nearest zoom, labels), a
 static gallery a command regenerates and a browser reloads from `file://` (no server, no
-watching), and legibility analysis (coverage, anti-aliasing-robust contrast, topology against a
+watching), and legibility analysis (coverage, contrast at each size and placement, topology against a
 large reference, minimum stroke and gap widths in output pixels) with configurable findings. A
 consumer project did this with image scripts, a restarted local web server and judgement by eye.
 Slice S05 of change 013; implements D-26 and depends on 007 and 010, whose token copy its shared
@@ -36,7 +36,7 @@ reliability. Remaining tasks and platform/release gates below retain their exist
   the gallery refuses unowned files.
 - Q-02: holds: legacy contact sheets keep their bytes; their inputs narrow only where a security
   bound needs it, declared in the changelog.
-- C-03: holds: the review boards and preview server become .NET commands.
+- C-03: holds: .NET operations and static HTML. No preview server.
 - Others in scope: hold.
 
 ## Approach
@@ -63,24 +63,7 @@ the owner (option A of 012/OD-S05-1), removed by the change 008 increment that a
 
 ## Tasks
 
-- [x] PR-1: 012/T001 legacy grid characterization goldens; T002 `Rgba8` and `RgbaImage`; T003 the
-  unpremultiply characterization (public port in child 018-review-foundation).
-- [x] PR-2a in child020-transient-builder (public PR #13): T029 pre-refactor sub-node
-  characterization; T032 the builder replacing the sub-node copy; T033 its tests.
-- [x] PR-2b in child021-review-inputs (public PR #14): T004 references, inspection, the inspected font set,
-  aggregate bound and colour parser; T005 their tests. The public008/PR-1 registry gate merged
-  in child023/PR16; input sourcec0269e3 has clean-archive3495PASS/installed CLI66+MCP40PASS;
-  corrected test-head7c27ba9 has3497 Linux tests and all required CI PASS. Public review commands
-   are still PR-4 obligations, not part of this foundation.
-- [x] PR-2c in child025-render-session: T034 the render session/catalog loading; T035 ownership,
-  cancellation, ordered bounded loading, font-use differentials and regression tests. Command
-  integration and whole sheet/analysis/gallery work bounds remain later increments.
-- [x] Shared transient-document builder (with T032): thread the render font policy (`--font-dir`,
-  `--no-system-fonts`) into the sub-node bounds probe so the crop matches the shaped text, and
-  surface the probe's bounds diagnostics (such as an unresolved typography token) on sub-node
-  export. Both are pre-existing gaps found in the change 010 review and handed to this change.
-- [ ] PR-5: T011 contrast table and the analysis frame; T012 analysis fixtures and the work-bound
-  fixture. PR-6: T013 `agd analyze` and `analyze_legibility`; T014 their tests.
+- [ ] PR-6: T013 `agd analyze` and `analyze_legibility`; T014 their tests.
 - [ ] PR-7: T015 gallery model and HTML; T016 strict-parse corpus. PR-8a: T017 `GalleryWriter`;
   T018 its tests. PR-8b: T030 surfaces; T031 surface tests and the gallery work-bound fixture.
   PR-8c: T020 docs; T021 installed smoke. Follow-up: T019 browser evidence.
@@ -131,9 +114,9 @@ pre-public history or follows [013 for missing text](013-brand-workflow-uptake.m
 pre-public history; PR-1 passed implementation review round 1 in all four lenses (architecture, code,
 security, test), with its Linux x64 CI run recorded; the ranges, review reports and the criterion
 and task text are not public
-**Waiting on**: no foundation prerequisite; sheets, analysis and gallery increments remain.
-**Delivered**: child018-review-foundation merged as public PR #11 with fresh source/installed
-evidence and independent reviews; child020-transient-builder merged as public PR #13 after frozen
-characterization, source/installed checks and four independent lenses. Change010 is already merged.
-Child021 inputs and child023 platform registry are merged; child025 delivers render sessions.
-**Next**: After [PR-4](https://github.com/pevyhlas/agentgraphicdesign/pull/47), restate and review PR-5 analysis checks. Keep gallery and topology obligations open.
+**Waiting on**: PR-5 integration
+**Next**: Restate PR-6 checks and review the public analysis design against the
+[Core measurements](https://github.com/pevyhlas/agentgraphicdesign/pull/48#issuecomment-8317248056).
+Rendering foundations (018, 020, 021, 023, 025) and the [matrix](https://github.com/pevyhlas/agentgraphicdesign/pull/46)
+and [sheet controls](https://github.com/pevyhlas/agentgraphicdesign/pull/47#issuecomment-8313441673)
+are integrated. Keep gallery, topology, widths and public parity open.

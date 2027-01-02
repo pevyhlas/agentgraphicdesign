@@ -109,6 +109,36 @@ Tests: `RuntimeReviewTests`, `PngRgbaVerifierTests`.
   Check shorthand products before expansion.
   Tests: `ReviewSheetTests`, `ReviewInputTests`, `LegacyContactSheetCharacterizationTests`.
 
+### Small vector artwork
+
+`VectorLegibility` applies [D-26](../../decisions/D-26.md#legibility-analysis-core-over-rgbaimage)
+in process. One capture, private snapshot and inspected session serve the crop and all
+sizes. Resolve regions under the authored root, excluding generated crop wrappers.
+Render artwork, each region and remaining paint separately on transparent ground. Residual paint
+prevents exclusive sampling even behind opaque artwork. Never measure placeholders:
+an unavailable or incompletely decoded image yields `unsupported` with its node ID and
+no measurements. Diagnostic messages are distinct, ordered and capped at 64 plus notice.
+
+S05a reports `placementSensitive: true` for sampled contrast. Report six decimal places
+and round channel means only after compositing. Missing colour evidence leaves coverage available.
+Reserve each size in order before drawing. An unaffordable step and the remaining
+suffix have no measurements.
+
+Preflight 64 million output pixels across all surfaces. Independently charge each
+source decode before pixel allocation against 64 million source pixels, including
+repeats. Release the single RGBA8 source after each draw. Across crop and all renders,
+charge each text shaping request its UTF-16 length plus 64, up to 64 million units.
+Exceeding these hard limits yields `RESOURCE_LIMIT` without partial results.
+
+For the 2³² operation budget charge two visits per snapshot node initially. Per size:
+three node visits per mask including artwork and restoration, one sample per surface
+pixel, one ownership visit per region and pixel, three visits per pixel for coverage
+and neighbours, one more for safe zone when enabled. Per ground charge one plus two
+per region and one per possible pair. Tests: `LegibilitySamplesTests`,
+`VectorLegibilityTests`, `scripts/legibility-evidence.sh`.
+
+### Export fidelity
+
 - Raster document colors use Core's CSS RGBA parser, including `#rgba` and `#rrggbbaa`;
   Skia's ARGB hex interpretation never overrides document semantics. Regression:
   `SkiaRendererTests.CssAlphaHexMatchesRgbaAcrossPaintAndBackground`.
