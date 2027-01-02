@@ -21,6 +21,7 @@ public class FontPolicyToolTests : IDisposable
     private readonly string _testDir;
     private readonly DocumentEngine _engine;
     private readonly DocumentTools _tools;
+    private SheetTools Sheets => new(new PathConfinement(_testDir), new SkiaRenderer());
 
     public FontPolicyToolTests()
     {
@@ -88,25 +89,25 @@ public class FontPolicyToolTests : IDisposable
     }
 
     [Fact]
-    public void RenderContactSheet_FontDirsOutsideWorkingDirectory_ReturnsPathEscape()
+    public async Task RenderContactSheet_FontDirsOutsideWorkingDirectory_ReturnsPathEscape()
     {
         var rel = WriteTextDocument(null);
-        var result = _tools.RenderContactSheet(rel, fontDirs: "/tmp");
+        var result = await Sheets.RenderContactSheet([new(rel)], fontDirs: "/tmp");
         Assert.Equal("PATH_ESCAPE", ParseError(result).GetProperty("code").GetString());
     }
 
     [Fact]
-    public void RenderContactSheet_StrictFonts_FailsWhenFamilyCannotResolve()
+    public async Task RenderContactSheet_StrictFonts_FailsWhenFamilyCannotResolve()
     {
         var rel = WriteTextDocument("No Such Family 9Z");
 
         // Default policy substitutes the bundled family and renders an image block.
-        var lenient = _tools.RenderContactSheet(rel);
+        var lenient = await Sheets.RenderContactSheet([new(rel)]);
         Assert.NotEqual(true, lenient.IsError);
         Assert.Contains(lenient.Content, block => block is ImageContentBlock);
 
         // Strict fonts with no host fonts surface the unresolved family as a hard failure.
-        var strict = _tools.RenderContactSheet(rel, systemFonts: false, strictFonts: true);
+        var strict = await Sheets.RenderContactSheet([new(rel)], systemFonts: false, strictFonts: true);
         Assert.Equal("FONT_NOT_FOUND", ParseError(strict).GetProperty("code").GetString());
     }
 

@@ -1184,6 +1184,56 @@ Icons that will inherit their color from CSS should keep literal `#000000` (expo
 - **Offsets make outlines.** A positive `path offset` grows the shape, a negative one shrinks it; subtracting the shrunken shape from the original (`path bool difference`) yields a ring-shaped outline that renders as a fill, which masks better than a stroke.
 - **Keep the whole shape inside the canvas.** Geometry outside the root frame is clipped when `clipContent` is `true`, which is the default.
 
+## Compare vector marks
+
+Use a sheet to check whether a mark still reads at icon size. The matrix renders
+each tile at its requested size, then repeats the pixels so narrow gaps stay visible.
+Look for `contactSheet` in `get_capabilities`. This experimental tool now requires
+`refs`; remove the old `paths` argument.
+
+```sh
+agd contact-sheet mark.agd.json --sizes 16,32 --backgrounds '#fff,#111,checker' \
+  --zoom 4 --labels --no-system-fonts -o review.png -f json
+```
+
+Equivalent MCP `render_contact_sheet` arguments:
+
+```json
+{"refs":[{"document":"mark.agd.json"}],"sizes":[16,32],
+ "backgrounds":["#fff","#111","checker"],"zoom":4,"labels":true,"systemFonts":false}
+```
+
+Each row is one reference. Columns follow size order, then background order.
+`--transpose` swaps the axes. Use `path#<node-guid>` (the last `#` followed by
+a canonical GUID) or `{"document":"mark.agd.json","nodeId":"…","label":"Detail"}`
+to isolate a subtree. Its crop excludes ancestors and uses geometry bounds, so
+stroke overflow may clip. Set `--label` once per input in order to override names;
+`--labels` draws the captions. Matrix labels always use bundled Inter. Tile and
+grid fonts respect the usual font options.
+
+To specify individual columns, replace the shorthand flags with repeated
+`--condition '{"size":16,"background":"checker","zoom":3,"label":"Small"}'`
+or pass the objects in MCP `conditions`. Size is `native`, `fit` (uses `--cell`,
+default 128), or a 1–4096 px long edge. Shorthand defaults to fit, source ground
+and zoom 1. Zoom is 1–16. Use `null` for the source background (none on a crop),
+`checker` or an opaque CSS colour. `--background` sets the sheet itself and must
+be opaque in a matrix. Without conditions or shorthand, the usual grid fits
+documents into square cells; `--columns` applies only to grids.
+
+The matrix map includes exact source SHA-256 values, relative paths (null outside
+the working directory), normalized conditions, diagnostics and cell and image boxes.
+Use the CLI for sheets larger than MCP's 2048 px per side. Limits: 64 matrix inputs,
+32 conditions, 256 cells or grid inputs, 8192 px per side, 64 million pixels,
+256 Unicode scalars per explicit caption and 4 MiB of map data. CLI sheets work
+from read-only projects when the output directory is writable.
+
+Use trusted, quiescent local files. Vector documents are limited to 16 MiB each;
+distinct documents plus counted font files to 64 MiB. Up to 16 font directories,
+256 entries per inspected directory. Fonts over 8 MiB are skipped. Where asset
+inspection is admitted, links and special files are refused before opening. Other
+profiles retain the older read path: a linked font is skipped, but a special file
+can still block a read. Use Linux x64 for qualified results.
+
 ## Raster export sizing
 
 `scale` uniformly scales geometry and the logical viewport. `width`/`height` override

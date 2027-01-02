@@ -162,7 +162,7 @@ internal sealed class MatrixSheet
         return view with { Background = ground, Label = label };
     }
 
-    private static string CleanLabel(string value, bool explicitLabel)
+    internal static string CleanLabel(string value, bool explicitLabel)
     {
         var text = new StringBuilder();
         var count = 0;

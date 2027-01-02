@@ -118,11 +118,12 @@ matching structured and text results, errors and discovery from a clean archive.
 
 ## State
 
-**Step**: approach
-**Waiting on**: independent design re-review
-**Next**: Recheck ordered captions, bounded expansion and store-free CLI on
-`052-sheet-controls` ([#47](https://github.com/pevyhlas/agentgraphicdesign/pull/47)).
+**Step**: build
+**Waiting on**: clean archive and installed verification
+**Next**: Verify the [revised design](https://github.com/pevyhlas/agentgraphicdesign/pull/47#issuecomment-8306434635)
+on `052-sheet-controls` ([#47](https://github.com/pevyhlas/agentgraphicdesign/pull/47)).
 Standing authority through .20 per 048. No holds. Design correction 1 of 3 after
-three medium findings on `1930943`; no implementation attempts. Code, security,
+three medium findings on `1930943`. Initial stdio fixture read the image as text;
+corrected the fixture to read structured data. Code, security,
 architecture, tests and spec-fit apply. No release, CI, packaging or platform change.
 <!-- Verdicts live in publisher-authored PR reviews, never in this record (workflows/review.md). -->

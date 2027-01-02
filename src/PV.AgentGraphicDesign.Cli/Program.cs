@@ -147,7 +147,8 @@ public static class Program
                 .WithExample("lint", "my-design.agd.json", "--target-size", "256", "-f", "json");
 
             config.AddCommand<ContactSheetCommand>("contact-sheet")
-                .WithDescription("Render several documents into one PNG grid for visual review")
+                .WithDescription("Compare vector documents or path#node references in a PNG grid or matrix")
+                .WithExample("contact-sheet", "mark.agd.json", "--sizes", "16,32", "--backgrounds", "checker,#ffffff", "--zoom", "4", "-o", "review.png")
                 .WithExample("contact-sheet", "a.agd.json", "b.agd.json", "-o", "sheet.png")
                 .WithExample("contact-sheet", "icons/*.agd.json", "-o", "sheet.png", "--columns", "4", "--cell", "96", "--labels");
 

@@ -1,7 +1,4 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
-using PV.AgentGraphicDesign.Core;
-using PV.AgentGraphicDesign.Core.Persistence;
 using PV.AgentGraphicDesign.Mcp.Tools;
 using PV.AgentGraphicDesign.Skia;
 using PV.AgentGraphicDesign.Tests.Characterization;
@@ -20,15 +17,14 @@ public sealed class LegacyContactSheetCharacterizationTests : IDisposable
 {
     private const string Surface = "mcp";
     private readonly string _directory;
-    private readonly DocumentTools _tools;
+    private readonly SheetTools _tools;
 
     public LegacyContactSheetCharacterizationTests()
     {
         _directory = Directory.CreateTempSubdirectory("agd-legacy-sheet-mcp-").FullName;
         LegacyContactSheetFixture.CopyInputs(_directory);
         var renderer = new SkiaRenderer();
-        var engine = new DocumentEngine(new FileDocumentStore(_directory), null, renderer, null, new SkiaContactSheetRenderer(renderer));
-        _tools = new DocumentTools(engine, new PathConfinement(_directory), renderer);
+        _tools = new SheetTools(new PathConfinement(_directory), renderer);
     }
 
     public void Dispose()
@@ -44,13 +40,13 @@ public sealed class LegacyContactSheetCharacterizationTests : IDisposable
     }
 
     [Fact]
-    public void RenderContactSheet_ResultMatchesThePreChangeCharacterization()
+    public async Task RenderContactSheet_ResultMatchesThePreChangeCharacterization()
     {
         var actual = new JsonObject();
         foreach (var sheet in LegacyContactSheetFixture.Cases.Where(c => c.Mcp))
         {
-            var result = _tools.RenderContactSheet(
-                string.Join(',', sheet.Documents.Select(name => name + ".agd.json")),
+            var result = await _tools.RenderContactSheet(
+                sheet.Documents.Select(name => new SheetTools.SheetRef(name + ".agd.json")).ToArray(),
                 columns: sheet.Columns,
                 cell: sheet.Cell,
                 labels: sheet.Labels,
@@ -59,9 +55,9 @@ public sealed class LegacyContactSheetCharacterizationTests : IDisposable
             actual[sheet.Name] = Describe(result);
         }
 
-        var overCap = JsonSerializer.Serialize(
-            Enumerable.Range(0, LegacyContactSheetFixture.OverCapReferenceCount).Select(i => $"d{i:D3}.agd.json"));
-        actual["refs-257"] = Describe(_tools.RenderContactSheet(overCap));
+        var overCap = Enumerable.Range(0, LegacyContactSheetFixture.OverCapReferenceCount)
+            .Select(i => new SheetTools.SheetRef($"d{i:D3}.agd.json")).ToArray();
+        actual["refs-257"] = Describe(await _tools.RenderContactSheet(overCap));
 
         LegacyContactSheetFixture.RecordIfRequested(Surface, actual);
 

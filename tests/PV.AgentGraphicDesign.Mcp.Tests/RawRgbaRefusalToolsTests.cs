@@ -20,6 +20,7 @@ public sealed class RawRgbaRefusalToolsTests : IDisposable
 {
     private readonly string _directory;
     private readonly DocumentTools _tools;
+    private SheetTools Sheets => new(new PathConfinement(_directory), new SkiaRenderer());
 
     public RawRgbaRefusalToolsTests()
     {
@@ -68,9 +69,9 @@ public sealed class RawRgbaRefusalToolsTests : IDisposable
     }
 
     [Fact]
-    public void RenderContactSheet_AlwaysReturnsPng()
+    public async Task RenderContactSheet_AlwaysReturnsPng()
     {
-        var result = _tools.RenderContactSheet("doc.agd.json", cell: 16);
+        var result = await Sheets.RenderContactSheet([new("doc.agd.json")], cell: 16);
 
         Assert.NotEqual(true, result.IsError);
         var image = Assert.Single(result.Content.OfType<ImageContentBlock>());

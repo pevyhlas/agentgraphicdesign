@@ -1,11 +1,12 @@
 using PV.AgentGraphicDesign.Core.Documents;
+using PV.AgentGraphicDesign.Core.Layout;
 using PV.AgentGraphicDesign.Core.Rendering;
 using PV.AgentGraphicDesign.Skia.TextShaping;
 using SkiaSharp;
 
 namespace PV.AgentGraphicDesign.Skia;
 
-internal sealed class SkiaRenderSession : IRenderSession
+internal sealed class SkiaRenderSession : ISheetSession
 {
     private readonly FontDirectoryCatalog _catalog;
     private bool _disposed;
@@ -23,6 +24,18 @@ internal sealed class SkiaRenderSession : IRenderSession
             throw new ArgumentException("Session renders cannot supply FontDirectories", nameof(options));
         return SkiaRenderer.RenderCore(document, options, cancellationToken, _catalog);
     }
+
+    public ITextMeasurer CreateMeasurer(FontPolicy policy)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return new SkiaTextMeasurer(policy, _catalog);
+    }
+
+    public MatrixResult Matrix(MatrixSheet plan, SheetViews views, ContactSheetOptions options, CancellationToken ct) =>
+        SkiaContactSheetRenderer.RenderMatrix(plan, views.Prepare, this, options.SystemFonts, options.StrictFonts, ct, views.Order);
+
+    public ContactSheetResult Grid(ContactSheetLayout layout, SheetViews views, ContactSheetOptions options, CancellationToken ct) =>
+        SkiaContactSheetRenderer.RenderGrid(layout, views, this, options, _catalog, ct);
 
     public void Dispose()
     {

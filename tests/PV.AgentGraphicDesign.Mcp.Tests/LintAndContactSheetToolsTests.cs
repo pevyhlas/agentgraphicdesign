@@ -21,6 +21,7 @@ public class LintAndContactSheetToolsTests : IDisposable
 {
     private readonly string _testDir;
     private readonly DocumentTools _tools;
+    private SheetTools Sheets => new(new PathConfinement(_testDir), new SkiaRenderer());
 
     public LintAndContactSheetToolsTests()
     {
@@ -91,12 +92,12 @@ public class LintAndContactSheetToolsTests : IDisposable
     // ---- render_contact_sheet ----
 
     [Fact]
-    public void RenderContactSheet_TwoDocuments_ReturnsImageAndCells()
+    public async Task RenderContactSheet_TwoDocuments_ReturnsImageAndCells()
     {
         WriteDoc("a.agd.json", ColoredDoc("#ff0000"));
         WriteDoc("b.agd.json", ColoredDoc("#0000ff"));
 
-        var result = _tools.RenderContactSheet("a.agd.json,b.agd.json", cell: 64);
+        var result = await Sheets.RenderContactSheet([new("a.agd.json"), new("b.agd.json")], cell: 64);
         Assert.NotEqual(true, result.IsError);
 
         Assert.Contains(result.Content, block => block is ImageContentBlock);
@@ -108,11 +109,11 @@ public class LintAndContactSheetToolsTests : IDisposable
     }
 
     [Fact]
-    public void RenderContactSheet_MissingDocument_ReturnsError()
+    public async Task RenderContactSheet_MissingDocument_ReturnsError()
     {
         WriteDoc("a.agd.json", ColoredDoc("#ff0000"));
 
-        var result = _tools.RenderContactSheet("a.agd.json,missing.agd.json");
+        var result = await Sheets.RenderContactSheet([new("a.agd.json"), new("missing.agd.json")]);
 
         Assert.Equal(true, result.IsError);
     }
