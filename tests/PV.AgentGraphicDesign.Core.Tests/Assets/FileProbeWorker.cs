@@ -17,6 +17,8 @@ internal static class FileProbeWorker
 
     public static async Task<int> Main(string[] args)
     {
+        if (args is ["--legibility-evidence", var scenario])
+            return await LegibilityEvidence.Run(scenario);
         if (args.Length < 3 || args[0] != "--file-probe-worker" || !Path.IsPathFullyQualified(args[1])) return 2;
         OwnerRoot = args[1];
         if (!Directory.Exists(OwnerRoot) || new DirectoryInfo(OwnerRoot).LinkTarget is not null || SetSession() != Environment.ProcessId) return 3;

@@ -115,7 +115,7 @@ pre-public history or follows [013 for missing text](013-brand-workflow-uptake.m
 pre-public history; PR-1 passed implementation review round 1 in all four lenses (architecture, code,
 security, test), with its Linux x64 CI run recorded; the ranges, review reports and the criterion
 and task text are not public
-**Waiting on**: independent review of the PR-5 design
+**Waiting on**: PR-5 implementation verification
 **Next**: Verify [Core analysis](053-vector-legibility.md) against the restated checks.
 Rendering foundations (018, 020, 021, 023, 025) and the [matrix](https://github.com/pevyhlas/agentgraphicdesign/pull/46)
 and [sheet controls](https://github.com/pevyhlas/agentgraphicdesign/pull/47#issuecomment-8313441673)

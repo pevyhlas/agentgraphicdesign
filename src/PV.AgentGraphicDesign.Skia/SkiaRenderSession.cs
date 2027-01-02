@@ -6,10 +6,12 @@ using SkiaSharp;
 
 namespace PV.AgentGraphicDesign.Skia;
 
-internal sealed class SkiaRenderSession : ISheetSession
+internal sealed class SkiaRenderSession : ISheetSession, IAnalysisSession
 {
     private readonly FontDirectoryCatalog _catalog;
     private readonly Action? _onRender;
+    internal Action<SKImage>? OnAnalysisImage { get; init; }
+    internal Action<AnalysisWork>? OnAnalysisRender { get; init; }
     private bool _disposed;
 
     internal SkiaRenderSession(InspectedFontSet fonts, CancellationToken cancellationToken,
@@ -19,7 +21,13 @@ internal sealed class SkiaRenderSession : ISheetSession
         _onRender = onRender;
     }
 
-    public RenderResult Render(Document document, RenderOptions options, CancellationToken cancellationToken = default)
+    public RenderResult Render(Document document, RenderOptions options, CancellationToken cancellationToken = default) =>
+        Draw(document, options, null, cancellationToken);
+
+    public RenderResult RenderAnalysis(Document document, RenderOptions options, AnalysisWork work, CancellationToken ct) =>
+        Draw(document, options, work, ct);
+
+    private RenderResult Draw(Document document, RenderOptions options, AnalysisWork? work, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(options);
@@ -27,7 +35,8 @@ internal sealed class SkiaRenderSession : ISheetSession
         if (options.FontDirectories.Count != 0)
             throw new ArgumentException("Session renders cannot supply FontDirectories", nameof(options));
         _onRender?.Invoke();
-        return SkiaRenderer.RenderCore(document, options, cancellationToken, _catalog);
+        if (work is not null) OnAnalysisRender?.Invoke(work);
+        return SkiaRenderer.RenderCore(document, options, cancellationToken, _catalog, work, OnAnalysisImage);
     }
 
     public ITextMeasurer CreateMeasurer(FontPolicy policy)

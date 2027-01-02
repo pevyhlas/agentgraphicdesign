@@ -140,8 +140,7 @@ Independently count decodes and live buffers. Refuse the next 1×1 before alloca
 
 ## State
 
-**Step**: approach
-**Waiting on**: independent design review
-**Next**: Review decode limits (correction 2 of 3) before T011 on `053-vector-legibility`.
-[#48](https://github.com/pevyhlas/agentgraphicdesign/pull/48#issuecomment-8316920981):
-prior issues resolved. No holds. Authority through .20 per 048; all gates apply.
+**Step**: build
+**Waiting on**: nothing
+**Next**: Verify T011/T012 on `053-vector-legibility` after [design correction 2](https://github.com/pevyhlas/agentgraphicdesign/pull/48#issuecomment-8316990416).
+No holds. Authority through .20 per 048; all gates apply.

@@ -54,7 +54,8 @@ public sealed partial class SkiaRenderer : IRenderer, IPresentationRenderer
         CancellationToken cancellationToken) => RenderCore(document, options, cancellationToken);
 
     internal static RenderResult RenderCore(Document document, RenderOptions options,
-        CancellationToken cancellationToken, FontDirectoryCatalog? catalog = null)
+        CancellationToken cancellationToken, FontDirectoryCatalog? catalog = null, AnalysisWork? analysis = null,
+        Action<SKImage>? onAnalysisImage = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(options);
@@ -68,7 +69,10 @@ public sealed partial class SkiaRenderer : IRenderer, IPresentationRenderer
 
         // Font directories are indexed here so an invalid font policy fails before any
         // surface is allocated and independently of whether the document has text.
-        using var context = new RenderContext(document, FontResolutionOptions.From(options), cancellationToken, catalog);
+        using var context = new RenderContext(document, FontResolutionOptions.From(options), cancellationToken, catalog, analysis)
+        {
+            OnAnalysisImage = onAnalysisImage
+        };
         using var surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul))
             ?? throw new InvalidOperationException($"Unable to allocate Skia surface for {width}x{height} render");
         var canvas = surface.Canvas;
@@ -349,13 +353,17 @@ public sealed partial class SkiaRenderer : IRenderer, IPresentationRenderer
 
         // Lines are broken with the same shaper that draws them, so a wrapped line never
         // measures wider than maxWidth once rendered.
-        var lines = TextLayout.BreakLines(text.Text, layout.MaxWidth,
-            line => shapingService.ShapeText(line, options, context.CancellationToken).TotalWidth);
+        ShapedText Shape(string line)
+        {
+            context.Analysis?.ChargeText(line);
+            return shapingService.ShapeText(line, options, context.CancellationToken);
+        }
+        var lines = TextLayout.BreakLines(text.Text, layout.MaxWidth, line => Shape(line).TotalWidth);
         var shapedLines = new List<ShapedText>(lines.Count);
         float maxLineWidth = 0;
         foreach (var line in lines)
         {
-            var shaped = shapingService.ShapeText(line, options, context.CancellationToken);
+            var shaped = Shape(line);
             shapedLines.Add(shaped);
             maxLineWidth = Math.Max(maxLineWidth, shaped.TotalWidth);
         }
@@ -462,6 +470,10 @@ public sealed partial class SkiaRenderer : IRenderer, IPresentationRenderer
     {
         var destination = new SKRect(0, 0, (float)imageNode.Width, (float)imageNode.Height);
         using var image = TryDecodeEmbeddedImage(imageNode.Src, context);
+        if (image is null && context.Analysis is not null)
+            throw new UnavailableImageException(imageNode.Id);
+        if (image is not null && context.Analysis is not null)
+            context.OnAnalysisImage?.Invoke(image);
         DrawElement(canvas, imageNode.Style, () =>
         {
             if (image is not null)
@@ -504,7 +516,19 @@ public sealed partial class SkiaRenderer : IRenderer, IPresentationRenderer
             return null;
         }
         context.CheckCancellation();
-        return SKImage.FromEncodedData(data);
+        if (context.Analysis is not { } work)
+            return SKImage.FromEncodedData(data);
+
+        // Lazy encoded images can hide partial decodes. Charge the source, not the scaled tile,
+        // then draw the same immutable pixels. The caller releases its reference after this draw.
+        work.ChargeImage(codec.Info.Width, codec.Info.Height);
+        var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var bitmap = new SKBitmap(info);
+        if (codec.GetPixels(info, bitmap.GetPixels()) != SKCodecResult.Success)
+            return null;
+        context.CheckCancellation();
+        bitmap.SetImmutable();
+        return SKImage.FromBitmap(bitmap);
     }
 
     private static bool EncodedFormatMatchesMime(SKEncodedImageFormat format, string mimeType) =>
@@ -789,7 +813,7 @@ public sealed partial class SkiaRenderer : IRenderer, IPresentationRenderer
         Document document,
         FontResolutionOptions fontOptions,
         CancellationToken cancellationToken,
-        FontDirectoryCatalog? catalog) : IDisposable
+        FontDirectoryCatalog? catalog, AnalysisWork? analysis = null) : IDisposable
     {
         private int _nodeCount;
         private int _pathCharacters;
@@ -800,6 +824,8 @@ public sealed partial class SkiaRenderer : IRenderer, IPresentationRenderer
         private readonly HashSet<Node> _activeNodes = new(ReferenceEqualityComparer.Instance);
 
         public Document Document { get; } = document;
+        public AnalysisWork? Analysis { get; } = analysis;
+        public Action<SKImage>? OnAnalysisImage { get; init; }
         public CancellationToken CancellationToken { get; } = cancellationToken;
         public TokenService TokenService { get; } = new();
 
