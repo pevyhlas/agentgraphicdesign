@@ -231,4 +231,26 @@ this public MIT repository.
 
 **If no answer**: the reviewers stay as they are.
 
-## Your direction
+## To incorporate
+
+### Review the product and refresh the repository guides after experimental.20
+
+*2027-01-02 · owner · processing*
+
+**ID**: IN-7b6c1b35b9c5
+**Revision**: 1
+**Kind**: direction
+**Tags**: product-kit, documentation, release
+**Related**: [Artwork production](changes/048-artwork-production.md), [Product](product.md)
+
+**Answer**:
+> & I think we need to do full product kit run and also documents updates in repo so readme and guides are up to date and there is clean functionality described of what it is for and why to use it. Please do that after .20 has been released.
+
+**Answer date**: 2027-01-02
+**Answer source**: AgentGraphicDesign roadmap conversation, after the experimental.20 status check
+**Answer revision**: 1
+
+After publication and verification of experimental.20, open a separate Product-Kit change.
+Check the product, journeys, specifications, implementation and release evidence together.
+Update the README and guides with the intended audience, purpose, benefits, actual
+capabilities, tested CLI and MCP examples, limitations and supported platforms.

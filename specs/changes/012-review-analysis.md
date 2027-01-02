@@ -79,7 +79,7 @@ the owner (option A of 012/OD-S05-1), removed by the change 008 increment that a
   `--no-system-fonts`) into the sub-node bounds probe so the crop matches the shaped text, and
   surface the probe's bounds diagnostics (such as an unresolved typography token) on sub-node
   export. Both are pre-existing gaps found in the change 010 review and handed to this change.
-- [ ] PR-4: T009 CLI flags and the MCP cutover; T010 surface tests.
+- [ ] PR-4 (052-sheet-controls): T009 CLI flags and the MCP cutover; T010 surface tests.
 - [ ] PR-5: T011 contrast table and the analysis frame; T012 analysis fixtures and the work-bound
   fixture. PR-6: T013 `agd analyze` and `analyze_legibility`; T014 their tests.
 - [ ] PR-7: T015 gallery model and HTML; T016 strict-parse corpus. PR-8a: T017 `GalleryWriter`;
