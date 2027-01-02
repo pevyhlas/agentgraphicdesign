@@ -231,34 +231,6 @@ this public MIT repository.
 
 **If no answer**: the reviewers stay as they are.
 
-### Contrast after a subpixel shift
-
-*2027-01-02 · agent · open*
-
-**ID**: IN-7516d5d6518a
-**Revision**: 1
-**Kind**: escalation
-**Tags**: artwork, review, contrast
-**Blocks**: 053-vector-legibility T011
-**Related**: [Colour stability decision](changes/053-vector-legibility.md#colour-stability-decision), [D-26](decisions/D-26.md#legibility-analysis-core-over-rgbaimage)
-
-NEEDS_DECISION: A half-pixel shift changed a two-colour mark’s proposed contrast
-from 2.71:1 to 6.29:1. Which stability promise should apply?
-
-1. **sampled — Measure rendered pixels (Recommended)**: report the actual sampled
-   ratio per size and placement, disclose sensitivity to shifts and restrict ±1
-   to tested uniform-colour controls with stable peak opacity.
-2. **strict — Require proven stability**: retain the general ±1 requirement.
-   Return unsupported for contrast where it cannot be established, including
-   many gradients and mixed-colour groups. Keep coverage and safe-zone results.
-
-**If no answer**: keep D-26 unchanged and pause T011 before implementation.
-
-**Answer**:
-**Answer date**:
-**Answer source**:
-**Answer revision**:
-
 ## To incorporate
 
 ### Review the product and refresh the repository guides after experimental.20

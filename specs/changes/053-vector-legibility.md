@@ -1,35 +1,26 @@
 # Change: Measure coverage, contrast and safe zones for small vector artwork in Core
 
-**Opened**: 2027-01-02
-
-**Parts**: P1
-
-**Journeys**: J-01, J-02
-
+**Opened**: 2027-01-02 · **Parts**: P1 · **Journeys**: J-01, J-02
 **Tags**: artwork, review
-
 **Tier**: T3
-
 **Parent**: 012-review-analysis
 
 ## Intent
 
-An agent preparing an icon needs to know which part disappears against a chosen
-background. [#47](https://github.com/pevyhlas/agentgraphicdesign/pull/47) makes the
-pixels visible. Measure them by region before exposing a command or building the
-[platform assets](048-artwork-production.md#outcome-checkpoint).
+Measure which parts of an icon disappear against a chosen background before
+building [platform assets](048-artwork-production.md#outcome-checkpoint).
 
 ## Spec edits
 
 | Level | ID | Edit | Note |
 |-------|----|------|------|
-| L2 | P1.B-15, P1.B-16, Q-01–03 | Add in-process guarantees with implementation | Keep isolated crops and session font policy |
-| L1 | D-26, D-27 | none | S05a only; preserve S05b and gallery budgets |
+| L2 | P1.B-15, P1.B-16 | Add guarantees with implementation | Keep crop and font policy |
+| L1 | D-26 | IN-7516d5d6518a r1: sampled contrast | S05a only; preserve D-27 limits |
 
 ## Bounds
 
 - C-01, C-03, C-04: .NET Core owns measurements, Skia rasterizes. Reuse licensed fixtures.
-- Q-01, Q-02: conflict on D-26 colour stability; [owner decision](../inbox.md#contrast-after-a-subpixel-shift).
+- Q-01, Q-02: per-platform results disclose sensitivity to subpixel shifts.
 - C-06, C-10, Q-03, Q-04: bound inspected reads, snapshots, work and results; no writes or host paths.
 - C-08, C-09: synthetic vectors only. No format, manifest or tool cutover.
 - C-11, Q-05: Linux x64 evidence. Keep D-26's off-profile read deviation and the D-28 gate.
@@ -40,8 +31,7 @@ pixels visible. Measure them by region before exposing a command or building the
 Baseline `063cb08`. **New wording** for 012 PR-5 T011/T012 and the S05a part of
 [012 A3](012-review-analysis.md#acceptance) (AC-10–15 as a group). Individual text
 is unavailable. [IN-fd48d02323fc r1](013-brand-workflow-uptake.md#missing-acceptance-text-for-s04-and-s05)
-requires fresh design review. The delivered-raster helper has no region identities.
-Keep that path and semantic capture comparisons unchanged.
+requires design review. Preserve raster checks and semantic capture comparisons.
 
 [D-26](../decisions/D-26.md#legibility-analysis-core-over-rgbaimage), 012/D8–11,
 D18, D24–28: use the review reader, one inspected session and one lossless builder
@@ -63,22 +53,17 @@ placeholder or using a host typeface. Report `unsupported` with the affected nod
 and no measurements for the reference. Never fetch images. Propagate cancellation
 and limit errors. Preserve ordinary exports and sheets.
 
-Coverage sums the owner's region-alone alpha. Use four-neighbour owner pairs.
-Core samples are owned and at least 75% of peak region-alone alpha. Average straight
-RGB equally over exclusive core samples. Composite at the region peak over each
-ground, rounding once to a byte. Otherwise use actual artwork RGB over owned core
-samples and peak artwork alpha there; report overlap and skip ground enforcement.
+Use D-26 ownership, coverage, core means, overlap and four-neighbour pairs.
+Composite over each ground, rounding once to a byte. Report `placementSensitive: true`.
 Report missing colour or ownership as unsupported, retaining measured zero coverage.
-Use literal linear-light values for all 256 bytes. Compare unrounded ratios; report
-six decimals, ties away from zero. Always report adjacent ratios; only check them
-when requested. Check the square safe zone at pixel centres, including the boundary
-as safe, on complete artwork only ([D-24](../decisions/D-24.md)).
+Use D-26's literal table, unrounded comparisons and rounding rule with six decimals.
+Always report adjacent ratios; enforce on request. Test the square safe zone at
+pixel centres on artwork only, boundary safe ([D-24](../decisions/D-24.md)).
 
-Keep algorithm and sorted checks, input digest, relative path or null, effective
-settings, sizes, region IDs, measured values, bases, step status, ordered diagnostics
-and findings. Use D-26 outcome precedence. Bound diagnostic retention to 64 plus
-notice per call; never duplicate messages across tiles. Only completed steps have
-measurements. Leave CLI/MCP, gallery, topology, widths and their evidence in 012.
+Use D-26 identity, digest, path and outcome precedence. Include settings, IDs,
+sizes, colour bases, steps, findings and measurements for completed steps only.
+Retain 64 ordered diagnostics plus notice per call, deduplicated across tiles.
+Leave CLI/MCP, gallery, topology, widths and their evidence in 012.
 
 ### Work accounting
 
@@ -96,11 +81,9 @@ and exclusivity visits, P coverage/colour visits, 2P neighbour checks, P if safe
 zone requested, and G×(1 + 2R + R×(R−1)/2) colour and comparison units. These count
 logical operations. Existing renderer, node and text limits still apply.
 
-Additionally share one analysis text allowance of 64,000,000 units across crop
-measurement, whole artwork and every mask and size. Before each shaping request
-charge its UTF-16 length plus 64 for the call, including wrap candidates, empty
-and final lines. Exhaustion raises `RESOURCE_LIMIT` without partial output.
-Keep this renderer guard distinct from the analysis step budget.
+Share 64,000,000 text units across crop measurement, artwork and all masks and sizes.
+Before shaping each wrap candidate or final line (even empty), charge UTF-16 length
+plus 64. Exceeding this separate guard raises `RESOURCE_LIMIT` without partial output.
 
 ## Tasks
 
@@ -118,8 +101,9 @@ Keep this renderer guard distinct from the analysis step budget.
   1:1, 21:1, threshold rounding, translucent plateau, 75% boundary, two-colour mean,
   corner-only contact and overlapping cores. Measure edge and centre samples and
   record the contrast margin of a synthetic anti-aliased badge and failing control.
-  Repeat the [shifted bars](https://github.com/pevyhlas/agentgraphicdesign/pull/48#issuecomment-8315831203)
-  and single-colour controls independently under the owner-selected contract.
+  Reproduce [shifted bars](https://github.com/pevyhlas/agentgraphicdesign/pull/48#issuecomment-8315831203)
+  independently: 170→255, 3:1 reversal and disclosure. Check ±1 for uniform
+  controls with stable peak opacity.
   Anchor weight 400 with bundled Inter and the checked OFL Noto Sans fallback.
 - A3, D-24/D-26: independently count at, inside and outside the circle at 127/128
   with opaque canvas, and reject non-square requests. Check identity, ordering,
@@ -144,8 +128,6 @@ in the timed child and test exact and one-over charges, including crop work.
 
 ## Acceptance
 
-<!-- Result: NOT_RUN, PASS, FAIL, BLOCKED or NOT_APPLICABLE; evidence in Check or below. -->
-
 | Item | Proves | Check | Attempts | Result |
 |------|--------|-------|----------|--------|
 | A1 | P1.B-15, Q-02 | Ownership and coverage controls | 0 | NOT_RUN |
@@ -156,20 +138,7 @@ in the timed child and test exact and one-over charges, including crop work.
 ## State
 
 **Step**: approach
-**Waiting on**: owner: T011
-**Next**: Resolve IN-7516d5d6518a r1, then review the whole design correction on
-`053-vector-legibility` ([#48](https://github.com/pevyhlas/agentgraphicdesign/pull/48))
-before implementation. Initial [review](https://github.com/pevyhlas/agentgraphicdesign/pull/48#issuecomment-8315831203):
-three blockers, zero correction rounds submitted of three. No holds. Standing
-authority through .20 per 048; all gates apply. No release or operations change.
-
-### Colour stability decision
-
-The proposed mean conflicts with D-26's ±1 channel promise. A half-pixel shift
-of two bars changed the mean from 170 to 255 and reversed the 3:1 result.
-Skia and the same cutoff lose the narrow bar even with accurate colour conversion.
-Recommend measuring each delivered raster, stating the limitation and testing ±1
-on uniform controls with stable peak opacity. Alternatively withhold scores unless
-stability is established. This reduces useful coverage of gradients and groups.
-No relaxation is assumed.
-<!-- Verdicts live in publisher-authored PR reviews, never in this record (workflows/review.md). -->
+**Waiting on**: independent design review
+**Next**: Review correction 1 of 3 for the three [blockers](https://github.com/pevyhlas/agentgraphicdesign/pull/48#issuecomment-8315831203)
+before T011 on `053-vector-legibility`. No holds. Standing authority through .20
+per 048; all gates apply. No release or operations change.

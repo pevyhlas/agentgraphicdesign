@@ -7,7 +7,7 @@
 Let agents and maintainers review small artwork under controlled conditions and with numbers:
 comparison sheets of assets by conditions (size, background, integer nearest zoom, labels), a
 static gallery a command regenerates and a browser reloads from `file://` (no server, no
-watching), and legibility analysis (coverage, anti-aliasing-robust contrast, topology against a
+watching), and legibility analysis (coverage, contrast at each size and placement, topology against a
 large reference, minimum stroke and gap widths in output pixels) with configurable findings. A
 consumer project did this with image scripts, a restarted local web server and judgement by eye.
 Slice S05 of change 013; implements D-26 and depends on 007 and 010, whose token copy its shared
