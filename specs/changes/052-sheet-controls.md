@@ -48,7 +48,10 @@ portion of A4 (AC-21). Individual historical wording is unavailable.
 T009, [D-26 references](../decisions/D-26.md#references-and-boundaries) and
 [matrix](../decisions/D-26.md#contact-sheet-matrix): CLI accepts a path with optional
 last `#` and canonical GUID. MCP requires `refs` of closed `{document,nodeId?,label?}`
-objects. Reject `paths` even alongside `refs`. Keep SDK defaults. Both expose gap,
+objects. Reject `paths` even alongside `refs`. CLI `--label` binds in occurrence
+order, one per reference when supplied, including repeats. Reject mismatched counts.
+`--labels` controls display independently of these captions and condition labels.
+Keep SDK defaults. Both expose gap,
 sheet colour, labels and font policy. No conditions retains the existing grid.
 
 Use repeated CLI `--condition` JSON objects or MCP `conditions` with required `size`
@@ -56,7 +59,9 @@ Use repeated CLI `--condition` JSON objects or MCP `conditions` with required `s
 Alternatively expand `--sizes`, `--backgrounds`, `--zoom` (MCP arrays and integer)
 in size-major order, defaulting omitted axes to fit, source ground and 1. CLI lists
 split on commas outside CSS functions; `null` selects source. Reject empty lists,
-mixed forms, matrix columns and transpose without conditions. Keep cell 128 for fit,
+mixed forms, matrix columns and transpose without conditions. Bound each axis and
+check the product against 32 conditions and 256 cells before expanding any pairs,
+opening files or rendering. Keep cell 128 for fit,
 gap 8, sheet `#f4f4f5`, labels off and system fonts on by default.
 
 Use the shared reference reader and one inspected session, including non-strict
@@ -64,7 +69,8 @@ measurement and legacy labels. Matrix captions use only bundled Inter. Measure
 D-10 node viewports on read-only isolated probes with tokens, retaining just bounds
 and diagnostics. Plan before drawing. Group equal source and crop visits, even when
 separated by other references, keeping at most one snapshot live and preserving map
-and diagnostic order. Avoid opening documents through the store. Matrix results
+and diagnostic order. CLI must work without constructing a document store, including
+inside read-only projects. MCP confines paths and reads without store lookups. Matrix results
 include normalized conditions, reference indices, relative POSIX paths (null outside
 the base), exact byte digests, node IDs, placement, raster dimensions, zoom, bounded
 diagnostics and PNG metadata. Preserve legacy whole-document output goldens.
@@ -86,14 +92,19 @@ opaque and checker grounds and exact magnification. Include tokenized non-square
 Vary each caption independently on light and dark sheets; require pixel changes only
 in its band half. Directory Inter Bold at weight 400 must change the text tile while
 both matrix captions remain identical.
+Compare two differently labelled occurrences of the same input on installed CLI and
+MCP. Verify both captions in the map and PNG without renaming the document.
 
 Check at and over 64 matrix and 256 grid references, 32 conditions, 256 cells,
 2048 inline pixels per side before rasterization, 16 MiB per file, 64 MiB total
 including fonts and 256 directory entries. Preserve the 257-reference refusal.
 Count opens, copies, loads, renders and disposal. Test missing and strict fonts,
 ordered skip and bounds notes, duplicates, malformed inputs, native assets, escapes,
-links and special files on admitted profiles. Compare input and prior output bytes
-after refusal and cancellation. Verify CLI JSON and exits, MCP schema, image and
+links and special files on admitted profiles. Refuse an oversized shorthand product
+on both surfaces with `RESOURCE_LIMIT`, no pairs constructed and no reads or renders.
+Run installed CLI from a read-only input tree with a writable destination. Compare
+directory entries and bytes: only the requested PNG changes on success, no store,
+staging residue or other changes on refusal or cancellation. Verify CLI JSON and exits, MCP schema, image and
 matching structured and text results, errors and discovery from a clean archive.
 
 ## Acceptance
@@ -108,8 +119,10 @@ matching structured and text results, errors and discovery from a clean archive.
 ## State
 
 **Step**: approach
-**Waiting on**: fresh independent design review
-**Next**: Review the restated checks before implementation on `052-sheet-controls`.
-Standing authority through .20 per 048. No holds or corrections. Code, security,
+**Waiting on**: independent design re-review
+**Next**: Recheck ordered captions, bounded expansion and store-free CLI on
+`052-sheet-controls` ([#47](https://github.com/pevyhlas/agentgraphicdesign/pull/47)).
+Standing authority through .20 per 048. No holds. Design correction 1 of 3 after
+three medium findings on `1930943`; no implementation attempts. Code, security,
 architecture, tests and spec-fit apply. No release, CI, packaging or platform change.
 <!-- Verdicts live in publisher-authored PR reviews, never in this record (workflows/review.md). -->
