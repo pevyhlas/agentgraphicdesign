@@ -1,0 +1,1 @@
+- 2027-01-02 053-vector-legibility: Measure icon coverage, contrast and safe zones — P1, D-26 — Core delivered; public tools in 012 — #48 · **Tags**: artwork, review
