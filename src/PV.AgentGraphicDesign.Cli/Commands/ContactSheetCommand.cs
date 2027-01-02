@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using PV.AgentGraphicDesign.Cli.Infrastructure;
 using PV.AgentGraphicDesign.Cli.Output;
 using PV.AgentGraphicDesign.Core;
@@ -160,10 +161,18 @@ public sealed class ContactSheetCommand : AsyncCommand<ContactSheetCommand.Setti
             var outputPath = PlatformPaths.FullPath(settings.Output);
             var result = await _sheets.RenderAsync(refs, options, conditions, settings.Transpose,
                 Environment.CurrentDirectory, outputPath, ct);
+            var json = format == OutputFormat.Json
+                ? AgentOutput.PrepareBoundedSuccess(result.Report, ReviewSheets.MaxReportBytes) : null;
             ct.ThrowIfCancellationRequested();
             Publish(outputPath, result.Png, ct);
-            AgentOutput.WriteSuccess($"Contact sheet with {refs.Length} reference(s) written to: {Spectre.Console.Markup.Escape(settings.Output)}",
-                format, result.Report);
+            if (json is not null)
+                Console.WriteLine(json);
+            else
+            {
+                WriteDiagnostics(result.Report);
+                AgentOutput.WriteSuccess($"Contact sheet with {refs.Length} reference(s) written to: {Spectre.Console.Markup.Escape(settings.Output)}",
+                    format);
+            }
             return ExitCodes.Success;
         }
         catch (DocumentEngineException ex)
@@ -182,6 +191,33 @@ public sealed class ContactSheetCommand : AsyncCommand<ContactSheetCommand.Setti
         finally
         {
             Console.CancelKeyPress -= Interrupt;
+        }
+    }
+
+    private static void WriteDiagnostics(JsonObject report)
+    {
+        // Follow the bounded map in reference order, then cell order, even after transpose.
+        var remaining = 64;
+        foreach (var section in new[] { "refs", "cells" })
+        {
+            if (report[section] is not JsonArray entries)
+                continue;
+            for (var i = 0; i < entries.Count; i++)
+            {
+                if (entries[i]?["diagnostics"] is not JsonArray notes)
+                    continue;
+                foreach (var note in notes)
+                {
+                    if (remaining-- == 0)
+                    {
+                        AgentOutput.WriteDiagnostic(RenderDiagnosticCodes.DiagnosticsTruncated,
+                            "Showing the first 64 sheet diagnostics. Use -f json for the full map.", OutputFormat.Text);
+                        return;
+                    }
+                    AgentOutput.WriteDiagnostic(note!["code"]!.GetValue<string>(),
+                        $"{section}[{i}]: {note["message"]!.GetValue<string>()}", OutputFormat.Text);
+                }
+            }
         }
     }
 

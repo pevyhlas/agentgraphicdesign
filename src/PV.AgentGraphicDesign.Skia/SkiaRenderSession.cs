@@ -9,11 +9,15 @@ namespace PV.AgentGraphicDesign.Skia;
 internal sealed class SkiaRenderSession : ISheetSession
 {
     private readonly FontDirectoryCatalog _catalog;
+    private readonly Action? _onRender;
     private bool _disposed;
 
     internal SkiaRenderSession(InspectedFontSet fonts, CancellationToken cancellationToken,
-        Func<string, SKTypeface?>? loadTypeface = null) =>
+        Func<string, SKTypeface?>? loadTypeface = null, Action? onRender = null)
+    {
         _catalog = FontDirectoryCatalog.FromInspected(fonts, cancellationToken, loadTypeface);
+        _onRender = onRender;
+    }
 
     public RenderResult Render(Document document, RenderOptions options, CancellationToken cancellationToken = default)
     {
@@ -22,6 +26,7 @@ internal sealed class SkiaRenderSession : ISheetSession
         ArgumentNullException.ThrowIfNull(options.FontDirectories);
         if (options.FontDirectories.Count != 0)
             throw new ArgumentException("Session renders cannot supply FontDirectories", nameof(options));
+        _onRender?.Invoke();
         return SkiaRenderer.RenderCore(document, options, cancellationToken, _catalog);
     }
 

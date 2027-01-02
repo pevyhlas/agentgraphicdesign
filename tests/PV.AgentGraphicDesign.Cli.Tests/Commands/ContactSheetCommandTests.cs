@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using Xunit;
 
@@ -37,6 +38,84 @@ public class ContactSheetCommandTests : CommandTestBase
             "contact-sheet", "a.agd.json", "missing.agd.json", "-o", "sheet.png");
 
         Assert.NotEqual(0, exitCode);
+    }
+
+    [Fact]
+    public void ContactSheet_RefusesOutputUnderInputFontDirectoryBeforeChangingIt()
+    {
+        var input = CreateTestDocument("mark", 64, 64);
+        var fonts = Directory.CreateDirectory(Path.Combine(TestDir, "fonts")).FullName;
+        var files = Enumerable.Range(0, 256).Select(i => Path.Combine(fonts, $"{i:D3}.txt")).ToArray();
+        foreach (var file in files)
+            File.WriteAllText(file, "prior");
+        foreach (var output in new[] { "fonts/sheet.png", "fonts/sub/sheet.png", "fonts/000.txt" })
+        {
+            var result = RunCommand("contact-sheet", input, "--font-dir", "./fonts", "-o", output, "-f", "json");
+            Assert.Equal(4, result.ExitCode);
+            Assert.Equal("INVALID_ARGUMENTS", JsonElement.Parse(result.Output).GetProperty("error").GetProperty("code").GetString());
+            Assert.Equal(files, Directory.GetFileSystemEntries(fonts).Order(StringComparer.Ordinal));
+            Assert.All(files, f => Assert.Equal("prior", File.ReadAllText(f)));
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ContactSheet_DefaultTextShowsBoundsThenFontNotes(bool matrix)
+    {
+        var id = WriteTextFixture(1);
+        string[] options = matrix ? ["--sizes", "native"] : [];
+        var result = RunCommand(["contact-sheet", $"text.json#{id}", "--no-system-fonts", .. options, "-o", "sheet.png"]);
+        Assert.Equal(0, result.ExitCode);
+        var bounds = result.Output.IndexOf("BOUNDS_DIAGNOSTIC", StringComparison.Ordinal);
+        Assert.True(bounds >= 0 && result.Output.IndexOf("FONT_SUBSTITUTED", StringComparison.Ordinal) > bounds, result.Output);
+    }
+
+    [Fact]
+    public void ContactSheet_IndentationCountsBeforeReplacingPng()
+    {
+        WriteTextFixture(64);
+        string[] Args(int sizes) => ["contact-sheet", .. Enumerable.Repeat("text.json", 8),
+            "--no-system-fonts", "--sizes", string.Join(',', Enumerable.Repeat("8", sizes)), "-o", "sheet.png"];
+        var small = RunCommand([.. Args(27), "-f", "json"]);
+        Assert.Equal(0, small.ExitCode);
+        var data = JsonElement.Parse(small.Output).GetProperty("data");
+        Assert.Equal(64, data.GetProperty("cells")[0].GetProperty("diagnostics").GetArrayLength());
+        Assert.InRange(Encoding.UTF8.GetByteCount(data.GetRawText()), 3_500_000, 4 * 1024 * 1024);
+        var prior = File.ReadAllBytes(Path.Combine(TestDir, "sheet.png"));
+        var large = RunCommand([.. Args(32), "-f", "json"]);
+        Assert.Equal(1, large.ExitCode);
+        Assert.Equal("OUTPUT_TOO_LARGE", JsonElement.Parse(large.Output).GetProperty("error").GetProperty("code").GetString());
+        Assert.Equal(prior, File.ReadAllBytes(Path.Combine(TestDir, "sheet.png")));
+        // The same compact map fits; text mode prints a bounded summary.
+        var text = RunCommand(Args(32));
+        Assert.Equal(0, text.ExitCode);
+        Assert.Equal(64, text.Output.Split("FONT_SUBSTITUTED").Length - 1);
+        Assert.Contains("DIAGNOSTICS_TRUNCATED", text.Output);
+    }
+
+    private Guid WriteTextFixture(int count)
+    {
+        var children = Enumerable.Range(0, count).Select(i => new
+        {
+            type = "text",
+            id = Guid.NewGuid(),
+            order = $"a{i:D2}1",
+            text = "A",
+            fontSize = 24,
+            fontFamily = new string('M', 110) + $"{i:D2}",
+            typographyTokenRef = count == 1 ? "{absent}" : null
+        }).ToArray();
+        File.WriteAllBytes(Path.Combine(TestDir, "text.json"), JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            version = 1,
+            id = Guid.NewGuid(),
+            name = "mark",
+            revn = 1,
+            canvas = new { width = 64, height = 64 },
+            root = new { type = "frame", id = Guid.NewGuid(), width = 64, height = 64, children }
+        }));
+        return children[0].id;
     }
 
     [Fact]

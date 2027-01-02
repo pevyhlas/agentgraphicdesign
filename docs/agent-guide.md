@@ -1224,8 +1224,12 @@ The matrix map includes exact source SHA-256 values, relative paths (null outsid
 the working directory), normalized conditions, diagnostics and cell and image boxes.
 Use the CLI for sheets larger than MCP's 2048 px per side. Limits: 64 matrix inputs,
 32 conditions, 256 cells or grid inputs, 8192 px per side, 64 million pixels,
-256 Unicode scalars per explicit caption and 4 MiB of map data. CLI sheets work
-from read-only projects when the output directory is writable.
+256 Unicode scalars per explicit caption and 4 MiB of UTF-8 map data
+(including CLI JSON indentation, excluding transport envelopes). In text mode, the CLI prints
+up to 64 diagnostics from the map, then a truncation notice if needed. Use
+`-f json` to read all reported notes. CLI sheets work
+from read-only projects when the output directory is writable. Save the PNG
+outside the input font directories.
 
 Use trusted, quiescent local files. Vector documents are limited to 16 MiB each;
 distinct documents plus counted font files to 64 MiB. Up to 16 font directories,

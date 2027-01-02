@@ -16,7 +16,14 @@ internal interface IReferenceReader
         string baseDirectory, CancellationToken ct = default);
 }
 
-internal sealed record CapturedDocument(Document Document, string FullPath, string? OutputPath, string Sha256, long Bytes);
+internal sealed record CapturedDocument(Document Document, string FullPath, string? OutputPath, string Sha256,
+    ReadOnlyMemory<byte> SourceBytes)
+{
+    internal long Bytes => SourceBytes.Length;
+
+    // Reparse the same bounded capture: the persistence writer rounds doubles to four places.
+    internal Document Snapshot() => DocumentSerializer.Deserialize(SourceBytes.Span)!;
+}
 internal sealed record ResolvedReference(AssetReference Reference, CapturedDocument Source);
 internal sealed record ReferenceInputs(ImmutableArray<ResolvedReference> References, InspectedFontSet Fonts, long CountedBytes);
 
@@ -114,7 +121,7 @@ internal sealed class ReferenceReader : IReferenceReader
                 if (!parsed.Success)
                     throw new DocumentEngineException(EngineErrors.ParseError, "Invalid review document JSON");
                 captured.Add(path, new CapturedDocument(parsed.Document!, path, RelativePath(baseDirectory, path),
-                    Convert.ToHexStringLower(SHA256.HashData(bytes)), bytes.LongLength));
+                    Convert.ToHexStringLower(SHA256.HashData(bytes)), bytes));
             }
             return new ReferenceInputs(references.Select((reference, index) => new ResolvedReference(reference, captured[paths[index]])).ToImmutableArray(), fonts, total);
         }

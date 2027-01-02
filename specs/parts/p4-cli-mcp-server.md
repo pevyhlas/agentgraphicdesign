@@ -69,9 +69,11 @@ PNG legibility advisories permit export including the offline gallery.
   files it names; there are no sessions or unsaved edits. Enforced by: owner review.
 
 P4.B-01, P4.B-02, P4.B-03: [contact sheets](../../docs/agent-guide.md#compare-vector-marks)
-accept vector references and optional matrix conditions. The CLI writes a staged PNG
-without constructing a store. MCP accepts closed `refs` instead of `paths` and enforces
-2048 px per side before drawing. Both cap the map at 4 MiB. Test: `ContactSheetCommandTests`,
+accept vector references and optional matrix conditions. The CLI stages its PNG
+outside the inputs. MCP accepts closed `refs` instead of `paths` and checks the
+[inline limit](../decisions/D-26.md#contact-sheet-matrix) before drawing.
+Both cap the UTF-8 map at 4 MiB, including any CLI JSON indentation.
+The CLI also reports map diagnostics in text mode. Test: `ContactSheetCommandTests`,
 `ProtocolTests.ContactSheet_ClosedReferencesAndConditionsThroughStdio`.
 
 ### agd CLI

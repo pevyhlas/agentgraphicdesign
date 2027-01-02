@@ -105,7 +105,8 @@ Tests: `RuntimeReviewTests`, `PngRgbaVerifierTests`.
 - The [sheet operation](../../../docs/agent-guide.md#compare-vector-marks) shares one inspected
   session for crops, renders and grid labels. Measure isolated nodes on borrowed geometry,
   plan before rasterization and group identical crops for one private snapshot per group.
-  Preserve occurrence order in the result. Check shorthand products before expansion.
+  Preserve the captured numeric precision and occurrence order in the result.
+  Check shorthand products before expansion.
   Tests: `ReviewSheetTests`, `ReviewInputTests`, `LegacyContactSheetCharacterizationTests`.
 
 - Raster document colors use Core's CSS RGBA parser, including `#rgba` and `#rrggbbaa`;

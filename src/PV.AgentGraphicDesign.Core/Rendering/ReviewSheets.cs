@@ -18,7 +18,7 @@ internal interface ISheetSession : IRenderSession
 }
 
 /// <summary>One read and one sequential session per call. No document store.</summary>
-internal sealed class ReviewSheets(IRenderer renderer, IReferenceReader? reader = null, Func<Document, Document>? copy = null)
+internal sealed class ReviewSheets(IRenderer renderer, IReferenceReader? reader = null, Action? onCopy = null)
 {
     internal const int InlineLimit = 2048;
     private const int MaxOutputBytes = 64 * 1024 * 1024;
@@ -46,6 +46,7 @@ internal sealed class ReviewSheets(IRenderer renderer, IReferenceReader? reader 
         if (destination is not null)
         {
             if (inputs.References.Any(r => AssetPaths.Overlaps(destination, r.Source.FullPath)) ||
+                inputs.Fonts.Directories.Any(directory => AssetPaths.Overlaps(destination, directory)) ||
                 inputs.Fonts.Entries.Any(e => AssetPaths.Overlaps(destination, e.Path)))
                 throw SheetConditions.Invalid("The output must be separate from sheet inputs");
             if (PlatformProfile.Current.GateAdmits(PlatformCapability.AssetPipeline))
@@ -55,7 +56,7 @@ internal sealed class ReviewSheets(IRenderer renderer, IReferenceReader? reader 
         if (session is not ISheetSession sheets)
             throw new DocumentEngineException("RENDER_FAILED", "Renderer lacks sheet support");
         options = options with { FontDirectories = [] };
-        var views = new SheetViews(inputs, sheets, options.FontPolicy, copy, ct);
+        var views = new SheetViews(inputs, sheets, options.FontPolicy, onCopy, ct);
         byte[] png;
         JsonObject report;
         if (grid is not null)
@@ -197,7 +198,7 @@ internal sealed class ReviewSheets(IRenderer renderer, IReferenceReader? reader 
 internal sealed class SheetViews
 {
     private readonly ReferenceInputs _inputs;
-    private readonly Func<Document, Document>? _copy;
+    private readonly Action? _onCopy;
     private readonly CancellationToken _ct;
     private readonly int[] _first;
     private int _current = -1;
@@ -207,10 +208,10 @@ internal sealed class SheetViews
     internal int[] Order { get; }
 
     internal SheetViews(ReferenceInputs inputs, ISheetSession session, FontPolicy policy,
-        Func<Document, Document>? copy, CancellationToken ct)
+        Action? onCopy, CancellationToken ct)
     {
         _inputs = inputs;
-        _copy = copy;
+        _onCopy = onCopy;
         _ct = ct;
         var refs = inputs.References;
         References = new SheetReference[refs.Length];
@@ -258,7 +259,12 @@ internal sealed class SheetViews
         _snapshot = null;
         var item = _inputs.References[first];
         var id = item.Reference.NodeId;
-        var builder = new TransientDocumentBuilder((_, _, _, _) => Measurements[first], _copy);
+        var builder = new TransientDocumentBuilder((_, _, _, _) => Measurements[first], _ =>
+        {
+            var snapshot = item.Source.Snapshot();
+            _onCopy?.Invoke();
+            return snapshot;
+        });
         _snapshot = builder.Build(item.Source.Document, id, id is null ? TransientCrop.Canvas : TransientCrop.Ink,
             cancellationToken: _ct).Document;
         _current = first;

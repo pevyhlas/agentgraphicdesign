@@ -19,7 +19,8 @@ full `agd --version` string when reporting a problem.
   CLI sheets no longer construct a document store. Both tools now inspect inputs on
   admitted profiles, reject native assets, links and special files there, and limit
   distinct document and counted font bytes to 64 MiB combined. Inspected font
-  directories allow 256 immediate entries each. Sheet reports are limited to 4 MiB.
+  directories allow 256 immediate entries each. Sheet maps are limited to 4 MiB
+  of UTF-8 JSON including CLI indentation. Save sheets outside input font directories.
 
 - Experimental.18: [animate shared illustrations](docs/agent-guide.md#animate-shared-illustrations).
   Adjust a selected region on a still or cel and compare exposure starts, durations

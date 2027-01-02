@@ -33,6 +33,48 @@ public sealed class ReviewSheetTests : IDisposable
 
     public void Dispose() => Directory.Delete(_root, true);
 
+    [Theory]
+    [InlineData(false, 64)]
+    [InlineData(true, 100.12345)]
+    public async Task RawFractionalGeometryMatchesDirectRendering(bool matrix, double width)
+    {
+        // Avoid the persistence writer: it quantizes these source values to four places.
+        var raw = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            version = 1,
+            id = _doc.Id,
+            name = "raw",
+            revn = 1,
+            canvas = new { width, height = 64 },
+            root = new
+            {
+                type = "frame",
+                id = _doc.Root.Id,
+                width,
+                height = 64,
+                children = new[] { new {
+                    type = "rectangle", id = _node, width = 100000, height = 64,
+                    transform = new { scaleX = 0.00004 }, style = new { fill = new { color = "#ff0000" } }
+                } }
+            }
+        });
+        var path = Path.Combine(_root, "input");
+        await File.WriteAllBytesAsync(path, raw);
+        var renderer = new SkiaRenderer();
+        var direct = renderer.Render(DocumentSerializer.Deserialize(raw)!,
+            new RenderOptions { Format = RenderFormat.Png, Background = "#ffffff" });
+        var sheet = await new ReviewSheets(renderer).RenderAsync([new("input")],
+            new() { Gap = 0, CellSize = 64, Background = "#ffffff" },
+            matrix ? [new(SheetSize.Native)] : null, false, _root, null, default);
+        if (matrix)
+            Assert.Equal(width, sheet.Report["refs"]![0]!["width"]!.GetValue<double>());
+        using var expected = SKBitmap.Decode(direct.Data);
+        using var actual = SKBitmap.Decode(sheet.Png);
+        Assert.Equal(256, actual.Pixels.Count(pixel => pixel == SKColors.Red));
+        Assert.Equal(expected.Pixels, actual.Pixels);
+        Assert.Equal(raw, await File.ReadAllBytesAsync(path));
+    }
+
     [Fact]
     public void MapCapCountsTheSerializedBytesIncludingEscapes()
     {
@@ -129,15 +171,12 @@ public sealed class ReviewSheetTests : IDisposable
             opens++;
             return File.OpenRead(p);
         });
-        var service = new ReviewSheets(renderer, reader, d =>
-        {
-            copies++;
-            return DocumentSerializer.Deserialize(DocumentSerializer.Serialize(d))!;
-        });
+        var service = new ReviewSheets(renderer, reader, () => copies++);
         var args = new AssetReference[] { new("input", _node, "one"), new("input"), new("./input", _node, "three") };
         var result = await service.RenderAsync(args, new() { Labels = true, FontDirectories = [BoldDirectory()] },
             matrix ? [new(SheetSize.Native), new(SheetSize.Edge, 16)] : null, matrix, _root, null, default);
         Assert.Equal((1, 2, 1, 1), (opens, copies, renderer.Sessions, renderer.Loads));
+        Assert.Equal(matrix ? 6 : 3, renderer.Renders);
         Assert.Throws<ObjectDisposedException>(() => renderer.Session!.Render(_doc, new RenderOptions()));
         var cells = result.Report["cells"]!.AsArray();
         Assert.Equal(matrix ? 6 : 3, cells.Count);
@@ -163,23 +202,25 @@ public sealed class ReviewSheetTests : IDisposable
         int copies = 0;
         using var cts = new CancellationTokenSource();
         var renderer = new TrackingRenderer();
-        var service = new ReviewSheets(renderer, copy: d =>
+        var service = new ReviewSheets(renderer, onCopy: () =>
         {
             if (++copies == 2) cts.Cancel();
-            return DocumentSerializer.Deserialize(DocumentSerializer.Serialize(d))!;
         });
         Task<SheetOutput> Run(int gap) => service.RenderAsync([new("input", _node)], new() { Gap = gap },
             [new(SheetSize.Edge, 2047)], false, _root, null, cts.Token);
         Assert.Equal(EngineErrors.InvalidDimensions, (await Assert.ThrowsAsync<DocumentEngineException>(() => Run(1))).Code);
         Assert.Equal(0, copies);
+        Assert.Equal(0, renderer.Renders);
         Assert.Throws<ObjectDisposedException>(() => renderer.Session!.Render(_doc, new RenderOptions()));
         var limit = await service.RenderAsync([new("input", _node)], new() { Gap = 0 },
             [new(SheetSize.Edge, 2048)], false, _root, null, default);
         Assert.Equal(2048, limit.Report["width"]!.GetValue<int>());
+        Assert.Equal(1, renderer.Renders);
         var cancelled = await Assert.ThrowsAsync<OperationCanceledException>(() => Run(0));
         Assert.Equal(cts.Token, cancelled.CancellationToken);
         Assert.Throws<ObjectDisposedException>(() => renderer.Session!.Render(_doc, new RenderOptions()));
         Assert.Equal(2, copies);
+        Assert.Equal(1, renderer.Renders);
         Assert.Single(Directory.EnumerateFileSystemEntries(_root));
     }
 
@@ -249,6 +290,7 @@ public sealed class ReviewSheetTests : IDisposable
     private sealed class TrackingRenderer : IRenderer
     {
         public int Loads { get; private set; }
+        public int Renders { get; private set; }
         public int Sessions { get; private set; }
         public SkiaRenderSession? Session { get; private set; }
         public RenderResult Render(Document document, RenderOptions options) => throw new InvalidOperationException();
@@ -259,7 +301,7 @@ public sealed class ReviewSheetTests : IDisposable
             {
                 Loads++;
                 return SKTypeface.FromFile(path);
-            });
+            }, () => Renders++);
         }
     }
 }
