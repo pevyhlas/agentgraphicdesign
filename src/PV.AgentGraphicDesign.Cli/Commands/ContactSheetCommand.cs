@@ -211,7 +211,8 @@ public sealed class ContactSheetCommand : AsyncCommand<ContactSheetCommand.Setti
                     if (remaining-- == 0)
                     {
                         AgentOutput.WriteDiagnostic(RenderDiagnosticCodes.DiagnosticsTruncated,
-                            "Showing the first 64 sheet diagnostics. Use -f json for the full map.", OutputFormat.Text);
+                            "Showing the first 64 sheet diagnostics. Use -f json. Split inputs or conditions if the map exceeds 4 MiB.",
+                            OutputFormat.Text);
                         return;
                     }
                     AgentOutput.WriteDiagnostic(note!["code"]!.GetValue<string>(),

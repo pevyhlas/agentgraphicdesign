@@ -34,6 +34,46 @@ public sealed class ReviewSheetTests : IDisposable
     public void Dispose() => Directory.Delete(_root, true);
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RepeatedNodeChecksFamilyLimitBeforeOpeningSession(bool token)
+    {
+        var input = Path.Combine(_root, "input");
+        var output = Path.Combine(_root, "prior.png");
+        var refs = new AssetReference[] { new("input", _node), new("./input", _node) };
+        var family = new string('M', DocumentLimits.MaxFontFamilyLength);
+        _doc.Root.Children.Clear();
+        _doc.Root.Children.Add(new TextNode
+        {
+            Id = _node,
+            Text = "A",
+            FontSize = 24,
+            FontFamily = token ? null : family,
+            TypographyTokenRef = token ? "{face}" : null
+        });
+        if (token)
+            _doc.Tokens = new DesignTokens { Typography = new() { ["face"] = new() { FontFamily = family } } };
+        var valid = DocumentSerializer.Serialize(_doc);
+        await File.WriteAllTextAsync(input, valid);
+        var renderer = new TrackingRenderer();
+        var result = await new ReviewSheets(renderer).RenderAsync(refs, new() { SystemFonts = false },
+            [new(SheetSize.Native)], false, _root, output, default);
+        Assert.Equal((1, 2), (renderer.Sessions, renderer.Renders));
+        await File.WriteAllBytesAsync(output, result.Png);
+
+        var oversized = valid.Replace(family, family + "M", StringComparison.Ordinal);
+        await File.WriteAllTextAsync(input, oversized);
+        var refused = new TrackingRenderer();
+        var error = await Assert.ThrowsAsync<DocumentEngineException>(() => new ReviewSheets(refused)
+            .RenderAsync(refs, new() { SystemFonts = false }, [new(SheetSize.Native)], false, _root, output, default));
+        Assert.Equal(EngineErrors.ResourceLimit, error.Code);
+        Assert.DoesNotContain(family, error.Message);
+        Assert.Equal((0, 0), (refused.Sessions, refused.Renders));
+        Assert.Equal(oversized, await File.ReadAllTextAsync(input));
+        Assert.Equal(result.Png, await File.ReadAllBytesAsync(output));
+    }
+
+    [Theory]
     [InlineData(false, 64)]
     [InlineData(true, 100.12345)]
     public async Task RawFractionalGeometryMatchesDirectRendering(bool matrix, double width)

@@ -1227,11 +1227,13 @@ Use the CLI for sheets larger than MCP's 2048 px per side. Limits: 64 matrix inp
 256 Unicode scalars per explicit caption and 4 MiB of UTF-8 map data
 (including CLI JSON indentation, excluding transport envelopes). In text mode, the CLI prints
 up to 64 diagnostics from the map, then a truncation notice if needed. Use
-`-f json` to read all reported notes. CLI sheets work
+`-f json` to read all reported notes. If the formatted map exceeds 4 MiB,
+split the inputs or conditions into smaller sheets. CLI sheets work
 from read-only projects when the output directory is writable. Save the PNG
 outside the input font directories.
 
-Use trusted, quiescent local files. Vector documents are limited to 16 MiB each;
+Use trusted, quiescent local files. The tools check document string limits
+before measuring text. Vector documents are limited to 16 MiB each;
 distinct documents plus counted font files to 64 MiB. Up to 16 font directories,
 256 entries per inspected directory. Fonts over 8 MiB are skipped. Where asset
 inspection is admitted, links and special files are refused before opening. Other

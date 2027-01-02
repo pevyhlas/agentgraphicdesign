@@ -45,15 +45,20 @@ public class ContactSheetCommandTests : CommandTestBase
     {
         var input = CreateTestDocument("mark", 64, 64);
         var fonts = Directory.CreateDirectory(Path.Combine(TestDir, "fonts")).FullName;
-        var files = Enumerable.Range(0, 256).Select(i => Path.Combine(fonts, $"{i:D3}.txt")).ToArray();
+        var files = Enumerable.Range(0, 255).Select(i => Path.Combine(fonts, $"{i:D3}.txt")).ToArray();
         foreach (var file in files)
             File.WriteAllText(file, "prior");
-        foreach (var output in new[] { "fonts/sheet.png", "fonts/sub/sheet.png", "fonts/000.txt" })
+        var existing = Path.Combine(fonts, "existing.png");
+        Assert.Equal(0, RunCommand("contact-sheet", input, "--cell", "16", "-o", existing).ExitCode);
+        var prior = File.ReadAllBytes(existing);
+        Assert.Equal(PngMagic, prior.Take(PngMagic.Length));
+        foreach (var output in new[] { "fonts/sheet.png", "fonts/sub/sheet.png", "fonts/existing.png" })
         {
             var result = RunCommand("contact-sheet", input, "--font-dir", "./fonts", "-o", output, "-f", "json");
             Assert.Equal(4, result.ExitCode);
             Assert.Equal("INVALID_ARGUMENTS", JsonElement.Parse(result.Output).GetProperty("error").GetProperty("code").GetString());
-            Assert.Equal(files, Directory.GetFileSystemEntries(fonts).Order(StringComparer.Ordinal));
+            Assert.Equal(files.Append(existing), Directory.GetFileSystemEntries(fonts).Order(StringComparer.Ordinal));
+            Assert.Equal(prior, File.ReadAllBytes(existing));
             Assert.All(files, f => Assert.Equal("prior", File.ReadAllText(f)));
         }
     }
@@ -92,6 +97,7 @@ public class ContactSheetCommandTests : CommandTestBase
         Assert.Equal(0, text.ExitCode);
         Assert.Equal(64, text.Output.Split("FONT_SUBSTITUTED").Length - 1);
         Assert.Contains("DIAGNOSTICS_TRUNCATED", text.Output);
+        Assert.Contains("Split", text.Output);
     }
 
     private Guid WriteTextFixture(int count)

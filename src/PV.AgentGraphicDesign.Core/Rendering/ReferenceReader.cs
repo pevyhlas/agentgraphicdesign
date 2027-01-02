@@ -120,6 +120,10 @@ internal sealed class ReferenceReader : IReferenceReader
                 var parsed = DocumentSerializer.TryDeserialize(bytes);
                 if (!parsed.Success)
                     throw new DocumentEngineException(EngineErrors.ParseError, "Invalid review document JSON");
+                // Validate once per capture, before measurement or per-tile diagnostics.
+                // Snapshots reuse the original bytes and never pass through the persistence writer.
+                if (DocumentLimits.FindPersistedStringViolations(parsed.Document!).Any())
+                    throw new DocumentEngineException(EngineErrors.ResourceLimit, "Review document exceeds a string length limit");
                 captured.Add(path, new CapturedDocument(parsed.Document!, path, RelativePath(baseDirectory, path),
                     Convert.ToHexStringLower(SHA256.HashData(bytes)), bytes));
             }
