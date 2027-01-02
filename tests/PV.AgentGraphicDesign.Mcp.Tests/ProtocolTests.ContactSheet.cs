@@ -7,6 +7,39 @@ namespace PV.AgentGraphicDesign.Mcp.Tests;
 public partial class ProtocolTests
 {
     [Fact]
+    public async Task ContactSheet_MalformedSiblingGradientHasStructuredRefusal()
+    {
+        const string file = "mark.json";
+        const string nodeId = "33333333-3333-3333-3333-333333333333";
+        const string source = """
+            {"version":1,"id":"11111111-1111-1111-1111-111111111111","name":"mark","revn":1,
+             "canvas":{"width":64,"height":64},"root":{"type":"frame","id":"22222222-2222-2222-2222-222222222222",
+             "width":64,"height":64,"children":[
+               {"type":"rectangle","id":"33333333-3333-3333-3333-333333333333","width":16,"height":8,"order":"a0"},
+               {"type":"rectangle","id":"44444444-4444-4444-4444-444444444444","width":8,"height":16,"order":"a1",
+                "style":{"fill":{"gradient":{"type":"linear","stops":[null]}}}}]}}
+            """;
+        var path = Path.Combine(_testDir, file);
+        await File.WriteAllTextAsync(path, source);
+        await StartServerAsync();
+        await InitializeAsync();
+        var result = await CallToolAsync("render_contact_sheet", new
+        {
+            refs = new[] { new { document = file, nodeId } },
+            sizes = new[] { 16 }
+        });
+        Assert.True(result.GetProperty("isError").GetBoolean());
+        var report = result.GetProperty("structuredContent");
+        Assert.False(report.GetProperty("ok").GetBoolean());
+        Assert.Equal("PARSE_ERROR", report.GetProperty("error").GetProperty("code").GetString());
+        var text = Assert.Single(result.GetProperty("content").EnumerateArray());
+        Assert.True(JsonElement.DeepEquals(report, JsonElement.Parse(text.GetProperty("text").GetString()!)));
+        Assert.DoesNotContain(_testDir, result.GetRawText());
+        Assert.Equal(source, await File.ReadAllTextAsync(path));
+        Assert.Equal(path, Assert.Single(Directory.EnumerateFileSystemEntries(_testDir)));
+    }
+
+    [Fact]
     public async Task ContactSheet_ClosedReferencesAndConditionsThroughStdio()
     {
         const string file = "mark#,one.json";

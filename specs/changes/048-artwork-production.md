@@ -43,6 +43,14 @@ IN-4e627e3c2034 r1 for #44 only:
 One additional correction and verification round for A3, including independent review.
 Retain measured local role changes and leave contrast unpaired under missing state.
 
+IN-836cd9e46790 r1, owner, 2027-01-02, artwork roadmap conversation, #47 only:
+
+> Extend one round (Recommended)
+
+Allow one additional correction and verification attempt for 052 A2/A3, covering
+sheet input limits and structured errors, installed tests and independent review.
+Keep all review and merge gates. This permits implementation correction 3 of 3.
+
 ## Spec edits
 
 | Level | ID | Edit | Note |

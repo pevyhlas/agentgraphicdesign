@@ -41,6 +41,31 @@ public class ContactSheetCommandTests : CommandTestBase
     }
 
     [Fact]
+    public void ContactSheet_MalformedParentGradientPreservesOutput()
+    {
+        const string node = "33333333-3333-3333-3333-333333333333";
+        const string raw = """
+            {"version":1,"id":"11111111-1111-1111-1111-111111111111","name":"mark","revn":1,
+             "canvas":{"width":64,"height":64},"root":{"type":"frame","id":"22222222-2222-2222-2222-222222222222",
+             "width":64,"height":64,"style":{"fill":{"gradient":{"type":"linear","stops":[null]}}},
+             "children":[{"type":"rectangle","id":"33333333-3333-3333-3333-333333333333","width":16,"height":8}]}}
+            """;
+        var input = Path.Combine(TestDir, "mark.json");
+        var output = Path.Combine(TestDir, "sheet.png");
+        File.WriteAllText(input, raw);
+        File.WriteAllBytes(output, PngMagic);
+        var result = RunCommand("contact-sheet", $"mark.json#{node}", "-o", "sheet.png", "-f", "json");
+        Assert.Equal(1, result.ExitCode);
+        var envelope = JsonElement.Parse(result.Output);
+        Assert.False(envelope.GetProperty("ok").GetBoolean());
+        Assert.Equal("PARSE_ERROR", envelope.GetProperty("error").GetProperty("code").GetString());
+        Assert.DoesNotContain(TestDir, result.Output);
+        Assert.Equal(raw, File.ReadAllText(input));
+        Assert.Equal(PngMagic, File.ReadAllBytes(output));
+        Assert.Equal(2, Directory.GetFileSystemEntries(TestDir).Length);
+    }
+
+    [Fact]
     public void ContactSheet_RefusesOutputUnderInputFontDirectoryBeforeChangingIt()
     {
         var input = CreateTestDocument("mark", 64, 64);

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using PV.AgentGraphicDesign.Core.Assets;
 using PV.AgentGraphicDesign.Core.Documents;
+using PV.AgentGraphicDesign.Core.Documents.Nodes;
 using PV.AgentGraphicDesign.Core.Paths;
 using PV.AgentGraphicDesign.Core.Persistence;
 using PV.AgentGraphicDesign.Core.Platform;
@@ -122,7 +123,8 @@ internal sealed class ReferenceReader : IReferenceReader
                     throw new DocumentEngineException(EngineErrors.ParseError, "Invalid review document JSON");
                 // Validate once per capture, before measurement or per-tile diagnostics.
                 // Snapshots reuse the original bytes and never pass through the persistence writer.
-                if (DocumentLimits.FindPersistedStringViolations(parsed.Document!).Any())
+                CheckGradientStops(parsed.Document!.Root, ct);
+                if (DocumentLimits.FindPersistedStringViolations(parsed.Document).Any())
                     throw new DocumentEngineException(EngineErrors.ResourceLimit, "Review document exceeds a string length limit");
                 captured.Add(path, new CapturedDocument(parsed.Document!, path, RelativePath(baseDirectory, path),
                     Convert.ToHexStringLower(SHA256.HashData(bytes)), bytes));
@@ -139,6 +141,18 @@ internal sealed class ReferenceReader : IReferenceReader
             throw new DocumentEngineException(ex.Code, ex.Code == EngineErrors.PathEscape
                 ? "Review input must be link-free and of the required file type" : "Review input not found");
         }
+    }
+
+    // JSON nullability checks do not cover list elements. The string-limit walk
+    // reads stop colours across the whole document, including outside a node crop.
+    private static void CheckGradientStops(Node node, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (node.Style?.Fill?.Gradient is { } gradient && gradient.Stops.Exists(stop => stop is null))
+            throw new DocumentEngineException(EngineErrors.ParseError, "Invalid gradient stop in review document");
+        if (node is IContainerNode container)
+            foreach (var child in container.Children)
+                CheckGradientStops(child, ct);
     }
 
     private void InspectReference(string path, CancellationToken ct)

@@ -34,6 +34,36 @@ public sealed class ReviewSheetTests : IDisposable
     public void Dispose() => Directory.Delete(_root, true);
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InvalidGradientOutsideCropRefusesBeforeMeasurement(bool parent)
+    {
+        var source = Path.Combine(_root, "input");
+        var raw = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllBytesAsync(source))!;
+        var frame = raw["root"]!;
+        var children = frame["children"]!.AsArray();
+        var sibling = children[0]!.DeepClone();
+        sibling["id"] = Guid.NewGuid();
+        sibling["order"] = "a1";
+        children.Add(sibling);
+        var other = parent ? frame : sibling;
+        other["style"] = System.Text.Json.Nodes.JsonNode.Parse("""
+            {"fill":{"gradient":{"type":"radial","stops":[{"offset":0,"color":"#000000"},null]}}}
+            """);
+        var malformed = raw.ToJsonString();
+        await File.WriteAllTextAsync(source, malformed);
+        var renderer = new TrackingRenderer();
+        var copies = 0;
+        var service = new ReviewSheets(renderer, onCopy: () => copies++);
+        var error = await Assert.ThrowsAsync<DocumentEngineException>(() => service.RenderAsync(
+            [new("input", _node)], new(), [new(SheetSize.Native)], false, _root, null, default));
+        Assert.Equal(EngineErrors.ParseError, error.Code);
+        Assert.Equal((0, 0, 0), (renderer.Sessions, renderer.Renders, copies));
+        Assert.Equal(malformed, await File.ReadAllTextAsync(source));
+        Assert.Equal(source, Assert.Single(Directory.EnumerateFileSystemEntries(_root)));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task RepeatedNodeChecksFamilyLimitBeforeOpeningSession(bool token)
