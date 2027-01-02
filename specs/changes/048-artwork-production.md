@@ -74,15 +74,12 @@ Keep all review and merge gates. This permits implementation correction 3 of 3.
 
 ## Approach
 
-Carry one edited example from cross-file reuse into the gallery and delivery trials.
-Keep syntax, compiler and engine distinct. Leave [film](../architecture/film.md) unchanged.
-T002 (`82eadeb`): extend the [map](../architecture/semantic-authoring.md#replaceable-artwork-producers)
-for authored, test and project cases. Keep broad and exact selectors. Inspect, preview
-and edit one existing pin. Add entries directly in the file.
+Carry one edited example through review and delivery. Keep syntax, compiler and
+engine distinct. Leave [film](../architecture/film.md) unchanged.
 
 | Candidate | Outcome and existing work | Dependency |
 |-----------|---------------------------|------------|
-| .16 | Shared artwork library, theme variants and guarded edits. Trace exact uses across two sources, including an override. | Public .15 verified |
+| .16 | [Libraries, theme variants and guarded edits](https://github.com/pevyhlas/agentgraphicdesign/pull/43#issuecomment-8282503582) | Public .15 verified |
 | .17 | [Paired layout review](https://github.com/pevyhlas/agentgraphicdesign/pull/44) | .16 edit trial |
 | .18 | [Shared illustrations, regional raster edits and exact exposure review](https://github.com/pevyhlas/agentgraphicdesign/pull/45) | .17 review trial |
 | .19 | Optical masters, platform targets and deterministic kits. Reconcile [013](013-brand-workflow-uptake.md) S06–S09 and D-22 through D-25, including their prerequisites, before opening those deliveries. | .18 assets and required review, geometry and platform work |
@@ -97,9 +94,6 @@ and edit one existing pin. Add entries directly in the file.
 
 Use fresh installations, one agent-facing example per milestone, CLI and MCP parity and
 deliberately invalid inputs. Verify every publication independently.
-For A2, test both directions of substitution, prefix collisions, wrong media, duplicate
-members, unknown targets, unsafe paths and stale writers. Check guide and Skill against
-installed experimental.16. Verify cold parity after editing each branch independently.
 
 ## Acceptance
 
@@ -116,15 +110,15 @@ installed experimental.16. Verify cold parity after editing each branch independ
 
 **Step**: build
 **Waiting on**: nothing
-**Next**: Verify and integrate [012 PR-4](https://github.com/pevyhlas/agentgraphicdesign/pull/47), then the analysis increments.
+**Next**: Review [012 PR-5](012-review-analysis.md#tasks), then expose analysis in PR-6.
 
 ### Outcome checkpoint
 **Outcome**: Owner direction above. Public preview, one editable source through review and verified production.
 **Milestone**: A5. Verify packaged platform assets against a family of optical masters.
 **Critical path**: Satisfy 013 prerequisites for S06–S09, then T005 and T006 in order, then one release.
 **Allocation**: One sequential delivery at a time from 2027-01-01. No additional spending or deadline authorized.
-**Progress**: .15 public. .16 edits, .17 gallery and .18 motion integrated. [#47](https://github.com/pevyhlas/agentgraphicdesign/pull/47#issuecomment-8306888370) reproduced all 152 placements from #46 with installed tools and checked tokenized crops. Integration pending.
+**Progress**: .15 public. .16–.18 integrated. [#47](https://github.com/pevyhlas/agentgraphicdesign/pull/47#issuecomment-8313441673) integrated comparison of isolated marks at delivery sizes.
 **No-progress changes**: 0
 **Progress limit**: 3
-**Selection**: Integrate the sheet controls, then measure contrast, coverage and safe zones for A5 before target export. Keep consumer and worker changes separate.
+**Selection**: Measure contrast, coverage and safe zones on the same inputs before target export. No adoption or worker changes.
 <!-- Verdicts live in publisher-authored PR reviews, never in this record (workflows/review.md). -->
